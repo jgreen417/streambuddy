@@ -412,8 +412,9 @@ const STYLE = `
 .sb-inspector .half { font-style: normal; color: transparent; background: linear-gradient(90deg, var(--sb-accent) 50%, var(--sb-star-empty) 50%); -webkit-background-clip: text; background-clip: text; }
 .sb-inspector .rule { height: 1px; margin: 12px 0; background: var(--sb-line-glass); }
 .sb-inspector .providers { margin: 0; color: var(--sb-text-muted); font-size: 12px; line-height: 1.5; }
-.sb-inspector .providers .name { color: var(--sb-text); font-weight: 600; text-decoration: none; }
-.sb-inspector .providers a.name:hover { text-decoration: underline; }
+.sb-inspector .providers .name { color: var(--sb-text); font-weight: 600; }
+.sb-inspector .providers a.name { text-decoration: underline; text-decoration-color: var(--sb-line-active); text-underline-offset: 2px; }
+.sb-inspector .providers a.name:hover { text-decoration-color: currentColor; }
 .sb-inspector .providers-state { padding: 9px 10px; color: var(--sb-text-muted); font-size: 11px; }
 .sb-inspector .attrib { margin: 6px 0 0; color: var(--sb-text-muted); font-size: 9px; }
 .sb-inspector .actions { display: flex; gap: 8px; margin-top: 13px; }

@@ -142,7 +142,7 @@ const hash = computed(() => router.currentRoute.value.path)
 					>
 						Streaming enhanced
 					</a>
-					· GPL-3.0
+					by Dreamlinerm · GPL-3.0
 				</span>
 			</div>
 		</div>
@@ -307,6 +307,7 @@ body {
 		flex-direction: column;
 	}
 	.sidenav {
+		width: auto;
 		height: auto;
 		min-width: 0;
 		flex-shrink: 0;

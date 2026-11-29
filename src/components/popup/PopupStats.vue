@@ -193,6 +193,7 @@ const formatRating = (title: { source: string; rating: number }) =>
 						class="sb-title-name sb-title-open"
 						:href="watchUrl(title) ?? title.url"
 						:title="openLabel(title)"
+						:aria-label="`${title.title}, ${openLabel(title).toLowerCase()}`"
 						target="_blank"
 						rel="noopener noreferrer"
 					>
@@ -202,6 +203,7 @@ const formatRating = (title: { source: string; rating: number }) =>
 						class="sb-pill"
 						:href="title.url"
 						:title="`${formatRating(title)}, open on ${sourceName(title)}`"
+						:aria-label="`${title.title}: ${formatRating(title)}, open on ${sourceName(title)}`"
 						:style="{ background: getScoreColor(title.source, title.rating) }"
 						target="_blank"
 						rel="noopener noreferrer"
@@ -223,6 +225,7 @@ const formatRating = (title: { source: string; rating: number }) =>
 					class="sb-title-name sb-title-open"
 					:href="watchUrl(title) ?? title.url"
 					:title="openLabel(title)"
+					:aria-label="`${title.title}, ${openLabel(title).toLowerCase()}`"
 					target="_blank"
 					rel="noopener noreferrer"
 				>
@@ -232,6 +235,7 @@ const formatRating = (title: { source: string; rating: number }) =>
 					class="sb-pill"
 					:href="title.url"
 					:title="`${formatRating(title)}, open on ${sourceName(title)}`"
+					:aria-label="`${title.title}: ${formatRating(title)}, open on ${sourceName(title)}`"
 					:style="{ background: getScoreColor(title.source, title.rating) }"
 					target="_blank"
 					rel="noopener noreferrer"

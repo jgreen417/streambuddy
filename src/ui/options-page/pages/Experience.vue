@@ -21,6 +21,7 @@ import PopupSettings from "@/components/popup/PopupSettings.vue"
 }
 .sb-prefs-page h1 {
 	margin-bottom: var(--sb-space-xl);
+	padding-right: 160px;
 }
 .sb-prefs-page .sb-scope {
 	position: absolute;

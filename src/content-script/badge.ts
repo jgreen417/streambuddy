@@ -294,7 +294,7 @@ export type BadgeOptions = {
 	look: BadgeLook
 	personal: PersonalStatus
 	position: RatingsSite["badge"]
-	// the service this page belongs to, for the inspector's "Watching here" row
+	// the service this page belongs to, which the hover card leaves out of where to watch
 	service: RatingsSite["service"]
 	// the title as read off the card, for the badge's alt text
 	cardTitle: string
