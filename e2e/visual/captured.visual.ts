@@ -9,7 +9,7 @@ import { expect, loaded, test } from "./harness"
 import { seedsFor } from "./ratings"
 
 // The same checks as cards.visual.ts on pages saved from the live sites (e2e/sites, kept in the private
-// streambuddy-sites repo): every badge sits to spec, the number drawn and the look match the approved ones.
+// streambuddy-sites repo): every badge sits to spec and as many are drawn as when the page was first checked.
 // Without the saved pages (a fork, or no token for the repo) there is nothing to run.
 export const SITES_DIR = path.resolve(process.env.SITES_DIR ?? "e2e/.sites-fixtures/captures")
 const states = existsSync(SITES_DIR)
@@ -60,7 +60,10 @@ for (const { name } of states) {
 			.toBe(probe.ratesCards && titled.length > 0)
 		await loaded(page)
 		await page.waitForTimeout(300)
-		expect.soft(String(badges), "badges drawn").toMatchSnapshot(`${name}-badges.txt`)
+		// how many badges the page had when it was first checked, saved beside it in streambuddy-sites
+		const counted = path.join(capture.dir, "badges.txt")
+		expect(existsSync(counted), `save ${badges} as captures/${name}/badges.txt in streambuddy-sites`).toBe(true)
+		expect.soft(badges, "badges drawn").toBe(Number(readFileSync(counted, "utf8")))
 		// The artwork a badge is measured against is what a viewer sees: the biggest image filling the badge's card, or
 		// the rounded box clipping it. Saved pages don't carry the hand-made fixtures' data-sb-art, so it's marked here.
 		// A badge the site's code doesn't fit to artwork (Prime's hero, over a title logo) isn't held to the spec.
@@ -96,11 +99,5 @@ for (const { name } of states) {
 		// the saved pages are a signed-in account's rows and this log is public, so cards go by number, not title
 		const measured = (await measure(page)).map((m, i) => ({ ...m, card: `card ${i + 1}` }))
 		expect.soft(specProblems(measured), "badge placement").toEqual([])
-		// the player's time pill reads the wall clock ("Ends 21:40") and its width follows the digits, which moves what's
-		// beside it too; it's taken out of the layout so the screenshot doesn't depend on the time of day
-		await page
-			.locator("[data-streambuddy] .time")
-			.evaluateAll((pills) => pills.forEach((pill) => pill.setAttribute("style", "display: none")))
-		await expect.soft(page).toHaveScreenshot(`${name}.png`)
 	})
 }

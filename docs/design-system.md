@@ -124,9 +124,9 @@ There is no rating panel on title or detail pages, by design.
 
 ## Checking a change
 
-The visual checks (`e2e/visual`, run in CI on every pull request) screenshot every badge look, the episode chips, the
-credits pill, the player's skip notices and speed pill, the popup and the settings pages. A token change that moves a pixel shows up there; if it's intended,
-add the **accept-visuals** label to the pull request.
+The visual checks (`e2e/visual`, run in CI on every pull request) measure every badge against the placement spec, in
+every badge look, and check the episode chips line up and the credits card stays inside its border. They don't compare
+screenshots: look at a change in the browser before merging it.
 
 ## Known gaps
 
