@@ -4,12 +4,12 @@ Paste these into the Developer Dashboard. Character limits are noted where the s
 
 ## Store listing tab
 
-**Name** (from the manifest, 65 of 75 characters): streamBuddy - Letterboxd & IMDb Ratings for Netflix, Prime Video
+**Name** (from the manifest, 39 of 75 characters): streamBuddy - Letterboxd & IMDb Ratings
 
-The two service names are what put the listing in "netflix ratings" and "prime video ratings" results; it ranked only for the words in its title before (`letterboxd netflix ratings` #1, `netflix ratings` outside the top 8). Keep it brand-first and add at most two services: Chrome rejects a name it reads as keywords.
+Keep service names out of the title: Chrome's keyword-spam policy covers titles, and 1.1.0 was already rejected for keyword-heavy copy. The services go in the summary and description instead.
 
-**Summary** (132 max, currently 121; name a few services, not all of them: Chrome rejected 1.1.0's full list as excessive keywords):
-> Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more — friends' scores, episode ratings and skip intros.
+**Summary** (132 max, currently 123; name a few services, not all of them: Chrome rejected 1.1.0's full list as excessive keywords):
+> Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: friends' scores, episode ratings and intro skipping.
 
 **Category:** Entertainment
 
@@ -123,16 +123,16 @@ Submit at https://addons.mozilla.org/developers/addon/submit/ and choose "On thi
 1. **Add-on:** `release/firefox-1.0.0.zip`. Build it with `npm run build:release:firefox`.
 2. **Source code:** when asked "Do you need to submit source code?", answer **Yes**, because the add-on is bundled by Vite. Upload `release/streambuddy-source.zip`, made with `npm run build:source` from a clean, committed checkout.
 
-**Compatibility:** Firefox (desktop) and Firefox for Android.
+**Compatibility:** Firefox (desktop) only.
 
-**Name** (50 max): streamBuddy - Letterboxd & IMDb Ratings. The Firefox build keeps this short title (`manifest.firefox.config.ts`) because AMO caps it at 50; the Chrome one names two services for store search. Don't let it drift past 50
+**Name** (50 max, from the manifest, 39): streamBuddy - Letterboxd & IMDb Ratings
 
 **Add-on URL:** `streambuddy`
 
 **Summary** (250 max):
 > Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: your friends' scores on every poster, an IMDb rating on every episode, and optional skipping of intros, recaps and credits. Free, open source, no tracking.
 
-**Description:** reuse the Chrome description above. AMO supports basic Markdown, so the capitals headings can become `**bold**`.
+**Description:** reuse the Chrome description above. AMO supports basic Markdown, so the sentence-case headings can become `**bold**`.
 
 **Categories** (up to 2): Photos, Music & Videos · Search Tools
 

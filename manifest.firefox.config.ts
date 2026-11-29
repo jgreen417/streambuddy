@@ -5,9 +5,6 @@ import { SERVICES } from "./src/constants/streamingServices.ts"
 
 export default defineManifest(() => ({
 	...ManifestConfig,
-	// AMO caps an add-on's name at 50 characters, so the Firefox build keeps the short brand title while the Chrome
-	// one names two services for store search (manifest.config.ts)
-	name: "streamBuddy - Letterboxd & IMDb Ratings",
 	author: "Josh Green",
 	icons: {
 		16: "src/assets/Logo/icon.svg",

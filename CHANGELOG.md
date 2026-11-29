@@ -1,5 +1,12 @@
 # Changelog
 
+# streamBuddy 1.2.2
+
+A clearer store listing.
+
+- The store summary now leads with Letterboxd and IMDb ratings on Netflix, Prime Video and HBO Max, plus friends' scores, episode ratings and intro skipping.
+- Hovering the toolbar button shows "streamBuddy".
+
 # streamBuddy 1.2.1
 
 Less on screen: fewer repeats in the popup, settings, badges and player.

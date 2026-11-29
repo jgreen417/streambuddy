@@ -4,10 +4,6 @@ import packageJson from "./package.json" with { type: "json" }
 import { SERVICES } from "./src/constants/streamingServices.ts"
 
 const { version, name, description, displayName } = packageJson
-// The title is a search field in the Chrome Web Store: the two service names are what put the listing in
-// "netflix ratings" and "prime video ratings" results. Firefox caps an add-on's name at 50 characters, so its
-// manifest keeps the short brand title (manifest.firefox.config.ts).
-const storeName = `${displayName} - Letterboxd & IMDb Ratings for Netflix, Prime Video`
 // Convert from Semver (example: 0.1.0-beta6)
 const [major, minor, patch] = version
 	// can only contain digits, dots, or dash
@@ -16,7 +12,7 @@ const [major, minor, patch] = version
 	.split(/[.-]/)
 
 export default {
-	name: env.mode === "staging" ? `[INTERNAL] ${name}` : storeName,
+	name: env.mode === "staging" ? `[INTERNAL] ${name}` : `${displayName} - Letterboxd & IMDb Ratings`,
 	short_name: displayName,
 	description,
 	// up to four numbers separated by dots
@@ -29,6 +25,7 @@ export default {
 		type: "module",
 	},
 	action: {
+		default_title: displayName,
 		default_popup: "src/ui/action-popup/index.html",
 	},
 	content_scripts: [
