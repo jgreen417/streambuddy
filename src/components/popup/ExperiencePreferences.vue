@@ -74,10 +74,6 @@ const badgeLooks = [
 	{ value: "classic", label: "Smoked" },
 	{ value: "glass", label: "Liquid Glass" },
 ] as const
-const lookLabel = computed(() => badgeLooks.find((look) => look.value === settings.value.General.badgeStyle)?.label)
-const sourceLabel = computed(
-	() => sourceOptions.find((option) => option.value === settings.value.General.ratingSources)?.label ?? "",
-)
 const letterboxdOff = computed(() => !usesSource(settings.value.General.ratingSources, "letterboxd"))
 // one picker for whether friends' ratings show and how: "hidden" turns them off (and stops fetching them)
 const friendsOptions: { value: FriendsStyle | "hidden"; label: string }[] = [
@@ -122,7 +118,7 @@ const updateMode = (event: Event) => {
 			class="sb-scope"
 			:for="`${id}-scope`"
 		>
-			<span>Editing settings for</span>
+			<span class="sr-only">Editing settings for</span>
 			<select
 				:id="`${id}-scope`"
 				v-model="selection"
@@ -142,12 +138,6 @@ const updateMode = (event: Event) => {
 			class="sb-scope"
 		>
 			Editing settings for {{ scopeName }}
-		</p>
-		<p
-			v-if="headerScope === undefined"
-			class="sb-help sb-scope-note"
-		>
-			Playback and card settings can differ per service. Everything else applies everywhere.
 		</p>
 		<div class="sb-group">
 			<PopupToggle
@@ -178,12 +168,7 @@ const updateMode = (event: Event) => {
 				:open="expanded"
 			>
 				<summary>
-					<span>
-						Badge look
-						<small>
-							{{ lookLabel }} · {{ settings.General.badgeDetail === "score" ? "Score only" : "Full detail" }}
-						</small>
-					</span>
+					<span>Badge look</span>
 				</summary>
 				<div class="sb-disclosure-body sb-badge-look">
 					<div
@@ -247,18 +232,7 @@ const updateMode = (event: Event) => {
 				:open="expanded"
 			>
 				<summary>
-					<span>
-						Browsing
-						<small>
-							{{
-								settings.General.stopPreviews
-									? "Previews stopped"
-									: settings.General.quietPreviews
-										? "Previews muted"
-										: "Preview sound on"
-							}}
-						</small>
-					</span>
+					<span>Browsing</span>
 				</summary>
 				<div class="sb-disclosure-body">
 					<PopupToggle
@@ -298,10 +272,7 @@ const updateMode = (event: Event) => {
 				:open="expanded"
 			>
 				<summary>
-					<span>
-						Ratings & discovery
-						<small>{{ cardsInactive ? "Card effects paused" : `${sourceLabel} · Low ratings: ${mode}` }}</small>
-					</span>
+					<span>Ratings & discovery</span>
 				</summary>
 				<div class="sb-disclosure-body">
 					<p class="sb-help">
@@ -380,10 +351,7 @@ const updateMode = (event: Event) => {
 				:open="expanded"
 			>
 				<summary>
-					<span>
-						Letterboxd
-						<small>{{ username ? `Profile: ${username}` : "Personal ratings & watchlist" }}</small>
-					</span>
+					<span>Letterboxd</span>
 				</summary>
 				<div class="sb-disclosure-body">
 					<slot name="profile" />
@@ -447,14 +415,7 @@ const updateMode = (event: Event) => {
 				:open="expanded"
 			>
 				<summary>
-					<span>
-						Playback preferences
-						<small>
-							{{
-								credits === "mixed" ? "Credits skipped on some services" : credits ? "Credits skipped" : "Credits play"
-							}}
-						</small>
-					</span>
+					<span>Playback preferences</span>
 				</summary>
 				<div class="sb-disclosure-body">
 					<PopupToggle

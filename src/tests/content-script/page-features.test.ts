@@ -178,7 +178,7 @@ describe("episode ratings", () => {
 		await features.tick("netflix", { episodes: true })
 		let chip = document.querySelector<HTMLElement>(".sb-episode-rating")!
 		expect(chip.querySelector(".sb-episode-score")?.textContent).toBe("8.1")
-		expect(chip.querySelector(".sb-episode-source")?.textContent).toBe("IMDb")
+		expect(chip.getAttribute("aria-label")).toMatch(/^IMDb 8.1,/)
 		expect(chip.style.backdropFilter).toBe("")
 		await features.tick("netflix", { episodes: true, look: badgeLook({ badgeStyle: "glass", glassFrost: 60 }) })
 		chip = document.querySelector<HTMLElement>(".sb-episode-rating")!

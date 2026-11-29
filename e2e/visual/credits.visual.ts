@@ -42,7 +42,7 @@ test("after-credits pill: expanded", async ({ open }) => {
 	const card = root.locator(".sb-review-card")
 	await expect(card).toBeVisible()
 	await expect(card.locator(".sb-review-heading")).toHaveText("Aftersun")
-	await expect(card).toContainText("You just finished it")
+	await expect(card.locator(".sb-review-heading-score")).toHaveText("friends 4.0")
 	await expect(card.locator(".sb-review-friend")).toHaveCount(3)
 	await expect(card.getByRole("link", { name: "Rate on Letterboxd" })).toHaveAttribute(
 		"href",
@@ -85,8 +85,8 @@ for (const width of [375, 1440, 3440]) {
 			".sb-review-collapse",
 			".sb-review-more",
 			".sb-review-stars",
+			".sb-review-heading-score",
 			".sb-review-primary",
-			".sb-review-later",
 		]) {
 			for (const item of await root.locator(part).all()) {
 				const box = (await item.boundingBox())!

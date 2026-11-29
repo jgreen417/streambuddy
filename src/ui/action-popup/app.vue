@@ -182,13 +182,13 @@ function navigateTabs(event: KeyboardEvent) {
 		>
 			<a
 				:href="reviewsUrl"
+				:title="`Rate it on ${storeName}`"
 				target="_blank"
 				rel="noopener"
 				@click="closeRatingAsk(true)"
 			>
 				<span>
 					<strong>Enjoying streamBuddy?</strong>
-					A quick rating on {{ storeName }} helps other Letterboxd fans find it.
 				</span>
 				<span class="sb-request-go">Rate →</span>
 			</a>
@@ -236,7 +236,6 @@ function navigateTabs(event: KeyboardEvent) {
 			role="tablist"
 			aria-label="streamBuddy"
 			@keydown="navigateTabs"
-			:data-tab="tab"
 		>
 			<button
 				type="button"

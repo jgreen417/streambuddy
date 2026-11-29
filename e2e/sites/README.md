@@ -87,7 +87,7 @@ Everything below runs against saved pages, so the live site is only needed for s
 
    Then register it: an entry in `SERVICES` (`src/constants/streamingServices.ts`, which also feeds both manifests;
    take it out of `OTHER_SERVICES`), an entry script in `src/content-script/` like `max.ts`, its playback defaults in
-   `src/stores/storeTypes.ts`, its colour in `serviceColors` (`src/design/tokens.ts`), the title page and episode
+   `src/stores/storeTypes.ts`, the title page and episode
    readers in `src/utils/page-features.ts` if it has them, its tab-title suffix in `src/utils/credits-review.ts`, and
    the adapters in `e2e/sites/probe.ts`'s `SITES`. If streamBuddy reads any of the site's own data responses, add
    them to `FEEDS` in `replay.ts` and save the pages again so the copies carry them.

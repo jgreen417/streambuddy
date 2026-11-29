@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { BUG_REPORT_URL, DONATE_URL, PRIVACY_URL, SOURCE_URL } from "@/constants/links"
+import { BUG_REPORT_URL, DONATE_URL, PRIVACY_URL, SERVICE_REQUEST_URL, SOURCE_URL } from "@/constants/links"
 import { reviewsUrl, saveRateAsk } from "@/utils/rate-ask"
-import ServiceRequestBanner from "@/components/options/ServiceRequestBanner.vue"
 import { useFrontendStore } from "@/stores/options.store"
 const version = __VERSION__
 // won't sync without opening once
@@ -49,7 +48,7 @@ const hash = computed(() => router.currentRoute.value.path)
 					draggable="false"
 				>
 					<i-mdi-tune class="icon" />
-					<div>Viewing preferences</div>
+					<div>Preferences</div>
 				</RouterLink>
 				<RouterLink
 					to="/options-page/Playback"
@@ -60,45 +59,63 @@ const hash = computed(() => router.currentRoute.value.path)
 					<i-mdi-play-circle-outline class="icon" />
 					<div>Playback</div>
 				</RouterLink>
-				<RouterLink
-					to="/options-page/Backup"
-					class="menuButton flex"
-					:class="{ 'is-active': hash.endsWith('Backup') }"
-					draggable="false"
-				>
-					<i-mdi-backup-restore class="icon" />
-					<div>{{ $t("backup") }}</div>
-				</RouterLink>
-				<RouterLink
-					to="/options-page/Changelog"
-					class="menuButton flex"
-					:class="{ 'is-active': hash.endsWith('Changelog') }"
-					draggable="false"
-				>
-					<i-mdi-format-list-bulleted class="icon" />
-					<div>{{ $t("changelog") }}</div>
-				</RouterLink>
 			</nav>
-			<ServiceRequestBanner />
 			<div class="mt-auto credit">
-				<a
-					class="support"
-					:href="reviewsUrl"
-					target="_blank"
-					rel="noopener"
-					@click="saveRateAsk({ rateLinkOpened: true })"
+				<nav
+					class="links pages"
+					aria-label="More"
 				>
-					★ Rate streamBuddy
-				</a>
-				<a
-					v-if="DONATE_URL"
-					class="support"
-					:href="DONATE_URL"
-					target="_blank"
-					rel="noopener"
-				>
-					♥ Support streamBuddy
-				</a>
+					<RouterLink
+						to="/options-page/Backup"
+						:class="{ 'is-active': hash.endsWith('Backup') }"
+					>
+						{{ $t("backup") }}
+					</RouterLink>
+					·
+					<RouterLink
+						to="/options-page/Changelog"
+						:class="{ 'is-active': hash.endsWith('Changelog') }"
+					>
+						{{ $t("changelog") }}
+					</RouterLink>
+				</nav>
+				<span class="links">
+					<a
+						:href="reviewsUrl"
+						target="_blank"
+						rel="noopener"
+						@click="saveRateAsk({ rateLinkOpened: true })"
+					>
+						★ Rate
+					</a>
+					<template v-if="DONATE_URL">
+						·
+						<a
+							:href="DONATE_URL"
+							target="_blank"
+							rel="noopener"
+						>
+							♥ Support
+						</a>
+					</template>
+				</span>
+				<span class="links">
+					<a
+						:href="SERVICE_REQUEST_URL"
+						target="_blank"
+						rel="noopener"
+					>
+						Request a service
+					</a>
+					·
+					<a
+						:href="BUG_REPORT_URL"
+						target="_blank"
+						rel="noopener"
+					>
+						Report a problem
+					</a>
+				</span>
 				<span class="links">
 					<a
 						:href="SOURCE_URL"
@@ -115,24 +132,18 @@ const hash = computed(() => router.currentRoute.value.path)
 					>
 						Privacy
 					</a>
-					·
+				</span>
+				<span class="links">
+					Based on
 					<a
-						:href="BUG_REPORT_URL"
+						href="https://github.com/Dreamlinerm/Netflix-Prime-Auto-Skip"
 						target="_blank"
 						rel="noopener"
 					>
-						Report a problem
+						Streaming enhanced
 					</a>
+					by Dreamlinerm · GPL-3.0
 				</span>
-				Based on
-				<a
-					href="https://github.com/Dreamlinerm/Netflix-Prime-Auto-Skip"
-					target="_blank"
-					rel="noopener"
-				>
-					Streaming enhanced
-				</a>
-				by Dreamlinerm · GPL-3.0
 			</div>
 		</div>
 		<div class="content flex flex-col overflow-y-auto w-full">
@@ -156,7 +167,8 @@ body {
 }
 .sidenav {
 	@apply h-full px-3 gap-1;
-	min-width: 230px;
+	flex: none;
+	width: 264px;
 	background: var(--sb-bg);
 	border-right: 1px solid var(--sb-hairline);
 }
@@ -210,19 +222,13 @@ body {
 .credit a {
 	color: var(--sb-text-muted);
 }
+.credit a:hover,
+.credit a.is-active {
+	color: var(--sb-text);
+}
 .credit .links {
 	display: block;
-	margin-bottom: 6px;
-}
-.credit .support {
-	display: block;
-	margin-bottom: 8px;
-	color: var(--sb-text);
-	font-weight: 500;
-	text-decoration: none;
-}
-.credit .support:hover {
-	color: var(--sb-accent);
+	margin-top: 6px;
 }
 
 /* settings pages: calmer type, neutral buttons and inputs */
@@ -301,6 +307,7 @@ body {
 		flex-direction: column;
 	}
 	.sidenav {
+		width: auto;
 		height: auto;
 		min-width: 0;
 		flex-shrink: 0;
@@ -330,6 +337,9 @@ body {
 		display: block;
 	}
 	.credit {
+		padding: 0 8px 10px;
+	}
+	.credit .links:not(.pages) {
 		display: none;
 	}
 	.content {

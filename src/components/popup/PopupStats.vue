@@ -78,6 +78,9 @@ function watchUrl(title: SeenTitle) {
 	const service = streamingServices.find((key) => SERVICES[key].statsKey === title.platform)
 	return service && searchOn(service, title.title)
 }
+const sourceName = (title: SeenTitle) => (title.source === "letterboxd" ? "Letterboxd" : "IMDb")
+const openLabel = (title: SeenTitle) =>
+	watchUrl(title) ? `Watch on ${PLATFORM_NAMES[title.platform]}` : `Open on ${sourceName(title)}`
 // most watched first: popcorn, then greys
 const step = (index: number) => chartSteps[index % chartSteps.length]
 const formatRating = (title: { source: string; rating: number }) =>
@@ -186,35 +189,27 @@ const formatRating = (title: { source: string; rating: number }) =>
 					:key="title.title"
 					class="sb-title-row"
 				>
-					<div style="min-width: 0">
-						<a
-							class="sb-title-name sb-title-open"
-							:href="title.url"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							{{ title.title }}
-						</a>
-						<div class="sb-title-meta">
-							<a
-								v-if="watchUrl(title)"
-								class="sb-title-watch"
-								:href="watchUrl(title)"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								Watch on {{ PLATFORM_NAMES[title.platform] }} ↗
-							</a>
-							<template v-else>{{ PLATFORM_NAMES[title.platform] ?? title.platform }} · opens Letterboxd</template>
-						</div>
-					</div>
-					<span
+					<a
+						class="sb-title-name sb-title-open"
+						:href="watchUrl(title) ?? title.url"
+						:title="openLabel(title)"
+						:aria-label="`${title.title}, ${openLabel(title).toLowerCase()}`"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{{ title.title }}
+					</a>
+					<a
 						class="sb-pill"
-						:title="formatRating(title)"
+						:href="title.url"
+						:title="`${formatRating(title)}, open on ${sourceName(title)}`"
+						:aria-label="`${title.title}: ${formatRating(title)}, open on ${sourceName(title)}`"
 						:style="{ background: getScoreColor(title.source, title.rating) }"
+						target="_blank"
+						rel="noopener noreferrer"
 					>
 						{{ title.rating.toFixed(1) }}
-					</span>
+					</a>
 				</div>
 			</div>
 		</template>
@@ -226,38 +221,27 @@ const formatRating = (title: { source: string; rating: number }) =>
 				:key="title.title"
 				class="sb-title-row"
 			>
-				<div style="min-width: 0">
-					<a
-						class="sb-title-name sb-title-open"
-						:href="title.url"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{{ title.title }}
-					</a>
-					<div class="sb-title-meta">
-						<a
-							v-if="watchUrl(title)"
-							class="sb-title-watch"
-							:href="watchUrl(title)"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							Watch on {{ PLATFORM_NAMES[title.platform] }} ↗
-						</a>
-						<template v-else>
-							{{ PLATFORM_NAMES[title.platform] ?? title.platform }} · opens
-							{{ title.source === "letterboxd" ? "Letterboxd" : "IMDb" }}
-						</template>
-					</div>
-				</div>
-				<span
+				<a
+					class="sb-title-name sb-title-open"
+					:href="watchUrl(title) ?? title.url"
+					:title="openLabel(title)"
+					:aria-label="`${title.title}, ${openLabel(title).toLowerCase()}`"
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					{{ title.title }}
+				</a>
+				<a
 					class="sb-pill"
-					:title="formatRating(title)"
+					:href="title.url"
+					:title="`${formatRating(title)}, open on ${sourceName(title)}`"
+					:aria-label="`${title.title}: ${formatRating(title)}, open on ${sourceName(title)}`"
 					:style="{ background: getScoreColor(title.source, title.rating) }"
+					target="_blank"
+					rel="noopener noreferrer"
 				>
 					{{ title.rating.toFixed(1) }}
-				</span>
+				</a>
 			</div>
 			<div
 				v-if="!bestTitles.length"

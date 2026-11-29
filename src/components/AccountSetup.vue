@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import {
 	BUILT_IN_TMDB_TOKEN,
 	checkLetterboxdUsername,
@@ -10,7 +10,10 @@ import {
 } from "@/utils/account"
 import { useAccount } from "@/components/popup/useAccount"
 
+// the Account page: no numbered steps, and with the shared key working, your own key folds into one line
+const props = defineProps<{ plain?: boolean }>()
 const { account, ratingsPaused } = useAccount()
+const foldKey = computed(() => props.plain && BUILT_IN_TMDB_TOKEN && !ratingsPaused.value)
 const username = ref("")
 const token = ref("")
 const usernameState = ref<CheckResult | "checking" | "">("")
@@ -77,10 +80,18 @@ const messages: Record<string, Record<string, string>> = {
 </script>
 
 <template>
-	<div class="sb-setup">
+	<div
+		class="sb-setup"
+		:class="{ 'is-plain': plain }"
+	>
 		<section class="sb-step">
 			<div class="sb-step-head">
-				<span class="sb-step-num">1</span>
+				<span
+					v-if="!plain"
+					class="sb-step-num"
+				>
+					1
+				</span>
 				<div>
 					<h2>Your Letterboxd username</h2>
 					<p>Optional. Adds friends’ ratings, marks films you’ve seen and shows your watchlist.</p>
@@ -123,9 +134,19 @@ const messages: Record<string, Record<string, string>> = {
 			</p>
 		</section>
 
-		<section class="sb-step">
+		<component
+			:is="foldKey ? 'details' : 'section'"
+			class="sb-step"
+			:open="foldKey ? !!account?.ownTmdbToken : undefined"
+		>
+			<summary v-if="foldKey">Ratings paused? Add your own free TMDb key</summary>
 			<div class="sb-step-head">
-				<span class="sb-step-num">2</span>
+				<span
+					v-if="!plain"
+					class="sb-step-num"
+				>
+					2
+				</span>
 				<div>
 					<template v-if="BUILT_IN_TMDB_TOKEN && !ratingsPaused">
 						<h2>Your own TMDb key</h2>
@@ -194,7 +215,7 @@ const messages: Record<string, Record<string, string>> = {
 				Lookups go straight from your browser to api.themoviedb.org. A key you add stays in your browser’s extension
 				storage. This product uses the TMDb API but is not endorsed or certified by TMDb.
 			</p>
-		</section>
+		</component>
 	</div>
 </template>
 
@@ -323,6 +344,25 @@ const messages: Record<string, Record<string, string>> = {
 	overflow: hidden;
 	clip: rect(0 0 0 0);
 	white-space: nowrap;
+}
+.is-plain {
+	gap: 28px;
+}
+.is-plain .sb-step {
+	padding: 0;
+	border: 0;
+	background: none;
+}
+.is-plain :is(.sb-field, .sb-status, .sb-fine) {
+	margin-left: 0;
+}
+.is-plain summary {
+	color: var(--sb-text-muted);
+	font-size: 13px;
+	cursor: pointer;
+}
+.is-plain details[open] summary {
+	margin-bottom: 14px;
 }
 @media (max-width: 520px) {
 	.sb-field,

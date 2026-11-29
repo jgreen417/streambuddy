@@ -71,7 +71,7 @@ describe("credits review", () => {
 		expect(card().inert).toBe(false)
 		expect(toggle.getAttribute("aria-expanded")).toBe("true")
 		expect(card().querySelector(".sb-review-heading")!.textContent).toBe("Past Lives")
-		expect(card().textContent).toContain("You just finished it · your friends gave it 4.2")
+		expect(card().querySelector(".sb-review-heading-score")!.textContent).toBe("friends 4.2")
 		// three friends in the card, the rest behind "see all"
 		expect(card().querySelectorAll(".sb-review-friend")).toHaveLength(3)
 		expect(card().querySelector<HTMLAnchorElement>(".sb-review-more")!.href).toBe(
@@ -134,7 +134,7 @@ describe("credits review", () => {
 		expect(review()).toBeNull()
 		prompt.tick(video(3400), film, true, signedIn)
 		expect(review()).not.toBeNull()
-		document.querySelector<HTMLButtonElement>(".sb-review-later")!.click()
+		review()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
 		prompt.tick(video(3400), film, true, signedIn)
 		expect(review()).toBeNull()
 	})
@@ -149,7 +149,7 @@ describe("credits review", () => {
 		}
 		prompt.tick(video(3400), series, true, signedIn)
 		expect(review()?.querySelector(".sb-review-heading")?.textContent).toBe("Chernobyl")
-		document.querySelector<HTMLButtonElement>(".sb-review-later")!.click()
+		review()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
 		prompt.tick(video(3400), film, true, signedIn)
 		expect(review()?.textContent).toContain("Past Lives")
 	})

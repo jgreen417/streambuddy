@@ -1,21 +1,31 @@
 <script setup lang="ts">
 import PopupSettings from "@/components/popup/PopupSettings.vue"
-import DiagnosticsPanel from "@/components/options/DiagnosticsPanel.vue"
 </script>
 <template>
-	<h1>Viewing preferences</h1>
-	<p class="description">
-		Choose a service for playback and card ratings. Discovery and Letterboxd preferences apply across supported
-		services.
-	</p>
-	<div class="sb sb-preferences-full">
-		<PopupSettings
-			:service="null"
-			expanded
-		/>
+	<div class="sb-prefs-page">
+		<h1>Viewing preferences</h1>
+		<div class="sb sb-preferences-full">
+			<PopupSettings
+				:service="null"
+				expanded
+			/>
+		</div>
 	</div>
-	<DiagnosticsPanel />
 </template>
 <style>
 @import "@/components/popup/popup.css";
+/* the service picker sits on the heading's line */
+.sb-prefs-page {
+	position: relative;
+	max-width: 620px;
+}
+.sb-prefs-page h1 {
+	margin-bottom: var(--sb-space-xl);
+	padding-right: 160px;
+}
+.sb-prefs-page .sb-scope {
+	position: absolute;
+	top: 0;
+	right: 0;
+}
 </style>

@@ -1,4 +1,4 @@
-import { friendColors, palette } from "@/design/tokens"
+import { friendColors } from "@/design/tokens"
 import { installPageFeatureStyle } from "./page-feature-styles"
 import { BIDI_MARKS, type FeatureRating } from "./page-features"
 import { getLetterboxdSlug } from "./ratings"
@@ -16,7 +16,6 @@ export type ReviewViewer = {
 
 type ReviewState = "friends" | "nobody" | "logged" | "unlinked" | "plain"
 
-const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="${palette.tangerine}"/><circle cx="24" cy="32" r="14" fill="${palette.couch}"/><circle cx="40" cy="32" r="14" fill="${palette.popcorn}"/><path d="M32 20.51 A14 14 0 0 1 32 43.49 A14 14 0 0 1 32 20.51 Z" fill="${palette.tangerine}"/></svg>`
 const FRIENDS_IN_CARD = 3
 
 // How long the credits probably run, in seconds, when the service doesn't say: about 7% of the runtime, between 3 and
@@ -193,17 +192,15 @@ export class CreditsRatingPrompt {
 		// the open card takes the pill's place, so its title says what the pill did
 		const head = el("div", "sb-review-head")
 		const heading = el("div", "sb-review-heading", data.title)
-		// folds the card back into the pill; "Not now" is what closes it
+		head.append(heading)
+		if (state === "friends" && data.friends_rating)
+			head.append(el("span", "sb-review-heading-score", `friends ${data.friends_rating.toFixed(1)}`))
+		// folds the card back into the pill, which leaves with the credits (or on Escape)
 		const collapse = el("button", "sb-review-collapse", "×")
 		collapse.type = "button"
 		collapse.setAttribute("aria-label", "Hide details")
-		head.append(heading, collapse)
-		const subhead = el("div", "sb-review-subhead", "You just finished it")
-		if (state === "friends" && data.friends_rating) {
-			subhead.append(" · your friends gave it ")
-			subhead.append(el("b", "", data.friends_rating.toFixed(1)))
-		}
-		inner.append(head, subhead)
+		head.append(collapse)
+		inner.append(head)
 
 		const section = el("div", "sb-review-section")
 		if (state === "friends") {
@@ -245,10 +242,6 @@ export class CreditsRatingPrompt {
 			})
 			buttons.append(connect)
 		} else buttons.append(filmLink("sb-review-primary", state === "logged" ? "Log again" : "Rate on Letterboxd"))
-		const later = el("button", "sb-review-later", "Not now")
-		later.type = "button"
-		later.addEventListener("click", dismiss)
-		buttons.append(later)
 		inner.append(buttons)
 		const rateLink = this.rateAsk?.due() ? link("", this.rateAsk.url, "Rate it") : undefined
 		let rateLine: HTMLElement | undefined
@@ -274,7 +267,6 @@ export class CreditsRatingPrompt {
 		const pill = el("div", "sb-review-pill")
 		const toggle = el("button", "sb-review-toggle")
 		toggle.type = "button"
-		toggle.insertAdjacentHTML("beforeend", LOGO)
 		const text = el("span", "sb-review-text")
 		text.append(el("b", "", state === "logged" ? data.title : `Review ${data.title}`))
 		const sub = el("span", "sb-review-sub")
