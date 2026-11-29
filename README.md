@@ -14,6 +14,8 @@
 
 streamBuddy puts a small score on every title card. Films show their Letterboxd average and series show their IMDb rating, coloured on a scale tuned to how each site's ratings are actually spread. Connect your Letterboxd profile to add friends' ratings, marks for films you've seen or watchlisted, and a nudge to rate a film as the credits roll.
 
+Screenshots, the full feature list and a short FAQ live at <https://jgreen417.github.io/streambuddy/>.
+
 ## Features
 
 - **Ratings on every card.** Letterboxd for films and IMDb for series, on home rows and search results.

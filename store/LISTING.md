@@ -4,10 +4,12 @@ Paste these into the Developer Dashboard. Character limits are noted where the s
 
 ## Store listing tab
 
-**Name** (from the manifest): streamBuddy - Letterboxd & IMDb Ratings
+**Name** (from the manifest, 65 of 75 characters): streamBuddy - Letterboxd & IMDb Ratings for Netflix, Prime Video
 
-**Summary** (132 max, currently 123; name a few services, not all of them: Chrome rejected 1.1.0's full list as excessive keywords):
-> Your friends' Letterboxd ratings plus Letterboxd and IMDb scores on Netflix, Prime Video, HBO Max and more streaming sites.
+The two service names are what put the listing in "netflix ratings" and "prime video ratings" results; it ranked only for the words in its title before (`letterboxd netflix ratings` #1, `netflix ratings` outside the top 8). Keep it brand-first and add at most two services: Chrome rejects a name it reads as keywords.
+
+**Summary** (132 max, currently 121; name a few services, not all of them: Chrome rejected 1.1.0's full list as excessive keywords):
+> Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more — friends' scores, episode ratings and skip intros.
 
 **Category:** Entertainment
 
@@ -15,16 +17,16 @@ Paste these into the Developer Dashboard. Character limits are noted where the s
 
 **Description:**
 
-> Watch what your friends loved. streamBuddy puts your Letterboxd friends' ratings, and your own, right on the posters on Netflix, Prime Video, HBO Max and more of the streaming sites you already use.
+> streamBuddy shows Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more of the streaming sites you already use: the Letterboxd average on films, the IMDb rating on series, and your friends' scores on the same chip. Watch what they loved before you press play.
 >
-> Every supported title card gets a small colour-coded chip: the Letterboxd average for films and the IMDb rating for series, where a matching rating is available. Connect your Letterboxd and the same chip shows how your friends rated it and whether you've seen it or saved it for later.
+> Every supported title card gets a small colour-coded chip, where a matching rating is available. Connect your Letterboxd and the same chip shows how your friends rated it and whether you've seen it or saved it for later.
 >
-> YOUR FRIENDS, ON THE POSTER (connect Letterboxd, optional)
+> Your friends, on the poster (connect Letterboxd, optional)
 > • Friends' average rating on matched films, and who rated them
 > • Your own stars on films you've logged, with watchlisted films marked
 > • A review pill as the credits roll: your friends' ratings and a one-click Rate on Letterboxd
 >
-> FIND THE GOOD STUFF FASTER
+> Find the good stuff faster
 > • IMDb ratings for every episode of a season
 > • An optional cut-off that hides low-rated titles
 > • Ratings and sort-by-rating on search pages
@@ -32,7 +34,7 @@ Paste these into the Developer Dashboard. Character limits are noted where the s
 > • Pick your scores: Letterboxd, IMDb, TMDb, or Letterboxd for films and IMDb for series
 > • Two badge looks: the classic cream chip, or Liquid Glass from clear to frosted
 >
-> WATCH WITHOUT THE FIDDLY BITS
+> Watch without the fiddly bits
 > • Optional automatic skipping of supported intro, recap and credits controls, with a notice and one-tap Undo
 > • Optional handling of "Still watching?" prompts; available controls vary by service and title
 > • "Keep intros" keeps a theme song you love; optionally hear episode 1's intro
@@ -40,13 +42,13 @@ Paste these into the Developer Dashboard. Character limits are noted where the s
 > • Optional pause after a few episodes autoplay in a row
 > • Hides Netflix's mobile-games rows, and optionally Prime titles that cost extra
 >
-> STATS
+> Stats
 > • Weekly watch time by service, plus watchlist films that are streaming now
 >
-> SETUP TAKES TWO MINUTES
+> Setup takes two minutes
 > Ratings work straight after install. Add your Letterboxd username (optional) to see friends' ratings, and your own free TMDb key if you like. Both stay in your browser.
 >
-> PRIVATE BY DESIGN
+> Private by design
 > No streamBuddy account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and IMDb. Settings, your optional Letterboxd username and optional TMDb key use your browser's sync storage; watch-time stats stay on your device.
 >
 > streamBuddy is free and open source (GPL-3.0). It started from the Streaming enhanced extension by Dreamlinerm. If it helps you pick better films, you can support it at ko-fi.com/joshgreen48454. It is an independent project, not affiliated with or endorsed by Letterboxd, IMDb, Netflix, Amazon or Warner Bros. Discovery. This product uses the TMDb API but is not endorsed or certified by TMDb.
@@ -123,12 +125,12 @@ Submit at https://addons.mozilla.org/developers/addon/submit/ and choose "On thi
 
 **Compatibility:** Firefox (desktop) and Firefox for Android.
 
-**Name** (50 max, from the manifest): streamBuddy - Letterboxd & IMDb Ratings
+**Name** (50 max): streamBuddy - Letterboxd & IMDb Ratings. The Firefox build keeps this short title (`manifest.firefox.config.ts`) because AMO caps it at 50; the Chrome one names two services for store search. Don't let it drift past 50
 
 **Add-on URL:** `streambuddy`
 
 **Summary** (250 max):
-> Your friends' Letterboxd ratings plus Letterboxd and IMDb scores on Netflix, Prime Video, HBO Max and more streaming sites. Seen and watchlist marks, episode ratings and intro skipping. Free, open source, no tracking.
+> Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: your friends' scores on every poster, an IMDb rating on every episode, and optional skipping of intros, recaps and credits. Free, open source, no tracking.
 
 **Description:** reuse the Chrome description above. AMO supports basic Markdown, so the capitals headings can become `**bold**`.
 

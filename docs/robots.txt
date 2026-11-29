@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jgreen417.github.io/streambuddy/sitemap.xml

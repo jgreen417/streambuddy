@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1"
+		/>
+		<title>Letterboxd and IMDb ratings on Netflix, Prime Video and HBO Max - streamBuddy</title>
+		<meta
+			name="description"
+			content="Letterboxd and IMDb ratings on Netflix, Prime Video and HBO Max: friends' scores on every poster, an IMDb rating for every episode, and skip intros."
+		/>
+		<link
+			rel="canonical"
+			href="https://jgreen417.github.io/streambuddy/"
+		/>
+		<meta
+			property="og:type"
+			content="website"
+		/>
+		<meta
+			property="og:title"
+			content="Letterboxd and IMDb ratings on Netflix, Prime Video and HBO Max"
+		/>
+		<meta
+			property="og:description"
+			content="A small score on every poster: the Letterboxd average for films, the IMDb rating for series, and your friends' scores. Free Chrome and Firefox extension."
+		/>
+		<meta
+			property="og:url"
+			content="https://jgreen417.github.io/streambuddy/"
+		/>
+		<meta
+			property="og:image"
+			content="https://jgreen417.github.io/streambuddy/media/icon-128.png"
+		/>
+		<meta
+			name="twitter:card"
+			content="summary"
+		/>
+		<link
+			rel="icon"
+			href="media/icon-128.png"
+		/>
+		<style>
+			:root {
+				--bg: #1b1918;
+				--bg-deep: #151312;
+				--text: #fbf4ec;
+				--muted: #a39b93;
+				--sand: #cfc6bc;
+				--clay: #e38056;
+				--line: rgba(251, 244, 236, 0.14);
+				--radius: 14px;
+				color-scheme: dark;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			html {
+				-webkit-text-size-adjust: 100%;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--text);
+				font:
+					16px/1.6 system-ui,
+					-apple-system,
+					"Segoe UI",
+					Roboto,
+					sans-serif;
+			}
+			main,
+			footer {
+				max-width: 720px;
+				margin: 0 auto;
+				padding: 0 20px;
+			}
+			a {
+				color: var(--clay);
+			}
+			a:focus-visible,
+			summary:focus-visible {
+				outline: 2px solid var(--clay);
+				outline-offset: 3px;
+				border-radius: 4px;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				padding: 28px 0 0;
+				font-weight: 700;
+			}
+			header img {
+				width: 32px;
+				height: 32px;
+			}
+			h1 {
+				margin: 40px 0 12px;
+				text-wrap: balance;
+				font-size: clamp(1.9rem, 5vw, 2.9rem);
+				line-height: 1.15;
+				letter-spacing: -0.02em;
+			}
+			.lede {
+				text-wrap: pretty;
+				margin: 0 0 24px;
+				font-size: 1.15rem;
+				color: var(--sand);
+			}
+			.install {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 12px;
+				margin: 0 0 10px;
+			}
+			.install a {
+				display: inline-flex;
+				align-items: center;
+				min-height: 46px;
+				padding: 0 20px;
+				border-radius: 999px;
+				font-weight: 700;
+				text-decoration: none;
+			}
+			.install .chrome {
+				background: var(--clay);
+				color: #23140c;
+			}
+			.install .firefox {
+				color: var(--text);
+				box-shadow: inset 0 0 0 1px var(--line);
+			}
+			.install a:hover {
+				filter: brightness(1.08);
+			}
+			.note {
+				margin: 0 0 28px;
+				font-size: 0.9rem;
+				color: var(--muted);
+			}
+			.demo {
+				display: block;
+				width: 100%;
+				height: auto;
+				border-radius: var(--radius);
+				border: 1px solid var(--line);
+			}
+			h2 {
+				margin: 44px 0 14px;
+				font-size: 1.35rem;
+				letter-spacing: -0.01em;
+			}
+			h3 {
+				margin: 0 0 6px;
+				font-size: 1rem;
+			}
+			p {
+				margin: 0 0 14px;
+			}
+			.cards {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+				gap: 14px;
+			}
+			.card {
+				padding: 16px 18px;
+				border: 1px solid var(--line);
+				border-radius: var(--radius);
+				background: var(--bg-deep);
+			}
+			.card p {
+				margin: 0;
+				font-size: 0.95rem;
+				color: var(--sand);
+			}
+			ul {
+				margin: 0 0 14px;
+				padding-left: 20px;
+				color: var(--sand);
+			}
+			li {
+				margin-bottom: 6px;
+			}
+			.services {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+				margin: 0 0 14px;
+				padding: 0;
+				list-style: none;
+			}
+			.services li {
+				margin: 0;
+				padding: 6px 12px;
+				border: 1px solid var(--line);
+				border-radius: 999px;
+				font-size: 0.9rem;
+				color: var(--sand);
+			}
+			details {
+				padding: 14px 0;
+				border-top: 1px solid var(--line);
+			}
+			details:last-of-type {
+				border-bottom: 1px solid var(--line);
+			}
+			summary {
+				cursor: pointer;
+				font-weight: 600;
+			}
+			details p {
+				margin: 10px 0 0;
+				color: var(--sand);
+			}
+			footer {
+				margin-top: 48px;
+				padding: 24px 20px 56px;
+				border-top: 1px solid var(--line);
+				font-size: 0.85rem;
+				color: var(--muted);
+			}
+			footer p {
+				margin: 0 0 8px;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header>
+				<img
+					src="media/icon-128.png"
+					alt=""
+					width="32"
+					height="32"
+				/>
+				<span>streamBuddy</span>
+			</header>
+
+			<h1>Letterboxd and IMDb ratings on Netflix, Prime Video and HBO Max</h1>
+			<p class="lede">
+				A small score on every poster: the Letterboxd average on films, the IMDb rating on series, and your friends'
+				scores on the same chip. Free, and ratings work straight after install.
+			</p>
+
+			<div class="install">
+				<a
+					class="chrome"
+					href="https://chromewebstore.google.com/detail/streambuddy-letterboxd-im/lieihlkbpleoeoaiagnfcegegjgeeojc"
+				>
+					Add to Chrome
+				</a>
+				<a
+					class="firefox"
+					href="https://addons.mozilla.org/firefox/addon/streambuddy-ratings/"
+				>
+					Add to Firefox
+				</a>
+			</div>
+			<p class="note">Free and open source. No account, no server, no analytics.</p>
+
+			<img
+				class="demo"
+				src="media/demo.gif"
+				width="720"
+				height="405"
+				alt="Scores appearing on Netflix title cards, then the card inspector opening with friends' ratings"
+			/>
+
+			<h2>What it adds to a streaming site</h2>
+			<div class="cards">
+				<div class="card">
+					<h3>Ratings on every card</h3>
+					<p>
+						Letterboxd for films, IMDb for series, on home rows, search results and detail pages. Rated on a scale tuned
+						to how each site's scores are actually spread.
+					</p>
+				</div>
+				<div class="card">
+					<h3>Your friends, on the poster</h3>
+					<p>
+						Connect your Letterboxd profile and each chip shows your friends' average and who rated it, with your own
+						stars on films you've logged and a mark on your watchlist.
+					</p>
+				</div>
+				<div class="card">
+					<h3>Episode ratings</h3>
+					<p>
+						An IMDb rating on every episode of the season you're on, the best of the season marked, and the next
+						episode's score at the credits.
+					</p>
+				</div>
+			</div>
+
+			<h2>Also in the extension</h2>
+			<ul>
+				<li>Optional skipping of supported intros, recaps and credits, with a notice and one-tap undo.</li>
+				<li>An optional cut-off that hides low-rated titles, and sort-by-rating on search pages.</li>
+				<li>Playback speed that sticks per service, with a speed pill where a service has no menu above 1x.</li>
+				<li>Weekly watch time by service, and when the title you're watching ends.</li>
+				<li>Two badge looks, a score-only chip for dense rows, and no telemetry.</li>
+			</ul>
+
+			<h2>Works on</h2>
+			<ul class="services">
+				<li>Netflix</li>
+				<li>Prime Video</li>
+				<li>HBO Max</li>
+				<li>Disney+</li>
+				<li>Crunchyroll</li>
+				<li>Tubi</li>
+			</ul>
+			<p>
+				Films get the Letterboxd average and series the IMDb rating; both come from public APIs, straight from your
+				browser.
+			</p>
+
+			<h2>Questions</h2>
+			<details>
+				<summary>Does Netflix show Letterboxd or IMDb ratings?</summary>
+				<p>
+					No. Netflix shows its own match score and nothing from either site. streamBuddy adds a small chip to each card
+					with the Letterboxd average (films) or the IMDb rating (series), matched to the title on the card.
+				</p>
+			</details>
+			<details>
+				<summary>Is there a Letterboxd extension for Netflix?</summary>
+				<p>
+					streamBuddy is one: the Letterboxd average on films, plus your friends' scores and your own diary marks once
+					you connect your Letterboxd username. It also covers Prime Video, HBO Max, Disney+, Crunchyroll and Tubi,
+					where Letterboxd has no presence of its own.
+				</p>
+			</details>
+			<details>
+				<summary>Is it really free?</summary>
+				<p>
+					Yes. It is GPL-3.0 and there is nothing to buy. You can support it on
+					<a href="https://ko-fi.com/joshgreen48454">Ko-fi</a>
+					if it helps you pick better films.
+				</p>
+			</details>
+			<details>
+				<summary>Does it collect my data?</summary>
+				<p>
+					No account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and IMDb.
+					Your optional Letterboxd username and TMDb key stay in your browser's extension storage; watch-time stats stay
+					on your device. See the
+					<a href="https://github.com/jgreen417/streambuddy/blob/main/PRIVACY.md">privacy policy</a>
+					.
+				</p>
+			</details>
+			<details>
+				<summary>Does it work on Firefox?</summary>
+				<p>
+					Yes, on desktop Firefox 140 and later, from
+					<a href="https://addons.mozilla.org/firefox/addon/streambuddy-ratings/">Firefox Add-ons</a>
+					.
+				</p>
+			</details>
+			<details>
+				<summary>Where did it come from?</summary>
+				<p>
+					streamBuddy started from
+					<a href="https://github.com/Dreamlinerm/Netflix-Prime-Auto-Skip">Streaming enhanced</a>
+					by Marvin Krebber, and keeps its GPL-3.0 licence. The ratings, the card inspector and the settings shell are
+					streamBuddy's own.
+				</p>
+			</details>
+
+			<footer>
+				<p>
+					<a href="https://github.com/jgreen417/streambuddy">Source and issues</a>
+					·
+					<a href="https://github.com/jgreen417/streambuddy/blob/main/PRIVACY.md">Privacy</a>
+					·
+					<a href="https://ko-fi.com/joshgreen48454">Ko-fi</a>
+				</p>
+				<p>
+					streamBuddy is an independent project and is not affiliated with or endorsed by Letterboxd, IMDb, Netflix,
+					Amazon or Warner Bros. Discovery. Ratings belong to their respective sites. This product uses the TMDb API but
+					is not endorsed or certified by TMDb.
+				</p>
+			</footer>
+		</main>
+
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@graph": [
+					{
+						"@type": "SoftwareApplication",
+						"name": "streamBuddy",
+						"alternateName": "streamBuddy - Letterboxd & IMDb Ratings",
+						"applicationCategory": "EntertainmentApplication",
+						"operatingSystem": "Chrome, Firefox",
+						"url": "https://jgreen417.github.io/streambuddy/",
+						"downloadUrl": "https://chromewebstore.google.com/detail/streambuddy-letterboxd-im/lieihlkbpleoeoaiagnfcegegjgeeojc",
+						"screenshot": "https://jgreen417.github.io/streambuddy/media/demo.gif",
+						"description": "Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi, with friends' Letterboxd scores, IMDb ratings for every episode, and optional intro and credit skipping.",
+						"offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+						"isAccessibleForFree": true,
+						"license": "https://www.gnu.org/licenses/gpl-3.0.html",
+						"author": { "@type": "Person", "name": "Josh Green" }
+					},
+					{
+						"@type": "FAQPage",
+						"mainEntity": [
+							{
+								"@type": "Question",
+								"name": "Does Netflix show Letterboxd or IMDb ratings?",
+								"acceptedAnswer": {
+									"@type": "Answer",
+									"text": "No. Netflix shows its own match score and nothing from either site. streamBuddy adds a small chip to each card with the Letterboxd average (films) or the IMDb rating (series), matched to the title on the card."
+								}
+							},
+							{
+								"@type": "Question",
+								"name": "Is there a Letterboxd extension for Netflix?",
+								"acceptedAnswer": {
+									"@type": "Answer",
+									"text": "streamBuddy is one: the Letterboxd average on films, plus your friends' scores and your own diary marks once you connect your Letterboxd username. It also covers Prime Video, HBO Max, Disney+, Crunchyroll and Tubi."
+								}
+							},
+							{
+								"@type": "Question",
+								"name": "Is streamBuddy free?",
+								"acceptedAnswer": {
+									"@type": "Answer",
+									"text": "Yes. It is GPL-3.0 and there is nothing to buy. Both ratings work straight after install."
+								}
+							},
+							{
+								"@type": "Question",
+								"name": "Does streamBuddy collect my data?",
+								"acceptedAnswer": {
+									"@type": "Answer",
+									"text": "No account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and IMDb. Your optional Letterboxd username and TMDb key stay in your browser's extension storage."
+								}
+							},
+							{
+								"@type": "Question",
+								"name": "Does streamBuddy work on Firefox?",
+								"acceptedAnswer": {
+									"@type": "Answer",
+									"text": "Yes, on desktop Firefox 140 and later, from Firefox Add-ons."
+								}
+							}
+						]
+					}
+				]
+			}
+		</script>
+	</body>
+</html>

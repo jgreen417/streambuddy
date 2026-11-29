@@ -65,3 +65,17 @@ Reuse `store/LISTING.md` (Buddy redesign copy) for the name, summary and descrip
 1. Merge PR #6, then rebuild both zips from `main` so that the package and source match the merged commit.
 2. Sign in to addons.mozilla.org with Josh's Firefox account. This is a Mozilla account, separate from the Chrome publisher account.
 3. Submit a new add-on: choose "On this site" (listed), upload `firefox-1.0.1.zip`, untick Android, upload `streambuddy-source.zip`, paste the reviewer notes with the token, then fill in the listing fields above.
+
+## Getting Recommended (the biggest lever AMO has)
+
+Firefox's Recommended programme boosts an add-on in AMO search and shows a badge; it is curated by email rather than through a form, and it is the one AMO ranking input nobody can buy. Apply once the next version is live:
+
+- To: amo-featured@mozilla.org
+- Subject: Recommended extension nomination: streamBuddy - Letterboxd & IMDb Ratings
+- Body: link to https://addons.mozilla.org/firefox/addon/streambuddy-ratings/ and one short paragraph on why it fits. What Mozilla says it weighs: functions at an exemplary level, is safe, offers an exceptional user experience (install and settings flow included), and is relevant to a general international audience.
+
+Draft to send:
+
+> streamBuddy adds Letterboxd and IMDb ratings to Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi, and connects to a viewer's Letterboxd account to show their friends' scores on each poster. It is free and GPL-3.0, with no account, no server and no analytics: every request goes straight from the browser to TMDb, Letterboxd or IMDb, and both ratings work without any setup. Everything ships in the package, with no remote code and no eval; the permissions are storage, activeTab and two API hosts, and content scripts run only on the six supported streaming sites. The interface is translated into 13 languages, the listing carries the privacy policy and permission justifications, and the source package builds the uploaded one byte for byte.
+
+Before sending, the AMO listing should match `store/LISTING.md`: the summary there carries the keywords AMO searches (the name is matched hardest, then the summary, then the description).

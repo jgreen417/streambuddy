@@ -1,6 +1,6 @@
 {
 	"displayName": "streamBuddy",
-	"description": "Your friends' Letterboxd ratings plus Letterboxd and IMDb scores on Netflix, Prime Video, HBO Max and more streaming sites.",
+	"description": "Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more — friends' scores, episode ratings and skip intros.",
 	"name": "streambuddy",
 	"version": "1.2.1",
 	"scripts": {
