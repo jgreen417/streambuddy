@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BUG_REPORT_URL, DONATE_URL, PRIVACY_URL, SERVICE_REQUEST_URL, SOURCE_URL } from "@/constants/links"
+import { BUG_REPORT_URL, DONATE_URL, PRIVACY_URL, REQUEST_URL, SOURCE_URL } from "@/constants/links"
 import { reviewsUrl, saveRateAsk } from "@/utils/rate-ask"
 import { useFrontendStore } from "@/stores/options.store"
 const version = __VERSION__
@@ -101,13 +101,14 @@ const hash = computed(() => router.currentRoute.value.path)
 				</span>
 				<span class="links">
 					<a
-						:href="SERVICE_REQUEST_URL"
+						:href="REQUEST_URL"
 						target="_blank"
 						rel="noopener"
 					>
-						Request a service
+						Request a service or feature
 					</a>
-					·
+				</span>
+				<span class="links">
 					<a
 						:href="BUG_REPORT_URL"
 						target="_blank"
@@ -115,8 +116,7 @@ const hash = computed(() => router.currentRoute.value.path)
 					>
 						Report a problem
 					</a>
-				</span>
-				<span class="links">
+					·
 					<a
 						:href="SOURCE_URL"
 						target="_blank"
