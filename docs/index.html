@@ -39,20 +39,62 @@
 			name="twitter:card"
 			content="summary"
 		/>
+		<meta
+			name="theme-color"
+			content="#121110"
+		/>
 		<link
 			rel="icon"
 			href="media/icon-128.png"
 		/>
+		<link
+			rel="preload"
+			href="media/bricolage.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
 		<style>
+			/* The extension's own look (src/design/tokens.ts): couch and popcorn, clay for actions, smoked glass for the
+			   badge and panels, a dusty scale that only ever means a score. */
+			@font-face {
+				font-family: "Bricolage Grotesque";
+				src: url("media/bricolage.woff2") format("woff2");
+				font-weight: 200 800;
+				font-display: swap;
+			}
 			:root {
-				--bg: #1b1918;
-				--bg-deep: #151312;
-				--text: #fbf4ec;
-				--muted: #a39b93;
+				--night: #121110;
+				--couch: #1b1918;
+				--couch-deep: #151312;
+				--popcorn: #fbf4ec;
+				--stone: #a39b93;
 				--sand: #cfc6bc;
+				--tangerine: #ff7a45;
 				--clay: #e38056;
-				--line: rgba(251, 244, 236, 0.14);
-				--radius: 14px;
+				--apricot: #ffb38f;
+				--sky: #8ec5ff;
+				--mint: #7ad9a0;
+				--sun: #f2c94c;
+				--lilac: #c9a7ff;
+				--star-empty: #4a423e;
+				--surface: rgba(251, 244, 236, 0.06);
+				--hairline: rgba(251, 244, 236, 0.07);
+				--line-raised: rgba(251, 244, 236, 0.12);
+				--line-glass: rgba(255, 255, 255, 0.1);
+				--glass-panel: rgba(27, 25, 24, 0.78);
+				--badge-bg: rgba(21, 19, 18, 0.74);
+				--score-1: #f1a99e;
+				--score-2: #e2b38b;
+				--score-3: #d3bc7b;
+				--score-4: #aec88f;
+				--score-5: #97ccaa;
+				--shadow-badge:
+					inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12),
+					0 2px 10px rgba(0, 0, 0, 0.3);
+				--shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 50px rgba(0, 0, 0, 0.45);
+				--font: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
+				--gutter: 40px;
 				color-scheme: dark;
 			}
 			* {
@@ -63,326 +105,1172 @@
 			}
 			body {
 				margin: 0;
-				background: var(--bg);
-				color: var(--text);
-				font:
-					16px/1.6 system-ui,
-					-apple-system,
-					"Segoe UI",
-					Roboto,
-					sans-serif;
-			}
-			main,
-			footer {
-				max-width: 720px;
-				margin: 0 auto;
-				padding: 0 20px;
+				background: var(--night);
+				color: var(--popcorn);
+				font: 16px/1.55 var(--font);
+				-webkit-font-smoothing: antialiased;
+				overflow-x: hidden;
 			}
 			a {
 				color: var(--clay);
 			}
 			a:focus-visible,
 			summary:focus-visible {
-				outline: 2px solid var(--clay);
+				outline: 2px solid var(--apricot);
 				outline-offset: 3px;
-				border-radius: 4px;
+				border-radius: 6px;
 			}
-			header {
-				display: flex;
-				align-items: center;
-				gap: 10px;
-				padding: 28px 0 0;
-				font-weight: 700;
+			.wrap {
+				position: relative;
+				max-width: 1240px;
+				margin: 0 auto;
+				padding: 0 var(--gutter);
 			}
-			header img {
-				width: 32px;
-				height: 32px;
+
+			/* logo, buttons */
+			.mark {
+				display: inline-block;
+				flex: none;
+				width: 30px;
+				height: 30px;
+				border-radius: 8px;
 			}
-			h1 {
-				margin: 40px 0 12px;
-				text-wrap: balance;
-				font-size: clamp(1.9rem, 5vw, 2.9rem);
-				line-height: 1.15;
-				letter-spacing: -0.02em;
-			}
-			.lede {
-				text-wrap: pretty;
-				margin: 0 0 24px;
-				font-size: 1.15rem;
-				color: var(--sand);
-			}
-			.install {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 12px;
-				margin: 0 0 10px;
-			}
-			.install a {
+			.btn {
 				display: inline-flex;
 				align-items: center;
-				min-height: 46px;
-				padding: 0 20px;
+				height: 48px;
+				padding: 0 22px;
 				border-radius: 999px;
 				font-weight: 700;
 				text-decoration: none;
+				white-space: nowrap;
+				transition: filter 0.15s;
 			}
-			.install .chrome {
-				background: var(--clay);
-				color: #23140c;
-			}
-			.install .firefox {
-				color: var(--text);
-				box-shadow: inset 0 0 0 1px var(--line);
-			}
-			.install a:hover {
+			.btn:hover {
 				filter: brightness(1.08);
 			}
-			.note {
-				margin: 0 0 28px;
-				font-size: 0.9rem;
-				color: var(--muted);
+			.btn.primary {
+				background: var(--clay);
+				color: var(--couch);
 			}
-			.demo {
-				display: block;
-				width: 100%;
-				height: auto;
-				border-radius: var(--radius);
-				border: 1px solid var(--line);
+			.btn.ghost {
+				background: var(--surface);
+				color: var(--popcorn);
+				box-shadow: inset 0 0 0 1px var(--line-raised);
 			}
-			h2 {
-				margin: 44px 0 14px;
-				font-size: 1.35rem;
-				letter-spacing: -0.01em;
-			}
-			h3 {
-				margin: 0 0 6px;
-				font-size: 1rem;
-			}
-			p {
-				margin: 0 0 14px;
-			}
-			.cards {
-				display: grid;
-				grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-				gap: 14px;
-			}
-			.card {
-				padding: 16px 18px;
-				border: 1px solid var(--line);
-				border-radius: var(--radius);
-				background: var(--bg-deep);
-			}
-			.card p {
-				margin: 0;
-				font-size: 0.95rem;
-				color: var(--sand);
-			}
-			ul {
-				margin: 0 0 14px;
-				padding-left: 20px;
-				color: var(--sand);
-			}
-			li {
-				margin-bottom: 6px;
-			}
-			.services {
+			.ctas {
 				display: flex;
 				flex-wrap: wrap;
+				gap: 12px;
+			}
+
+			/* posters and stills, from TMDb */
+			.card {
+				position: relative;
+				border-radius: 6px;
+				overflow: hidden;
+				background: var(--couch);
+			}
+			.card img {
+				display: block;
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+			}
+
+			/* the rating badge: smoked glass, the score in its band colour, a labelled column */
+			.badge {
+				position: absolute;
+				top: 3px;
+				right: 3px;
+				display: inline-flex;
+				padding: 3px;
+				border-radius: 5px;
+				background: var(--badge-bg);
+				-webkit-backdrop-filter: blur(10px) saturate(1.3);
+				backdrop-filter: blur(10px) saturate(1.3);
+				box-shadow: var(--shadow-badge);
+				font-size: 12px;
+				line-height: 1;
+				font-variant-numeric: tabular-nums;
+			}
+			.badge .score {
+				display: flex;
+				align-items: center;
+				padding: 0.28em 0.6em;
+				border-radius: 3px;
+				font-size: 1.15em;
+				font-weight: 800;
+				letter-spacing: -0.02em;
+				color: var(--couch);
+			}
+			.badge .col {
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				gap: 0.2em;
+				min-width: 6.2em;
+				padding: 0 0.5em;
+				font-size: max(10px, 0.78em);
+				font-weight: 700;
+			}
+			.badge .col span {
+				display: flex;
+				justify-content: space-between;
+				gap: 0.6em;
+				color: rgba(251, 244, 236, 0.85);
+			}
+			.badge .col b {
+				color: var(--popcorn);
+			}
+			.badge .col b.wl {
+				color: var(--sky);
+			}
+			.badge .src {
+				display: flex;
+				align-items: center;
+				padding: 0 0.5em 0 0.45em;
+				font-size: max(10px, 0.72em);
+				font-weight: 800;
+				color: rgba(251, 244, 236, 0.85);
+			}
+			.s1 {
+				background: var(--score-1);
+			}
+			.s2 {
+				background: var(--score-2);
+			}
+			.s3 {
+				background: var(--score-3);
+			}
+			.s4 {
+				background: var(--score-4);
+			}
+			.s5 {
+				background: var(--score-5);
+			}
+
+			/* friends, stars, glass panels and player pills */
+			.faces {
+				display: inline-flex;
+			}
+			.face {
+				display: grid;
+				place-items: center;
+				flex: none;
+				width: 26px;
+				height: 26px;
+				border-radius: 50%;
+				font-size: 12px;
+				font-weight: 800;
+				color: var(--couch);
+				box-shadow: 0 0 0 2px var(--couch);
+			}
+			.faces .face + .face {
+				margin-left: -7px;
+			}
+			.f1 {
+				background: var(--tangerine);
+			}
+			.f2 {
+				background: var(--sky);
+			}
+			.stars {
+				color: var(--clay);
+				font-size: 15px;
+				letter-spacing: 2px;
+				white-space: nowrap;
+			}
+			.stars i {
+				font-style: normal;
+				color: var(--star-empty);
+			}
+			.panel {
+				padding: 16px;
+				border: 1px solid var(--line-glass);
+				border-radius: 18px;
+				background: var(--glass-panel);
+				-webkit-backdrop-filter: blur(28px) saturate(1.2);
+				backdrop-filter: blur(28px) saturate(1.2);
+				box-shadow: var(--shadow-panel);
+				font-size: 14px;
+			}
+			.panel h4 {
+				margin: 0;
+				font-size: 19px;
+				font-weight: 800;
+				letter-spacing: -0.03em;
+				line-height: 1.1;
+			}
+			.panel .meta {
+				margin: 2px 0 12px;
+				color: var(--stone);
+				font-size: 13px;
+			}
+			.panel .avg {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				margin-bottom: 8px;
+			}
+			.panel .avg .score {
+				padding: 8px 10px;
+				border-radius: 7px;
+				font-size: 18px;
+				font-weight: 800;
+				color: var(--couch);
+			}
+			.panel .avg .lbl {
+				flex: 1;
+				font-weight: 600;
+				line-height: 1.25;
+			}
+			.panel .avg .lbl small {
+				display: block;
+				color: var(--stone);
+				font-size: 12px;
+				font-weight: 400;
+			}
+			.panel .avg .friends {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				color: var(--clay);
+				font-size: 17px;
+				font-weight: 800;
+			}
+			.panel .row {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				padding: 5px 0;
+			}
+			.panel .row .n {
+				flex: 1;
+			}
+			.pill {
+				display: inline-flex;
+				align-items: center;
+				border: 1px solid rgba(255, 255, 255, 0.15);
+				border-radius: 999px;
+				background: rgba(27, 25, 24, 0.86);
+				box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+				font-size: 13px;
+				white-space: nowrap;
+			}
+			.notice {
+				gap: 14px;
+				padding: 10px 16px;
+			}
+			.speed {
+				gap: 4px;
+				padding: 5px;
+				font-weight: 700;
+				font-variant-numeric: tabular-nums;
+			}
+			.speed span {
+				padding: 4px 10px;
+				border-radius: 999px;
+				color: var(--sand);
+			}
+			.speed span.on {
+				background: rgba(251, 244, 236, 0.12);
+				color: var(--popcorn);
+			}
+			.credits-pill {
+				gap: 12px;
+				padding: 7px 7px 7px 16px;
+				border-color: var(--line-glass);
+				background: var(--glass-panel);
+				-webkit-backdrop-filter: blur(28px);
+				backdrop-filter: blur(28px);
+			}
+			.credits-pill .tx {
+				line-height: 1.2;
+			}
+			.credits-pill .tx b {
+				display: block;
+				font-size: 14px;
+			}
+			.credits-pill .tx small {
+				color: var(--stone);
+				font-size: 12px;
+			}
+			.credits-pill .sc {
+				padding: 6px 8px;
+				border-radius: 8px;
+				font-weight: 800;
+				color: var(--couch);
+			}
+			.credits-pill .up {
+				display: grid;
+				place-items: center;
+				width: 32px;
+				height: 32px;
+				border-radius: 50%;
+				background: rgba(255, 255, 255, 0.06);
+				color: var(--sand);
+			}
+
+			/* hero: a wall of rated posters behind the pitch */
+			.hero {
+				position: relative;
+				overflow: hidden;
+			}
+			.wall {
+				position: absolute;
+				top: 110px;
+				left: 46%;
+				width: 1000px;
+				display: grid;
+				grid-template-columns: repeat(4, 1fr);
+				gap: 12px;
+				transform: rotate(-6deg);
+				transform-origin: top left;
+			}
+			.wall .card {
+				aspect-ratio: 2 / 3;
+			}
+			.hero::after {
+				content: "";
+				position: absolute;
+				inset: 0;
+				background:
+					linear-gradient(90deg, var(--night) 30%, rgba(18, 17, 16, 0.75) 48%, rgba(18, 17, 16, 0.05) 75%),
+					linear-gradient(0deg, var(--night) 0%, transparent 25%);
+				pointer-events: none;
+			}
+			.hero .wrap {
+				z-index: 1;
+			}
+			nav {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				padding: 24px 0;
+				font-size: 20px;
+				font-weight: 800;
+				letter-spacing: -0.035em;
+			}
+			.pitch {
+				max-width: 520px;
+				padding: 96px 0 130px;
+			}
+			.eyebrow {
+				margin: 0 0 18px;
+				color: var(--sand);
+				font-size: 15px;
+				font-weight: 600;
+			}
+			h1 {
+				margin: 0 0 22px;
+				font-size: 72px;
+				font-weight: 800;
+				line-height: 0.96;
+				letter-spacing: -0.055em;
+				text-wrap: balance;
+			}
+			h1 span {
+				color: var(--clay);
+			}
+			.lede {
+				margin: 0 0 32px;
+				color: var(--sand);
+				font-size: 20px;
+				text-wrap: pretty;
+			}
+			.fine {
+				margin: 18px 0 0;
+				color: var(--stone);
+				font-size: 14px;
+			}
+
+			/* one evening: browse, choose, watch, rate */
+			h2 {
+				margin: 0;
+				font-size: 52px;
+				line-height: 1;
+				letter-spacing: -0.05em;
+				text-wrap: balance;
+			}
+			.section-head {
+				display: flex;
+				align-items: end;
+				justify-content: space-between;
+				gap: 40px;
+				padding: 80px 0 40px;
+			}
+			.section-head p {
+				max-width: 24em;
+				margin: 0;
+				color: var(--stone);
+				font-size: 17px;
+			}
+			.evening {
+				display: grid;
+				grid-template-columns: repeat(4, minmax(0, 1fr));
+				gap: 16px;
+				margin: 0;
+				padding: 0;
+				list-style: none;
+			}
+			.scene {
+				position: relative;
+				display: grid;
+				place-items: center;
+				height: 300px;
+				overflow: hidden;
+				border: 1px solid var(--hairline);
+				border-radius: 20px;
+			}
+			.scene.browse {
+				align-content: start;
 				gap: 8px;
-				margin: 0 0 14px;
+				padding: 18px;
+				background: #141414;
+			}
+			.scene.browse .card {
+				width: 100%;
+				aspect-ratio: 16 / 9;
+			}
+			.scene.choose {
+				background: radial-gradient(ellipse at 30% 20%, #3b2350, #141414 70%);
+			}
+			.scene.choose .panel {
+				width: 86%;
+			}
+			.scene.watch {
+				background: radial-gradient(ellipse at 60% 40%, #3a4a63, #0f141c 70%);
+			}
+			.scene.watch .notice {
+				position: absolute;
+				top: 22px;
+				left: 18px;
+			}
+			.scene.watch .speed {
+				position: absolute;
+				right: 18px;
+				bottom: 40px;
+			}
+			.scene.watch .bar {
+				position: absolute;
+				left: 18px;
+				right: 18px;
+				bottom: 22px;
+				height: 3px;
+				border-radius: 2px;
+				background: linear-gradient(90deg, #e50914 30%, rgba(255, 255, 255, 0.25) 30%);
+			}
+			.scene.rate {
+				background: linear-gradient(180deg, #050505, #1a1412);
+			}
+			.scene.rate .roll {
+				position: absolute;
+				top: 24px;
+				right: 0;
+				left: 0;
+				color: rgba(255, 255, 255, 0.35);
+				font-size: 11px;
+				line-height: 1.8;
+				letter-spacing: 0.1em;
+				text-align: center;
+				text-transform: uppercase;
+			}
+			.scene.rate .credits-pill {
+				position: absolute;
+				bottom: 20px;
+			}
+			.time {
+				margin: 20px 0 6px;
+				color: var(--clay);
+				font-size: 14px;
+				font-weight: 800;
+				font-variant-numeric: tabular-nums;
+			}
+			.evening h3 {
+				margin: 0 0 6px;
+				font-size: 22px;
+				letter-spacing: -0.03em;
+			}
+			.evening p {
+				margin: 0;
+				color: var(--stone);
+				font-size: 15px;
+			}
+
+			/* services */
+			.services {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 50px;
+				align-items: center;
+				margin: 110px 0 0;
+				padding: 60px;
+				border: 1px solid var(--hairline);
+				border-radius: 30px;
+				background: radial-gradient(ellipse at 100% 0%, rgba(227, 128, 86, 0.18), transparent 55%), var(--couch);
+			}
+			.services h2 {
+				margin-bottom: 14px;
+				font-size: 44px;
+			}
+			.services p {
+				margin: 0;
+				color: var(--sand);
+				font-size: 17px;
+			}
+			.services .suggest {
+				margin-top: 24px;
+			}
+			.services ul {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 10px;
+				margin: 0;
 				padding: 0;
 				list-style: none;
 			}
 			.services li {
-				margin: 0;
-				padding: 6px 12px;
-				border: 1px solid var(--line);
-				border-radius: 999px;
-				font-size: 0.9rem;
-				color: var(--sand);
+				padding: 18px 20px;
+				border: 1px solid var(--hairline);
+				border-radius: 16px;
+				background: var(--surface);
+				font-size: 20px;
+				font-weight: 800;
+				letter-spacing: -0.02em;
+			}
+
+			/* privacy and questions */
+			.trust {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 14px;
+				align-items: start;
+				padding: 90px 0 0;
+			}
+			.trust > section {
+				min-width: 0;
+				padding: 32px;
+				border: 1px solid var(--hairline);
+				border-radius: 24px;
+				background: var(--surface);
+			}
+			.trust h2 {
+				margin-bottom: 18px;
+				font-size: 30px;
+				letter-spacing: -0.035em;
+			}
+			.check {
+				display: flex;
+				gap: 12px;
+				padding: 12px 0;
+				border-top: 1px solid var(--hairline);
+			}
+			.check::before {
+				content: "✓";
+				color: var(--mint);
+				font-weight: 800;
+			}
+			.check b {
+				display: block;
+			}
+			.check span {
+				color: var(--stone);
+				font-size: 15px;
 			}
 			details {
 				padding: 14px 0;
-				border-top: 1px solid var(--line);
-			}
-			details:last-of-type {
-				border-bottom: 1px solid var(--line);
+				border-top: 1px solid var(--hairline);
 			}
 			summary {
 				cursor: pointer;
-				font-weight: 600;
+				font-weight: 700;
 			}
 			details p {
-				margin: 10px 0 0;
+				margin: 8px 0 0;
 				color: var(--sand);
+				font-size: 15px;
 			}
+
 			footer {
-				margin-top: 48px;
-				padding: 24px 20px 56px;
-				border-top: 1px solid var(--line);
-				font-size: 0.85rem;
-				color: var(--muted);
+				display: flex;
+				gap: 40px;
+				align-items: start;
+				margin-top: 100px;
+				padding: 40px 0 56px;
+				border-top: 1px solid var(--hairline);
+				color: var(--stone);
+				font-size: 13px;
+			}
+			footer .brand {
+				display: flex;
+				flex: none;
+				align-items: center;
+				gap: 10px;
+				color: var(--popcorn);
+				font-size: 17px;
+				font-weight: 800;
 			}
 			footer p {
 				margin: 0 0 8px;
 			}
+			footer a {
+				margin-right: 16px;
+				color: var(--sand);
+			}
+
+			@media (max-width: 1000px) {
+				.evening {
+					grid-template-columns: repeat(2, minmax(0, 1fr));
+				}
+				.services,
+				.trust {
+					grid-template-columns: 1fr;
+				}
+			}
+			@media (max-width: 760px) {
+				:root {
+					--gutter: 16px;
+				}
+				.wall {
+					top: 740px;
+					left: -40px;
+					width: 560px;
+					grid-template-columns: repeat(3, 1fr);
+				}
+				.hero::after {
+					background: linear-gradient(180deg, var(--night) 45%, rgba(18, 17, 16, 0.4) 70%, var(--night) 100%);
+				}
+				.pitch {
+					padding: 30px 0 540px;
+				}
+				h1 {
+					font-size: 50px;
+				}
+				h2 {
+					font-size: 36px;
+				}
+				.section-head {
+					display: block;
+					padding-top: 40px;
+				}
+				.section-head h2 {
+					margin-bottom: 12px;
+				}
+				.evening {
+					grid-template-columns: minmax(0, 1fr);
+				}
+				.services {
+					margin-top: 80px;
+					padding: 28px;
+				}
+				.services h2 {
+					font-size: 36px;
+				}
+				.trust > section {
+					padding: 24px;
+				}
+				footer {
+					flex-direction: column;
+					gap: 16px;
+				}
+			}
 		</style>
 	</head>
 	<body>
-		<main>
-			<header>
-				<img
-					src="media/icon-128.png"
-					alt=""
-					width="32"
-					height="32"
-				/>
-				<span>streamBuddy</span>
-			</header>
-
-			<h1>Letterboxd and IMDb ratings on Netflix, Prime Video and HBO Max</h1>
-			<p class="lede">
-				A small score on every poster: the Letterboxd average on films, the IMDb rating on series, and your friends'
-				scores on the same chip. Free, and ratings work straight after install.
-			</p>
-
-			<div class="install">
-				<a
-					class="chrome"
-					href="https://chromewebstore.google.com/detail/streambuddy-letterboxd-im/lieihlkbpleoeoaiagnfcegegjgeeojc"
-				>
-					Add to Chrome
-				</a>
-				<a
-					class="firefox"
-					href="https://addons.mozilla.org/firefox/addon/streambuddy-ratings/"
-				>
-					Add to Firefox
-				</a>
+		<header class="hero">
+			<div
+				class="wall"
+				aria-hidden="true"
+			>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">4.1</span>
+						<span class="col">
+							<span>
+								friends
+								<b>4.2</b>
+							</span>
+							<span>
+								you
+								<b>4.5</b>
+							</span>
+						</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/uOOtwVbSr4QDjAGIifLDwpb2Pdl.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">8.7</span>
+						<span class="src">IMDb</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/evKz85EKouVbIr51zy5fOtpNRPg.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">4.2</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/eKfVzzEazSIjJMrw9ADa2x8ksLz.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s4">8.5</span>
+						<span class="src">IMDb</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">4.3</span>
+						<span class="col">
+							<span>
+								friends
+								<b>4.1</b>
+							</span>
+							<span>
+								you
+								<b class="wl">watchlist</b>
+							</span>
+						</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/iuFNMS8U5cb6xfzi51Dbkovj7vM.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s4">3.7</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/z0XiwdrCQ9yVIr4O0pxzaAYRxdW.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">8.8</span>
+						<span class="src">IMDb</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">4.1</span>
+						<span class="col">
+							<span>
+								friends
+								<b>4.0</b>
+							</span>
+							<span>
+								you
+								<b>seen</b>
+							</span>
+						</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/kCGlIMHnOm8JPXq3rXM6c5wMxcT.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s4">3.9</span>
+						<span class="col">
+							<span>
+								friends
+								<b>3.6</b>
+							</span>
+							<span>
+								you
+								<b class="wl">watchlist</b>
+							</span>
+						</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">8.7</span>
+						<span class="src">IMDb</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/u68AjlvlutfEIcpmbYpKcdi09ut.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">4.2</span>
+					</span>
+				</div>
+				<div class="card">
+					<img
+						src="https://image.tmdb.org/t/p/w342/1ho0d4LNZw3Y0voeKmSvPSgJOJ2.jpg"
+						alt=""
+						loading="lazy"
+					/>
+					<span class="badge">
+						<span class="score s5">4.0</span>
+					</span>
+				</div>
 			</div>
-			<p class="note">Free and open source. No account, no server, no analytics.</p>
-
-			<img
-				class="demo"
-				src="media/demo.gif"
-				width="720"
-				height="405"
-				alt="Scores appearing on Netflix title cards, then the card inspector opening with friends' ratings"
-			/>
-
-			<h2>What it adds to a streaming site</h2>
-			<div class="cards">
-				<div class="card">
-					<h3>Ratings on every card</h3>
-					<p>
-						Letterboxd for films, IMDb for series, on home rows, search results and detail pages. Rated on a scale tuned
-						to how each site's scores are actually spread.
+			<div class="wrap">
+				<nav>
+					<img
+						class="mark"
+						src="media/logo.svg"
+						alt=""
+						width="30"
+						height="30"
+					/>
+					streamBuddy
+				</nav>
+				<div class="pitch">
+					<p class="eyebrow">Letterboxd and IMDb ratings for your streaming sites</p>
+					<h1>
+						Know what's
+						<span>worth watching</span>
+						before you press play.
+					</h1>
+					<p class="lede">
+						A score on every poster on Netflix, Prime Video, HBO Max and more: the Letterboxd average for films, the
+						IMDb rating for series, and your friends' scores right beside them.
 					</p>
-				</div>
-				<div class="card">
-					<h3>Your friends, on the poster</h3>
-					<p>
-						Connect your Letterboxd profile and each chip shows your friends' average and who rated it, with your own
-						stars on films you've logged and a mark on your watchlist.
-					</p>
-				</div>
-				<div class="card">
-					<h3>Episode ratings</h3>
-					<p>
-						An IMDb rating on every episode of the season you're on, the best of the season marked, and the next
-						episode's score at the credits.
-					</p>
+					<div class="ctas">
+						<a
+							class="btn primary"
+							href="https://chromewebstore.google.com/detail/streambuddy-letterboxd-im/lieihlkbpleoeoaiagnfcegegjgeeojc"
+						>
+							Add to Chrome
+						</a>
+						<a
+							class="btn ghost"
+							href="https://addons.mozilla.org/firefox/addon/streambuddy-ratings/"
+						>
+							Add to Firefox
+						</a>
+					</div>
+					<p class="fine">Free and open source. No account, no server, no analytics.</p>
 				</div>
 			</div>
+		</header>
 
-			<h2>Also in the extension</h2>
-			<ul>
-				<li>Optional skipping of supported intros, recaps and credits, with a notice and one-tap undo.</li>
-				<li>An optional cut-off that hides low-rated titles, and sort-by-rating on search pages.</li>
-				<li>Playback speed that sticks per service, with a speed pill where a service has no menu above 1x.</li>
-				<li>Weekly watch time by service, and when the title you're watching ends.</li>
-				<li>Two badge looks, a score-only chip for dense rows, and no telemetry.</li>
-			</ul>
+		<main class="wrap">
+			<div class="section-head">
+				<h2>One evening with streamBuddy</h2>
+				<p>It stays out of the way until it has something useful to say.</p>
+			</div>
+			<ol class="evening">
+				<li>
+					<div
+						class="scene browse"
+						aria-hidden="true"
+					>
+						<div class="card">
+							<img
+								src="https://image.tmdb.org/t/p/w500/7HR38hMBl23lf38MAN63y4pKsHz.jpg"
+								alt=""
+								loading="lazy"
+							/>
+							<span class="badge">
+								<span class="score s5">4.1</span>
+								<span class="col">
+									<span>
+										friends
+										<b>4.2</b>
+									</span>
+									<span>
+										you
+										<b class="wl">watchlist</b>
+									</span>
+								</span>
+							</span>
+						</div>
+						<div class="card">
+							<img
+								src="https://image.tmdb.org/t/p/w500/4jdduww9j5RyzO4ITRcuBFhqNN1.jpg"
+								alt=""
+								loading="lazy"
+							/>
+							<span class="badge">
+								<span class="score s5">4.2</span>
+								<span class="col">
+									<span>
+										friends
+										<b>3.9</b>
+									</span>
+									<span>
+										you
+										<b>seen</b>
+									</span>
+								</span>
+							</span>
+						</div>
+					</div>
+					<div class="time">8:02 pm</div>
+					<h3>Browse</h3>
+					<p>
+						A score on every card, on home rows and search results: Letterboxd for films, IMDb for series, your friends
+						beside it.
+					</p>
+				</li>
+				<li>
+					<div
+						class="scene choose"
+						aria-hidden="true"
+					>
+						<div class="panel">
+							<h4>Past Lives</h4>
+							<div class="meta">2023 · Film</div>
+							<div class="avg">
+								<span class="score s5">4.1</span>
+								<span class="lbl">
+									Letterboxd
+									<small>average</small>
+								</span>
+								<span class="friends">
+									<span class="faces">
+										<span class="face f1">J</span>
+										<span class="face f2">S</span>
+									</span>
+									4.2
+								</span>
+							</div>
+							<div class="row">
+								<span class="face f1">J</span>
+								<span class="n">jess</span>
+								<span class="stars">★★★★★</span>
+							</div>
+							<div class="row">
+								<span class="face f2">S</span>
+								<span class="n">sam</span>
+								<span class="stars">
+									★★★★
+									<i>★</i>
+								</span>
+							</div>
+						</div>
+					</div>
+					<div class="time">8:05 pm</div>
+					<h3>Choose</h3>
+					<p>Hover a card to see which friends rated it, and where else it's streaming.</p>
+				</li>
+				<li>
+					<div
+						class="scene watch"
+						aria-hidden="true"
+					>
+						<span class="pill notice">
+							Skipped intro
+							<b>Undo</b>
+						</span>
+						<span class="pill speed">
+							<span>1×</span>
+							<span class="on">1.25×</span>
+						</span>
+						<span class="bar"></span>
+					</div>
+					<div class="time">8:06 pm</div>
+					<h3>Watch</h3>
+					<p>Optional intro and recap skipping with one-tap undo, and your playback speed remembered per service.</p>
+				</li>
+				<li>
+					<div
+						class="scene rate"
+						aria-hidden="true"
+					>
+						<div class="roll">
+							Directed by
+							<br />
+							A. Person
+							<br />
+							<br />
+							Written by
+							<br />
+							B. Person
+						</div>
+						<span class="pill credits-pill">
+							<span class="tx">
+								<b>Review Past Lives</b>
+								<small>3 friends rated it</small>
+							</span>
+							<span class="sc s5">4.2</span>
+							<span class="up">⌃</span>
+						</span>
+					</div>
+					<div class="time">9:51 pm</div>
+					<h3>Rate</h3>
+					<p>At the credits, a nudge to log it on Letterboxd. On a series, an IMDb rating for every episode.</p>
+				</li>
+			</ol>
 
-			<h2>Works on</h2>
-			<ul class="services">
-				<li>Netflix</li>
-				<li>Prime Video</li>
-				<li>HBO Max</li>
-				<li>Disney+</li>
-				<li>Crunchyroll</li>
-				<li>Tubi</li>
-			</ul>
-			<p>
-				Films get the Letterboxd average and series the IMDb rating; both come from public APIs, straight from your
-				browser.
-			</p>
+			<section class="services">
+				<div>
+					<h2>On the six services you already use.</h2>
+					<p>
+						On desktop Chrome and Firefox. Ratings work straight after install; add your Letterboxd username to see your
+						friends.
+					</p>
+					<a
+						class="btn ghost suggest"
+						href="https://docs.google.com/forms/d/e/1FAIpQLSe5fRBO6CdiuwK0kvUoFjVHwp3sXslugNYjXGM8M6MuOZy9uQ/viewform"
+					>
+						Request a service or feature
+					</a>
+				</div>
+				<ul>
+					<li>Netflix</li>
+					<li>Prime Video</li>
+					<li>HBO Max</li>
+					<li>Disney+</li>
+					<li>Crunchyroll</li>
+					<li>Tubi</li>
+				</ul>
+			</section>
 
-			<h2>Questions</h2>
-			<details>
-				<summary>Does Netflix show Letterboxd or IMDb ratings?</summary>
-				<p>
-					No. Netflix shows its own match score and nothing from either site. streamBuddy adds a small chip to each card
-					with the Letterboxd average (films) or the IMDb rating (series), matched to the title on the card.
-				</p>
-			</details>
-			<details>
-				<summary>Is there a Letterboxd extension for Netflix?</summary>
-				<p>
-					streamBuddy is one: the Letterboxd average on films, plus your friends' scores and your own diary marks once
-					you connect your Letterboxd username. It also covers Prime Video, HBO Max, Disney+, Crunchyroll and Tubi,
-					where Letterboxd has no presence of its own.
-				</p>
-			</details>
-			<details>
-				<summary>Is it really free?</summary>
-				<p>
-					Yes. It is GPL-3.0 and there is nothing to buy. You can support it on
-					<a href="https://ko-fi.com/joshgreen48454">Ko-fi</a>
-					if it helps you pick better films.
-				</p>
-			</details>
-			<details>
-				<summary>Does it collect my data?</summary>
-				<p>
-					No account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and IMDb.
-					Your optional Letterboxd username and TMDb key stay in your browser's extension storage; watch-time stats stay
-					on your device. See the
-					<a href="https://github.com/jgreen417/streambuddy/blob/main/PRIVACY.md">privacy policy</a>
-					.
-				</p>
-			</details>
-			<details>
-				<summary>Does it work on Firefox?</summary>
-				<p>
-					Yes, on desktop Firefox 140 and later, from
-					<a href="https://addons.mozilla.org/firefox/addon/streambuddy-ratings/">Firefox Add-ons</a>
-					.
-				</p>
-			</details>
-			<details>
-				<summary>Where did it come from?</summary>
-				<p>
-					streamBuddy started from
-					<a href="https://github.com/Dreamlinerm/Netflix-Prime-Auto-Skip">Streaming enhanced</a>
-					by Marvin Krebber, and keeps its GPL-3.0 licence. The ratings, the card inspector and the settings shell are
-					streamBuddy's own.
-				</p>
-			</details>
+			<div class="trust">
+				<section>
+					<h2>Private by design</h2>
+					<div class="check">
+						<div>
+							<b>No account</b>
+							<span>Nothing to sign up for. Ratings appear as soon as it's installed.</span>
+						</div>
+					</div>
+					<div class="check">
+						<div>
+							<b>No developer server, no analytics</b>
+							<span>
+								Ratings requests go straight from your browser to TMDb, Letterboxd and IMDb. Watch-time stats stay on
+								your device.
+							</span>
+						</div>
+					</div>
+					<div class="check">
+						<div>
+							<b>Free and open source</b>
+							<span>GPL-3.0, with nothing to buy.</span>
+						</div>
+					</div>
+				</section>
+				<section>
+					<h2>Questions</h2>
+					<details>
+						<summary>Does Netflix show Letterboxd or IMDb ratings?</summary>
+						<p>
+							No. Netflix shows its own match score and nothing from either site. streamBuddy adds a small chip to each
+							card with the Letterboxd average (films) or the IMDb rating (series), matched to the title on the card.
+						</p>
+					</details>
+					<details>
+						<summary>Is there a Letterboxd extension for Netflix?</summary>
+						<p>
+							streamBuddy is one: the Letterboxd average on films, plus your friends' scores and your own diary marks
+							once you connect your Letterboxd username. It also covers Prime Video, HBO Max, Disney+, Crunchyroll and
+							Tubi, where Letterboxd has no presence of its own.
+						</p>
+					</details>
+					<details>
+						<summary>Is it really free?</summary>
+						<p>
+							Yes. It is GPL-3.0 and there is nothing to buy. You can support it on
+							<a href="https://ko-fi.com/joshgreen48454">Ko-fi</a>
+							if it helps you pick better films.
+						</p>
+					</details>
+					<details>
+						<summary>Does it collect my data?</summary>
+						<p>
+							No account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and
+							IMDb. Your optional Letterboxd username and TMDb key stay in your browser's extension storage; watch-time
+							stats stay on your device. See the
+							<a href="https://github.com/jgreen417/streambuddy/blob/main/PRIVACY.md">privacy policy</a>
+							.
+						</p>
+					</details>
+					<details>
+						<summary>Does it work on Firefox?</summary>
+						<p>
+							Yes, on desktop Firefox 140 and later, from
+							<a href="https://addons.mozilla.org/firefox/addon/streambuddy-ratings/">Firefox Add-ons</a>
+							.
+						</p>
+					</details>
+					<details>
+						<summary>Where did it come from?</summary>
+						<p>
+							streamBuddy started from
+							<a href="https://github.com/Dreamlinerm/Netflix-Prime-Auto-Skip">Streaming enhanced</a>
+							by Marvin Krebber, and keeps its GPL-3.0 licence. The ratings, the card inspector and the settings shell
+							are streamBuddy's own.
+						</p>
+					</details>
+				</section>
+			</div>
 
 			<footer>
-				<p>
-					<a href="https://github.com/jgreen417/streambuddy">Source and issues</a>
-					·
-					<a href="https://github.com/jgreen417/streambuddy/blob/main/PRIVACY.md">Privacy</a>
-					·
-					<a href="https://ko-fi.com/joshgreen48454">Ko-fi</a>
-				</p>
-				<p>
-					streamBuddy is an independent project and is not affiliated with or endorsed by Letterboxd, IMDb, Netflix,
-					Amazon or Warner Bros. Discovery. Ratings belong to their respective sites. This product uses the TMDb API but
-					is not endorsed or certified by TMDb.
-				</p>
+				<span class="brand">
+					<img
+						class="mark"
+						src="media/logo.svg"
+						alt=""
+						width="30"
+						height="30"
+					/>
+					streamBuddy
+				</span>
+				<div>
+					<p>
+						<a href="https://github.com/jgreen417/streambuddy">Source and issues</a>
+						<a
+							href="https://docs.google.com/forms/d/e/1FAIpQLSe5fRBO6CdiuwK0kvUoFjVHwp3sXslugNYjXGM8M6MuOZy9uQ/viewform"
+						>
+							Request a service or feature
+						</a>
+						<a href="https://github.com/jgreen417/streambuddy/blob/main/PRIVACY.md">Privacy</a>
+						<a href="https://ko-fi.com/joshgreen48454">Ko-fi</a>
+					</p>
+					<p>
+						streamBuddy is an independent project and is not affiliated with or endorsed by Letterboxd, IMDb, Netflix,
+						Amazon, Warner Bros. Discovery, Disney, Crunchyroll or Tubi. Ratings belong to their respective sites. This
+						product uses the TMDb API but is not endorsed or certified by TMDb. Posters and images come from TMDb, and
+						the scores and friends shown are examples.
+					</p>
+				</div>
 			</footer>
 		</main>
 
