@@ -11,7 +11,7 @@ import {
 	type StreamingService,
 } from "@/constants/streamingServices"
 import { useAccount } from "@/components/popup/useAccount"
-import { SERVICE_REQUEST_URL } from "@/constants/links"
+import { REQUEST_URL } from "@/constants/links"
 import { releaseSummary } from "@/utils/changelog"
 import { POPUP_ASK_DAYS, loadRateAsk, reviewsUrl, saveRateAsk, storeName } from "@/utils/rate-ask"
 
@@ -221,7 +221,7 @@ function navigateTabs(event: KeyboardEvent) {
 		<a
 			v-if="unsupported"
 			class="sb-setup-banner"
-			:href="SERVICE_REQUEST_URL"
+			:href="REQUEST_URL"
 			target="_blank"
 			rel="noopener"
 		>
@@ -278,12 +278,12 @@ function navigateTabs(event: KeyboardEvent) {
 				<a
 					v-if="!unsupported"
 					class="sb-quiet-link"
-					:href="SERVICE_REQUEST_URL"
+					:href="REQUEST_URL"
 					target="_blank"
 					rel="noopener"
 				>
-					Missing a service?
-					<b>Request it →</b>
+					Missing a service or feature?
+					<b>Tell us →</b>
 				</a>
 			</section>
 			<section
