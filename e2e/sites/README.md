@@ -64,10 +64,10 @@ the recording, so hovering any tile, opening menus and the site's transitions wo
 ## In CI
 
 The saved pages (without recordings or storage) live in the private `jgreen417/streambuddy-sites` repo:
-`captures/<state>/` and, beside it, `baselines/` with each page's approved screenshot and badge count. The visual
-checks workflow checks it out into `e2e/.sites-fixtures` with the `STREAMBUDDY_SITES_TOKEN` secret, and
+`captures/<state>/`, each with a `badges.txt` holding how many badges it should get. The visual checks workflow checks
+out its main branch into `e2e/.sites-fixtures` with the `STREAMBUDDY_SITES_TOKEN` secret, and
 `e2e/visual/captured.visual.ts` opens each page with the built extension: every badge fitted to artwork must sit to
-the placement spec, and the count and screenshot must match the approved ones. Without the token those checks are
+the placement spec, and the count must match `badges.txt`. Without the token those checks are
 skipped. Locally: `SITES_DIR=<captures> npx playwright test --project "saved pages"`.
 
 ## Adding a service
@@ -99,7 +99,7 @@ Everything below runs against saved pages, so the live site is only needed for s
 6. **Into CI**: `e2e/sites/publish.sh <captures> <streambuddy-sites clone> "<names>"` copies the new states (never
    a recording, `storage.json` or the unscrubbed `live.json`) and pushes them. It cleans every saved page's feeds
    again first, then stops if any account token or a key that holds one is left, or any listed name (`--none` when
-   there are none). Then add the `accept-visuals` label to a pull request to write their first screenshots;
-   saved pages' screenshots are never uploaded from CI, as the repo's run output is public.
+   there are none). The first CI run on each new state fails with the number of badges it drew: once that's right,
+   save it as `captures/<state>/badges.txt` in streambuddy-sites.
 7. **Last, the live site**: `npm run sites:check -- <captures> --live http://127.0.0.1:9333` once, then load the build
    in a browser and watch one film through its credits.

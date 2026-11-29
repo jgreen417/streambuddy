@@ -42,7 +42,7 @@ preview/
 .claude/
 *.tsbuildinfo
 
-# visual checks: the extension build and run output (baselines in e2e/visual/baselines are committed)
+# visual checks: the extension build and run output
 e2e/.build/
 e2e/.results/
 e2e/.report/

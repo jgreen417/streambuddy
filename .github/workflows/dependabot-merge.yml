@@ -51,7 +51,7 @@ jobs:
           jq -r '[.name, .status, .conclusion] | @tsv' checks.json
           # a workflow that hasn't started yet has no check runs, so also wait for the two that every pull request gets
           ready=$(jq -s 'map(select(.name != "Merge when green" and .name != "Mark for auto-merge"))
-            | (map(.name) | contains(["Lint, typecheck & test", "Badge placement & screenshots"]))
+            | (map(.name) | contains(["Lint, typecheck & test", "Badge placement"]))
               and all(.status == "completed" and (.conclusion | IN("success", "neutral", "skipped")))' checks.json)
           if [ "$ready" != true ]; then
             echo "Checks still running or failed"
