@@ -29,7 +29,7 @@ const selection = computed({
 	},
 })
 const targets = computed(() => (selection.value ? [selection.value] : [...streamingServices]))
-const scope = computed(() => (selection.value ? SERVICES[selection.value].name : "All services"))
+const scopeName = computed(() => (selection.value ? SERVICES[selection.value].name : "All services"))
 const has = (key: string) =>
 	targets.value.some((service) => typeof (settings.value[service] as Record<string, unknown>)[key] === "boolean")
 function preference(keys: string[], services = targets) {
@@ -137,7 +137,7 @@ const updateMode = (event: Event) => {
 			v-if="fixedService"
 			class="sb-scope"
 		>
-			Editing settings for {{ scope }}
+			Editing settings for {{ scopeName }}
 		</p>
 		<div class="sb-group">
 			<PopupToggle
