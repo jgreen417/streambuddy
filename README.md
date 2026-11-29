@@ -5,6 +5,11 @@
 
 **Letterboxd and IMDb ratings, right on Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi.**
 
+[![Add to Chrome](https://img.shields.io/badge/Add%20to%20Chrome-free-F28C38?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/lieihlkbpleoeoaiagnfcegegjgeeojc?utm_source=github&utm_campaign=readme)
+[![Add to Firefox](https://img.shields.io/badge/Add%20to%20Firefox-free-F28C38?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/streambuddy-ratings/?utm_source=github&utm_campaign=readme)
+
+<img src="docs/media/demo.gif" width="720" alt="streamBuddy adding Letterboxd and IMDb scores to a streaming home page, with friends' ratings in the card inspector">
+
 </div>
 
 streamBuddy puts a small score on every title card. Films show their Letterboxd average and series show their IMDb rating, coloured on a scale tuned to how each site's ratings are actually spread. Connect your Letterboxd profile to add friends' ratings, marks for films you've seen or watchlisted, and a nudge to rate a film as the credits roll.
@@ -64,7 +69,7 @@ Colours, type, shadows and motion come from the design tokens in `src/design/tok
 
 ## Support
 
-streamBuddy is free. If it saves you from a bad film night, you can [buy me a coffee on Ko-fi](https://ko-fi.com/joshgreen48454).
+streamBuddy is free. If it saves you from a bad film night, a short review on the [Chrome Web Store](https://chromewebstore.google.com/detail/lieihlkbpleoeoaiagnfcegegjgeeojc/reviews) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/streambuddy-ratings/reviews/) helps other people find it, or you can [buy me a coffee on Ko-fi](https://ko-fi.com/joshgreen48454).
 
 ## Credits and licence
 
