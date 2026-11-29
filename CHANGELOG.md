@@ -1,5 +1,16 @@
 # Changelog
 
+# streamBuddy 1.2.1
+
+Less on screen: fewer repeats in the popup, settings, badges and player.
+
+- The popup has plain text tabs, settings rows without the extra summary line, and a one-line rating note. Spotted titles in Stats take one line each: the row opens the title on the service you spotted it on, the score opens Letterboxd or IMDb.
+- Settings has a slimmer sidebar, with Backup, Changelog and "Request a service" moved to its footer. The service picker sits in the page heading, diagnostics moved to the Backup page, and Account folds the TMDb key away while the shared key works.
+- Badges drop the dots beside friends/you, episode scores drop the IMDb label, and the hover card shows where to watch on one line.
+- The credits card shows your friends' average beside the title and no longer has "Not now": the × folds it back into the pill, and Escape or the end of the credits dismisses it. The pill drops its logo tile.
+- Skip notices use word actions, and the speed pill shows the current speed once.
+- Netflix: episode scores sit on the right, in line with the episode length.
+
 # streamBuddy 1.2.0
 
 A quieter look: smoked glass badges and calmer colours.
