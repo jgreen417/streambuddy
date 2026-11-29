@@ -150,6 +150,9 @@ async function clearOverrides() {
 	</section>
 </template>
 
+<style>
+@import "@/components/popup/popup.css";
+</style>
 <style scoped>
 .diagnostics {
 	margin-top: 42px;

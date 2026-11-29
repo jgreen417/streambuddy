@@ -69,10 +69,9 @@ looks (`scoreInk`). Too few votes, or no score, is `badgeUnrated` grey.
 `friendColors` (tangerine, sky, sun, mint, lilac) colour friends' faces and dots, picked from the friend's name so a
 friend keeps their colour from card to credits. The first three are the fixed "trio" dots.
 
-### Services
+### Watch-time chart
 
-`serviceColors` holds each service's own brand colour, for the service chips on the hover card. The watch-time chart
-uses `chartSteps` (popcorn down to grey, most watched first) so it doesn't turn into a rainbow.
+The popup's watch-time chart uses `chartSteps` (popcorn down to grey, most watched first) so it doesn't turn into a rainbow.
 
 ## Type
 
@@ -111,13 +110,15 @@ player overlay loads the same bundled file into its shadow root. Numbers in scor
   on Prime and Max), the score in its band colour, and beside it a labelled column: "friends", sky "you" or
   "watchlist". IMDb and TMDb scores show their source name in that column. Two looks: Smoked and Liquid
   Glass, which swaps the `--sb-badge-*` variables to light-on-glass.
-- **Episode chip** (`page-feature-styles.ts`): the card badge in miniature, with the same two looks.
+- **Episode chip** (`page-feature-styles.ts`): the card badge in miniature (score only; IMDb is in its label), with the
+  same two looks.
 - **Credits pill** (`credits-review.ts`): a collapsed pill at the end credits that opens into a compact glass card:
-  the title, one line with your friends' average, their faces, stars, a clay primary action and a quiet "Not now". The
-  × folds it back into the pill.
-- **Popup** (`popup.css`): one list of rows on a `surface` with `hairline` dividers, popcorn switches, and the
-  service the settings apply to picked in the header.
-- **Player overlay** (`overlay.ts`): dark glass pills for skip notices and speed.
+  the title with your friends' average beside it, their faces and stars, and one clay action. The × folds it back into
+  the pill, which leaves with the credits or on Escape.
+- **Popup** (`popup.css`): text tabs, one list of one-line rows on a `surface` with `hairline` dividers, popcorn
+  switches, and the service the settings apply to picked in the header.
+- **Player overlay** (`overlay.ts`): dark glass pills. Skip notices are text with word actions; the speed pill shows
+  one number, and opened, the presets with the current one highlighted.
 
 There is no rating panel on title or detail pages, by design.
 

@@ -137,16 +137,6 @@ export const friendColors = [palette.tangerine, palette.sky, palette.sun, palett
 // the popup so a slice never disappears.
 export const chartSteps = [palette.popcorn, palette.sand, palette.stone, "#8a827b", "#776f69", "#655e59"] as const
 
-// Each service's own brand colour, for the service chips on the hover card.
-export const serviceColors: Record<string, string> = {
-	netflix: "#e50914",
-	amazon: "#1f9cf0",
-	hbo: "#7b5cff",
-	disney: "#0f6cf2",
-	crunchyroll: "#f47521",
-	tubi: "#ffdf00",
-}
-
 // Liquid Glass: light text on a blurred, lightly tinted pane. The pane's tint and blur come from the frost setting.
 export const glass = {
 	ink: palette.white,

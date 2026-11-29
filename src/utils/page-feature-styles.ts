@@ -29,11 +29,10 @@ export function installPageFeatureStyle() {
  .sb-feature-button:hover:not(:disabled) { background:var(--sb-button-hover); } .sb-feature-button:disabled { cursor:default; opacity:.65; }
  .sb-hide-title:focus-visible,.sb-card-rating:focus-visible,.sb-feature-button:focus-visible,.sb-episode-rating:focus-visible,.sb-review a:focus-visible,.sb-review button:focus-visible { outline:2px solid var(--sb-focus); outline-offset:3px; }
  .sb-episode-host { position:relative !important; }
- /* the card badge on an episode: smoked glass with the score in its colour band and the source beside it, its
+ /* the card badge on an episode: smoked glass with the score in its colour band (IMDb is named in its label), its
     corners following the thumbnail's (set by page-features.ts) like the card badge's */
  .sb-episode-rating { position:absolute; right:3px; bottom:3px; z-index:4; display:flex; align-items:center; padding:3px; border-radius:var(--sb-badge-r,var(--sb-radius-xxs)); background:var(--sb-badge-bg); color:var(--sb-badge-label); box-shadow:var(--sb-shadow-badge); -webkit-backdrop-filter:var(--sb-blur-badge); backdrop-filter:var(--sb-blur-badge); font:700 clamp(13px,0.95vw,17px)/1 var(--sb-font-page); font-variant-numeric:tabular-nums; text-decoration:none; white-space:nowrap; }
  .sb-episode-score { padding:.28em .6em; border-radius:var(--sb-pill-r,var(--sb-radius-xxs)); color:var(--sb-text-on-accent); font-size:1.15em; font-weight:800; letter-spacing:-.02em; text-shadow:none; }
- .sb-episode-source { padding:0 .5em 0 .45em; font-size:max(10px,.72em); font-weight:800; }
  .sb-episode-best { padding:0 .45em 0 .35em; color:var(--sb-accent); font-size:.95em; line-height:1; }
  .sb-hide-title { position:absolute; top:4px; right:4px; display:flex; align-items:center; justify-content:center; width:32px; height:32px; border:1px solid var(--sb-line-control); border-radius:var(--sb-radius-md); background:var(--sb-panel); color:var(--sb-text); font:22px/1 var(--sb-font-system); cursor:pointer; z-index:10; }
  .sb-hide-title:hover { background:var(--sb-button-hover); }
@@ -54,9 +53,8 @@ export function installPageFeatureStyle() {
  .sb-review-top .sb-review-shell { grid-template-rows:auto 0fr; }
  .sb-review-top.sb-review-open .sb-review-shell { grid-template-rows:auto 1fr; }
  .sb-review-top .sb-review-card { order:2; grid-row:2; }
- .sb-review-pill { display:flex; align-items:center; gap:var(--sb-space-lg); height:60px; padding:0 var(--sb-space-edge); }
+ .sb-review-pill { display:flex; align-items:center; gap:var(--sb-space-lg); height:60px; padding:0 var(--sb-space-edge) 0 calc(var(--sb-space-edge) + var(--sb-space-md)); }
  .sb-review-toggle { display:flex; align-items:center; gap:var(--sb-space-lg); flex:1; min-width:0; height:100%; padding:0; border:0; background:none; text-align:left; }
- .sb-review-toggle > svg { width:38px; height:38px; }
  .sb-review-text { display:flex; flex-direction:column; min-width:0; flex:1; line-height:1.2; }
  .sb-review-text b { font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
  .sb-review-sub { font-size:13px; color:var(--sb-text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -89,8 +87,7 @@ export function installPageFeatureStyle() {
  .sb-review-collapse { flex:none; margin:-6px -6px 0 auto; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:none; color:var(--sb-text-muted); font-size:24px; line-height:1; }
  .sb-review-collapse:hover { background:var(--sb-well-glass); color:var(--sb-text); }
  .sb-review-heading { margin:0; font-size:22px; font-weight:800; line-height:1.15; letter-spacing:-.2px; overflow-wrap:anywhere; min-width:0; }
- .sb-review-subhead { margin-top:var(--sb-space-xs); color:var(--sb-text-muted); font-size:13px; }
- .sb-review-subhead b { color:var(--sb-text); font-weight:700; }
+ .sb-review-heading-score { flex:none; align-self:center; color:var(--sb-text-muted); font-size:13px; font-weight:600; white-space:nowrap; }
  .sb-review-section { margin-top:var(--sb-space-edge); }
  .sb-review-friend { display:flex; align-items:center; gap:var(--sb-space-lg); margin-bottom:var(--sb-space-sm); font-size:15px; }
  .sb-review-average + .sb-review-friend { margin:var(--sb-space-md) 0 0; }
@@ -101,8 +98,6 @@ export function installPageFeatureStyle() {
  .sb-review-note { margin:var(--sb-space-md) 0 0; color:var(--sb-text-soft); font-size:14px; line-height:1.4; }
  .sb-review-buttons { display:flex; align-items:center; gap:var(--sb-space-md); margin-top:var(--sb-space-xl); }
  .sb-review-primary { display:flex; flex:1; align-items:center; justify-content:center; min-height:44px; padding:var(--sb-space-md) var(--sb-space-lg); border:0; border-radius:var(--sb-radius-xl); background:var(--sb-accent); color:var(--sb-text-on-accent) !important; font-size:15px; font-weight:700; text-align:center; }
- .sb-review-later { flex:none; min-height:44px; padding:0 var(--sb-space-lg); border:0; border-radius:var(--sb-radius-xl); background:none; color:var(--sb-text-muted) !important; font-size:15px; font-weight:500; }
- .sb-review-later:hover { background:var(--sb-well-glass); color:var(--sb-text) !important; }
  .sb-review-rate { margin:var(--sb-space-lg) 0 0; color:var(--sb-text-muted); font-size:12px; text-align:center; }
  .sb-review-rate a { color:var(--sb-accent) !important; font-weight:700; }
  .sb-shortcut-notice { position:fixed; left:50%; bottom:48px; z-index:2147483647; transform:translateX(-50%); padding:10px 18px; border:1px solid var(--sb-line-glass); border-radius:var(--sb-radius-pill); background:var(--sb-glass-panel); -webkit-backdrop-filter:var(--sb-blur-panel); backdrop-filter:var(--sb-blur-panel); box-shadow:var(--sb-shadow-float); color:var(--sb-text); font:600 14px/1.3 var(--sb-font-page); white-space:nowrap; pointer-events:none; }

@@ -339,9 +339,6 @@ export class EpisodeRatings {
 					score.className = "sb-episode-score"
 					score.style.background = getScoreColor("imdb", rating.rating)
 					score.textContent = rating.rating.toFixed(1)
-					const source = document.createElement("span")
-					source.className = "sb-episode-source"
-					source.textContent = "IMDb"
 					const isBest = best !== null && rating.rating === best
 					if (isBest) {
 						const star = document.createElement("span")
@@ -350,7 +347,7 @@ export class EpisodeRatings {
 						star.setAttribute("aria-hidden", "true")
 						chip.append(star)
 					}
-					chip.append(score, source)
+					chip.append(score)
 					if (isBest) chip.dataset.best = "true"
 					look.apply(chip)
 					const radius = episodeCornerRadius(entry.target)
@@ -358,7 +355,7 @@ export class EpisodeRatings {
 					chip.style.setProperty("--sb-pill-r", `${Math.max(radius - 6, 2)}px`)
 					const bar = progressBarHeight(entry.target)
 					if (bar) chip.style.bottom = `${bar + 3}px`
-					chip.title = `S${season} E${entry.episode}: ${rating.title} · ${rating.votes.toLocaleString()} ratings${isBest ? " · Best rated episode of the season" : ""}`
+					chip.title = `S${season} E${entry.episode}: ${rating.title} · ${rating.votes.toLocaleString()} IMDb ratings${isBest ? " · Best rated episode of the season" : ""}`
 					chip.setAttribute("aria-label", `IMDb ${rating.rating.toFixed(1)}, ${chip.title}`)
 					chip.addEventListener("click", (event) => event.stopPropagation())
 					entry.target.append(chip)

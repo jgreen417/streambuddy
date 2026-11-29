@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n"
+import DiagnosticsPanel from "@/components/options/DiagnosticsPanel.vue"
 import { useOptionsStore } from "@/stores/options.store"
 
 const { t } = useI18n()
@@ -81,6 +82,7 @@ function replaceSettings(event: Event) {
 			</button>
 		</li>
 	</ul>
+	<DiagnosticsPanel />
 </template>
 
 <style scoped>

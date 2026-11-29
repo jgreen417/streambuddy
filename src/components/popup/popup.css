@@ -135,36 +135,15 @@ body {
 
 /* Tabs */
 .sb-tabs {
-	position: relative;
-	display: grid;
+	display: flex;
 	flex-shrink: 0;
-	grid-template-columns: 1fr 1fr;
-	margin: var(--sb-space-md) 0 var(--sb-space-xxs);
-	padding: var(--sb-space-xxs);
-	border-radius: var(--sb-radius-md);
-	background: var(--sb-track);
-}
-/* sliding indicator behind the active tab */
-.sb-tabs::before {
-	content: "";
-	position: absolute;
-	top: 2px;
-	bottom: 2px;
-	left: 2px;
-	width: calc(50% - 2px);
-	border-radius: var(--sb-radius-sm);
-	background: var(--sb-selected);
-	transition: transform 0.22s var(--sb-ease-settle);
-}
-.sb-tabs[data-tab="stats"]::before {
-	transform: translateX(100%);
+	gap: var(--sb-space-xl);
+	margin: var(--sb-space-lg) 0 var(--sb-space-xxs);
+	padding: 0 var(--sb-space-xxs);
 }
 .sb-tabs button {
-	position: relative;
-	min-height: 32px;
 	padding: var(--sb-space-sm) 0;
 	border: 0;
-	border-radius: var(--sb-radius-sm);
 	background: transparent;
 	color: var(--sb-text-muted);
 	font-family: inherit;
@@ -175,6 +154,7 @@ body {
 .sb-tabs button.is-active {
 	color: var(--sb-text);
 	font-weight: 600;
+	box-shadow: inset 0 -2px 0 var(--sb-text);
 }
 
 /* Groups and rows */
@@ -208,9 +188,6 @@ body {
 	gap: var(--sb-space-md);
 	font-size: 12px;
 	color: var(--sb-text-muted);
-}
-.sb-scope-note {
-	margin: var(--sb-space-sm) 0 0;
 }
 .sb select {
 	min-height: 32px;
@@ -547,13 +524,6 @@ body {
 .sb-disclosure summary span {
 	font-weight: 500;
 }
-.sb-disclosure summary small {
-	display: block;
-	margin-top: var(--sb-space-xxs);
-	font-size: 12px;
-	font-weight: 400;
-	color: var(--sb-text-muted);
-}
 .sb-disclosure-body > .sb-help {
 	margin: var(--sb-space-md) var(--sb-space-inset);
 }
@@ -654,7 +624,7 @@ body {
 .sb-title-row:hover {
 	background: var(--sb-track);
 }
-/* the title's link covers the row; the service link sits above it */
+/* the title's link covers the row and opens the title on its service; the score above it opens Letterboxd or IMDb */
 .sb-title-open {
 	display: block;
 }
@@ -663,26 +633,15 @@ body {
 	position: absolute;
 	inset: 0;
 }
-.sb a.sb-title-watch {
-	position: relative;
-	z-index: 1;
-	color: var(--sb-text-muted);
-}
-.sb a.sb-title-watch:hover {
-	color: var(--sb-text);
-	text-decoration: underline;
-}
 .sb-title-name {
+	min-width: 0;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
-.sb-title-meta {
-	font-size: 12px;
-	line-height: 1.5;
-	color: var(--sb-text-quiet);
-}
 .sb-pill {
+	position: relative;
+	z-index: 1;
 	flex: none;
 	margin-left: auto;
 	padding: var(--sb-space-xs) var(--sb-space-md);
@@ -693,6 +652,10 @@ body {
 	font-weight: 750;
 	line-height: 1.4;
 	font-variant-numeric: tabular-nums;
+}
+.sb a.sb-pill {
+	color: var(--sb-text-on-accent);
+	text-decoration: none;
 }
 
 /* shown until a TMDb key is added (ratings can't load without one), or on a service streamBuddy doesn't cover */

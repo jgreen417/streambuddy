@@ -1,8 +1,8 @@
 // The card inspector: a small, on-demand popover that makes the badge's hidden context readable — who rated it,
 // how many people voted, and where else it is streaming. It lives in a shadow root so the site's CSS can't reach it.
 import { sendMessage } from "webext-bridge/content-script"
-import { SERVICES, searchOn, streamingServices, type StreamingService } from "@/constants/streamingServices"
-import { color, cssDeclarations, friendColors, serviceColors } from "@/design/tokens"
+import { searchOn, streamingServices, type StreamingService } from "@/constants/streamingServices"
+import { color, cssDeclarations, friendColors } from "@/design/tokens"
 import { installPageFont } from "@/utils/page-feature-styles"
 import { RATING_SOURCES, getScoreColor } from "@/utils/rating-sources"
 import { getLetterboxdSlug } from "@/utils/ratings"
@@ -130,11 +130,6 @@ function face(name: string) {
 }
 export const providerService = (name: string) =>
 	/ Channel$/i.test(name) ? undefined : streamingServices.find((service) => SERVICE_PROVIDER[service].test(name))
-const providerColor = (name: string) => {
-	const service = providerService(name)
-	return service ? serviceColors[SERVICES[service].statsKey] : color.surfaceRaised
-}
-
 function head() {
 	const bar = el("div", "head")
 	const close = el("button", "close", "×")
@@ -232,17 +227,11 @@ export function renderInspector(
 	)
 	root.append(where)
 	if (showWhere) {
-		const providers = el("div", "providers")
-		if (availability === undefined) providers.append(el("div", "providers-state", "Checking availability…"))
-		else if (availability === null)
-			providers.append(el("div", "providers-state", "Couldn’t check where else it’s streaming."))
+		// one line: where else it streams, each a search on that service (or TMDb's page)
+		const providers = el("p", "providers")
+		if (availability === undefined) providers.append("Checking availability…")
+		else if (availability === null) providers.append("Couldn’t check where else it’s streaming.")
 		else {
-			const serviceName = SERVICES[service].name
-			const here = el("div", "provider")
-			const chip = el("span", "pchip", serviceName.slice(0, 1))
-			chip.style.background = serviceColors[SERVICES[service].statsKey]
-			here.append(chip, el("span", "name", serviceName), el("span", "here", "Watching here"))
-			providers.append(here)
 			const shown = new Set<StreamingService>([service])
 			// rows come best offer first, so a service's plan variants after its first row add nothing
 			const others = availability.rows
@@ -254,21 +243,16 @@ export function renderInspector(
 					return true
 				})
 				.slice(0, 5)
-			for (const row of others) {
-				// a search on that service, else TMDb's page with a link to every service
+			if (!others.length) providers.append("Not on another service in your region.")
+			else providers.append("Also on ")
+			others.forEach((row, i) => {
 				const provider = providerService(row.name)
 				const url = (provider && searchOn(provider, data.title)) || availability.link
-				const item = url
-					? Object.assign(el("a", "provider"), { href: url, target: "_blank", rel: "noopener noreferrer" })
-					: el("div", "provider")
-				const mark = el("span", "pchip", row.name.slice(0, 1))
-				mark.style.background = providerColor(row.name)
-				const right = el("span", `right${row.kind === "flatrate" ? " included" : ""}`, KIND_LABEL[row.kind])
-				item.append(mark, el("span", "name", row.name), right)
-				providers.append(item)
-			}
-			if (!others.length)
-				providers.append(el("div", "providers-state", "Not listed on another service in your region."))
+				const name = url
+					? Object.assign(el("a", "name", row.name), { href: url, target: "_blank", rel: "noopener noreferrer" })
+					: el("span", "name", row.name)
+				providers.append(i ? " · " : "", name, ` (${KIND_LABEL[row.kind].toLowerCase()})`)
+			})
 		}
 		root.append(providers)
 		if (availability) {
@@ -427,17 +411,9 @@ const STYLE = `
 .sb-inspector .stars s { color: var(--sb-star-empty); text-decoration: none; }
 .sb-inspector .half { font-style: normal; color: transparent; background: linear-gradient(90deg, var(--sb-accent) 50%, var(--sb-star-empty) 50%); -webkit-background-clip: text; background-clip: text; }
 .sb-inspector .rule { height: 1px; margin: 12px 0; background: var(--sb-line-glass); }
-.sb-inspector .providers { border: 1px solid var(--sb-line-glass); border-radius: var(--sb-radius-xl); overflow: hidden; }
-.sb-inspector .provider { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-top: 1px solid var(--sb-hairline); font-size: 12px; }
-.sb-inspector .provider:first-child { border-top: 0; }
-.sb-inspector a.provider { text-decoration: none; }
-.sb-inspector a.provider:hover { background: var(--sb-hover); }
-.sb-inspector a.provider .right::after { content: " ↗"; }
-.sb-inspector .pchip { width: 22px; height: 22px; border-radius: var(--sb-radius-sm); display: flex; align-items: center; justify-content: center; color: var(--sb-text); font-size: 10px; font-weight: 800; flex: none; }
-.sb-inspector .provider .name { color: var(--sb-text); }
-.sb-inspector .provider .right { margin-left: auto; color: var(--sb-text-muted); font-size: 11px; }
-.sb-inspector .provider .right.included { color: var(--sb-up); }
-.sb-inspector .provider .here { margin-left: auto; color: var(--sb-text-muted); font-size: 11px; }
+.sb-inspector .providers { margin: 0; color: var(--sb-text-muted); font-size: 12px; line-height: 1.5; }
+.sb-inspector .providers .name { color: var(--sb-text); font-weight: 600; text-decoration: none; }
+.sb-inspector .providers a.name:hover { text-decoration: underline; }
 .sb-inspector .providers-state { padding: 9px 10px; color: var(--sb-text-muted); font-size: 11px; }
 .sb-inspector .attrib { margin: 6px 0 0; color: var(--sb-text-muted); font-size: 9px; }
 .sb-inspector .actions { display: flex; gap: 8px; margin-top: 13px; }

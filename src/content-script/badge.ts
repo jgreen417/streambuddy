@@ -92,7 +92,6 @@ function friendsIcon(friends: { name: string }[], count: number, style: FriendsS
 function addLabelLine(
 	div: HTMLElement,
 	column: HTMLElement | undefined,
-	dot: string,
 	label: string,
 	value: string,
 	color = BADGE_TEXT,
@@ -112,22 +111,8 @@ function addLabelLine(
 	const line = document.createElement("span")
 	Object.assign(line.style, { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5em" })
 	const name = document.createElement("span")
-	Object.assign(name.style, {
-		display: "inline-flex",
-		alignItems: "center",
-		gap: "0.3em",
-		color: BADGE_LABEL,
-		fontWeight: "700",
-	})
-	const swatch = document.createElement("i")
-	Object.assign(swatch.style, {
-		display: "block",
-		width: "0.6em",
-		height: "0.6em",
-		borderRadius: "50%",
-		background: dot,
-	})
-	name.append(swatch, label)
+	Object.assign(name.style, { color: BADGE_LABEL, fontWeight: "700" })
+	name.append(label)
 	const score = document.createElement("span")
 	score.style.color = color
 	score.append(value)
@@ -193,17 +178,17 @@ function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["Gen
 	const labelled = general.friendsStyle === "labels"
 	let column: HTMLElement | undefined
 	if (friends) {
-		if (labelled) column = addLabelLine(div, column, color.accent, "friends", friends.toFixed(1))
+		if (labelled) column = addLabelLine(div, column, "friends", friends.toFixed(1))
 		else {
 			const segment = addBadgeSegment(div, friends.toFixed(1))
 			segment.prepend(friendsIcon(data.friends ?? [], data.friends_count ?? 1, general.friendsStyle))
 		}
 	}
 	if (personal.watched !== undefined) {
-		if (labelled) addLabelLine(div, column, color.info, "you", personal.watched ? personal.watched.toFixed(1) : "seen")
+		if (labelled) addLabelLine(div, column, "you", personal.watched ? personal.watched.toFixed(1) : "seen")
 		else addBadgeSegment(div, personal.watched ? `✓ you ${personal.watched.toFixed(1)}` : "✓ seen")
 	} else if (personal.watchlist) {
-		if (labelled) addLabelLine(div, column, color.info, "you", "watchlist", BADGE_WATCHLIST)
+		if (labelled) addLabelLine(div, column, "you", "watchlist", BADGE_WATCHLIST)
 		else addBadgeSegment(div, "watchlist", BADGE_WATCHLIST)
 	}
 }
