@@ -23,7 +23,6 @@
 		"test:ui": "vitest --ui",
 		"test:coverage": "vitest run --coverage",
 		"test:visual": "playwright test",
-		"test:visual:update": "playwright test --update-snapshots=changed",
 		"sites:capture": "tsx e2e/sites/capture.ts",
 		"sites:check": "tsx e2e/sites/check.ts",
 		"sites:report": "tsx e2e/sites/report.ts",

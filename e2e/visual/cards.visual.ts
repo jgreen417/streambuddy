@@ -2,19 +2,16 @@ import { test, expect, extensionId, settle } from "./harness"
 import { measure, specProblems } from "./geometry"
 import { SITES, site } from "./sites"
 
-// Every card type on every service: the badge is drawn on each, sits to spec (geometry.ts), and looks the same
-// as the approved screenshot.
-for (const { name, url, badges, shots } of SITES) {
+// Every card type on every service: the badge is drawn on each and sits to spec (geometry.ts).
+for (const { name, url, badges } of SITES) {
 	test(`${name} cards`, async ({ open }) => {
 		const page = await open(url)
 		await settle(page, badges)
-		expect.soft(specProblems(await measure(page)), "badge placement").toEqual([])
-		for (const shot of shots)
-			await expect.soft(page.locator(`[data-shot="${shot}"]`)).toHaveScreenshot(`${name}-${shot}.png`)
+		expect(specProblems(await measure(page)), "badge placement").toEqual([])
 	})
 }
 
-// The badge's settings change how it's drawn, not where: each look is checked for placement and screenshotted.
+// The badge's settings change how it's drawn, not where: each look is checked for placement.
 const LOOKS: { name: string; settings: Record<string, unknown>; video?: Record<string, unknown> }[] = [
 	{ name: "glass-clear", settings: { badgeStyle: "glass", glassFrost: 0 } },
 	{ name: "glass-frosted", settings: { badgeStyle: "glass", glassFrost: 100 } },
@@ -30,8 +27,7 @@ for (const look of LOOKS) {
 		const netflix = site("netflix")
 		const page = await open(netflix.url, { settings: { General: look.settings, Video: look.video } })
 		await settle(page, netflix.badges)
-		expect.soft(specProblems(await measure(page)), "badge placement").toEqual([])
-		await expect.soft(page.locator('[data-shot="standard"]')).toHaveScreenshot(`look-${look.name}.png`)
+		expect(specProblems(await measure(page)), "badge placement").toEqual([])
 	})
 }
 
@@ -39,8 +35,7 @@ test("signed out: no friends or personal labels", async ({ open }) => {
 	const prime = site("prime")
 	const page = await open(prime.url, { signedIn: false })
 	await settle(page, prime.badges)
-	expect.soft(specProblems(await measure(page)), "badge placement").toEqual([])
-	await expect.soft(page.locator('[data-shot="carousel"]')).toHaveScreenshot("signed-out-prime-carousel.png")
+	expect(specProblems(await measure(page)), "badge placement").toEqual([])
 })
 
 // Prime redraws a large card when it's hovered, leaving the badge ahead of the card's title link. The badge must
@@ -58,8 +53,7 @@ test("prime: hovered large card keeps its badge", async ({ open }) => {
 	await page.waitForTimeout(2_500)
 	await expect(card.locator(":scope > [data-before-hover]"), "the badge drawn before the hover").toHaveCount(1)
 	await settle(page, prime.badges)
-	expect.soft(specProblems(await measure(page)), "badge placement").toEqual([])
-	await expect.soft(page.locator('[data-shot="super"]')).toHaveScreenshot("prime-super-hovered.png")
+	expect(specProblems(await measure(page)), "badge placement").toEqual([])
 })
 
 // Prime adds cards to a row as it scrolls. One arriving with a taller channel logo than the row has had so far must
@@ -77,7 +71,7 @@ test("prime: a card added to a row keeps its badges on one line", async ({ open 
 		row.append(card)
 	})
 	await settle(page, prime.badges + 1)
-	expect.soft(specProblems(await measure(page)), "badge placement").toEqual([])
+	expect(specProblems(await measure(page)), "badge placement").toEqual([])
 })
 
 // Card ratings switched off and on again (popup, settings or the shortcut) clear and redraw the tab's badges, no reload

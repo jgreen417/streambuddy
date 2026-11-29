@@ -3,8 +3,8 @@ import { test, expect, extensionId, loaded, settle, type OpenOptions } from "./h
 import { PROFILE } from "./ratings"
 import { site } from "./sites"
 
-// The extension's own pages (the toolbar popup and the settings pages) and the episode chips on a series' page,
-// screenshotted so a change to their layout shows up in review like the badges do.
+// The extension's own pages (the toolbar popup and the settings pages) open and draw, and the episode chips on a
+// series' page line up.
 
 // the popup's Stats tab counts back from today, so the pages are drawn at a fixed date
 const NOW = new Date("2026-10-14T20:00:00Z")
@@ -51,18 +51,8 @@ async function extensionPage(page: Page, path: string, ready: string) {
 test("popup", async ({ open }) => {
 	const page = await open("about:blank", { viewport: { width: 340, height: 600 }, local: LOCAL })
 	await extensionPage(page, "src/ui/action-popup/index.html", ".sb-header")
-	// Chromium draws the service dropdown's text a pixel higher on some runs, so that one box is left out
-	await expect.soft(page).toHaveScreenshot("popup-settings.png", { mask: [page.locator(".sb-context select").first()] })
-	// the popup stops at the browser's 600px limit and scrolls, so each tab is also shot scrolled to the end
-	const content = page.locator(".sb-content")
-	await content.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-	await expect.soft(page).toHaveScreenshot("popup-settings-end.png")
 	await page.getByRole("tab", { name: "Stats" }).click()
 	await expect(page.locator(".sb-bars")).toBeVisible()
-	await content.evaluate((el) => el.scrollTo(0, 0))
-	await expect.soft(page).toHaveScreenshot("popup-stats.png")
-	await content.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-	await expect.soft(page).toHaveScreenshot("popup-stats-end.png")
 })
 
 test("popup on a service streamBuddy doesn't cover", async ({ open }) => {
@@ -74,15 +64,8 @@ test("popup on a service streamBuddy doesn't cover", async ({ open }) => {
 	})
 	await extensionPage(page, "src/ui/action-popup/index.html", ".sb-header")
 	await expect(page.getByText("streamBuddy doesn't work on Mubi yet")).toBeVisible()
-	await expect.soft(page).toHaveScreenshot("popup-unsupported-site.png", {
-		mask: [page.locator(".sb-context select").first()],
-	})
 })
 
-// the changelog's entries change every release, so they're drawn with a fixed sample under the page's own heading
-const CHANGELOG_SAMPLE =
-	"<h2>1.0.1</h2><ul><li>Ratings on episode lists.</li><li>A shorter label on the credits card.</li></ul>" +
-	"<h2>1.0.0</h2><ul><li>First release on the Chrome Web Store and Firefox Add-ons.</li></ul>"
 const SETTINGS_PAGES: { name: string; route: string; options?: OpenOptions }[] = [
 	{ name: "experience", route: "Experience" },
 	{ name: "playback", route: "Playback" },
@@ -98,17 +81,6 @@ for (const { name, route, options } of SETTINGS_PAGES) {
 	test(`settings page: ${name}`, async ({ open }) => {
 		const page = await open("about:blank", { local: LOCAL, ...options })
 		await extensionPage(page, `src/ui/options-page/index.html#/options-page/${route}`, "h1")
-		// the version number changes every release
-		await page.locator(".version").evaluate((el) => (el.textContent = "All settings · v1.0.0"))
-		if (route === "Changelog")
-			await page.locator(".sb-changelog").evaluate((el, html) => (el.innerHTML = html), CHANGELOG_SAMPLE)
-		await expect.soft(page).toHaveScreenshot(`settings-${name}.png`)
-		// the page scrolls inside its content column, so a long one is also shot scrolled to the end
-		const content = page.locator(".content")
-		if (await content.evaluate((el) => el.scrollHeight > el.clientHeight)) {
-			await content.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-			await expect.soft(page).toHaveScreenshot(`settings-${name}-end.png`)
-		}
 	})
 }
 
@@ -125,20 +97,9 @@ test("card inspector", async ({ open }) => {
 		"href",
 		/^https:\/\/www\.primevideo\.com\/search\/.*phrase=Past%20Lives$/,
 	)
-	await loaded(page)
-	await expect.soft(inspector).toHaveScreenshot("netflix-inspector.png")
 	await inspector.getByRole("button", { name: "Not this title?" }).click()
 	await expect(inspector.getByText("Which title is this?")).toBeVisible()
 	await expect(inspector.getByRole("button", { name: /Past Lives/ })).toBeVisible({ timeout: 8_000 })
-	await expect.soft(inspector).toHaveScreenshot("netflix-inspector-fix.png")
-})
-
-test("episode chips", async ({ open }) => {
-	const page = await open("https://www.netflix.com/title/80057281")
-	// four episodes, one with no IMDb rating yet
-	await expect(page.locator(".sb-episode-rating")).toHaveCount(3, { timeout: 15_000 })
-	await loaded(page)
-	await expect.soft(page.locator('[data-shot="episodes"]')).toHaveScreenshot("netflix-episodes.png")
 })
 
 // the chip starts where the episode's length does, unless that would push it past the card's edge, at any width

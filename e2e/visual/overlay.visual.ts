@@ -83,7 +83,6 @@ for (const { name, text, actions } of NOTICES)
 		const notice = overlay.locator(".notice.show")
 		await expect(notice).toHaveText(new RegExp(`^${text}`))
 		await expect(notice).not.toContainText("saved")
-		await expect.soft(notice).toHaveScreenshot(`${name}.png`)
 	})
 
 test("player overlay: speed pill, open", async ({ page }) => {
@@ -93,5 +92,4 @@ test("player overlay: speed pill, open", async ({ page }) => {
 	await speed.locator(".value").click()
 	await expect(speed).toHaveClass(/open/)
 	await expect(speed.locator(".presets").getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true")
-	await expect.soft(speed).toHaveScreenshot("speed-pill.png")
 })

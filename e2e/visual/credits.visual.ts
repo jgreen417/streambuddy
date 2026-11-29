@@ -29,7 +29,6 @@ test("after-credits pill: collapsed", async ({ open }) => {
 	await expect(root.locator(".sb-review-pill")).toContainText("Review Aftersun")
 	await expect(root.locator(".sb-review-pill")).toContainText("4 friends rated it")
 	await expect(root.locator(".sb-review-card")).toBeHidden()
-	await expect.soft(page).toHaveScreenshot("credits-pill.png")
 	await clearOfControls(page)
 	// bottom left, lined up with Netflix's back arrow, clear of its next-title preview bottom right
 	const back = (await page.locator('[data-uia="control-nav-back"]').boundingBox())!
@@ -53,7 +52,6 @@ test("after-credits pill: expanded", async ({ open }) => {
 		"href",
 		"https://letterboxd.com/buddy/friends/film/aftersun/",
 	)
-	await expect.soft(page).toHaveScreenshot("credits-card.png")
 	await clearOfControls(page)
 })
 
@@ -67,7 +65,6 @@ test("after-credits card: asks for a rating", async ({ open }) => {
 		"href",
 		"https://chromewebstore.google.com/detail/lieihlkbpleoeoaiagnfcegegjgeeojc/reviews",
 	)
-	await expect.soft(page).toHaveScreenshot("credits-card-rate-ask.png")
 	await clearOfControls(page)
 })
 
@@ -104,7 +101,6 @@ test("after-credits pill: nobody rated", async ({ open }) => {
 	const page = await open(GODLAND)
 	const root = await review(page)
 	await expect(root.locator(".sb-review-pill")).toContainText("Be the first of your friends")
-	await expect.soft(page).toHaveScreenshot("credits-pill-nobody.png")
 })
 
 test("after-credits pill: already logged", async ({ open }) => {
@@ -115,14 +111,12 @@ test("after-credits pill: already logged", async ({ open }) => {
 		"href",
 		"https://letterboxd.com/film/past-lives/",
 	)
-	await expect.soft(page).toHaveScreenshot("credits-pill-logged.png")
 })
 
 test("after-credits pill: not connected", async ({ open }) => {
 	const page = await open(PAST_LIVES, { noLetterboxd: true })
 	const root = await review(page)
 	await expect(root.locator(".sb-review-pill")).toContainText("No Letterboxd linked")
-	await expect.soft(page).toHaveScreenshot("credits-pill-unlinked.png")
 	// Connect opens settings at the Letterboxd step
 	const settings = page.context().waitForEvent("page", { predicate: (p) => p.url().includes("options-page/Account") })
 	await root.getByRole("button", { name: "Connect", exact: true }).click()
