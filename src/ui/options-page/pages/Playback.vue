@@ -32,7 +32,7 @@ async function remove(show: string, kind: SkipKind) {
 
 	<h2>Shows you don’t skip</h2>
 	<p class="description">
-		When a skip notice appears, choose “Keep intros” or “Keep credits” to stop skipping that part of the show. Those
+		When a skip notice appears, choose “Stop skipping” to stop skipping that part of the show. Those
 		shows are listed here; choose Skip again to turn skipping back on.
 	</p>
 	<ul

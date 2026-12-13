@@ -11,9 +11,9 @@ const NOTICES = [
 	{
 		name: "notice-skip-intro",
 		text: "Skipped intro",
-		actions: [{ label: "Undo" }, { label: "Keep intros", quiet: true }],
+		actions: [{ label: "Undo" }, { label: "Stop skipping", quiet: true }],
 	},
-	{ name: "notice-skip-credits", text: "Skipped credits", actions: [{ label: "Keep credits", quiet: true }] },
+	{ name: "notice-skip-credits", text: "Skipped credits", actions: [{ label: "Stop skipping", quiet: true }] },
 	{ name: "notice-paused", text: "Paused after 3 episodes in a row", actions: [{ label: "Keep watching" }] },
 ]
 
