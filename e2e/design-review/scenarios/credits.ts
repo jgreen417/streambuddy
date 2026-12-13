@@ -47,15 +47,15 @@ async function verifyCollapsed(page: Page): Promise<BehaviourResult> {
 }
 
 async function verifyExpanded(page: Page): Promise<BehaviourResult> {
-	const checks = ["heading names the film", "friends average beside the heading", "three friend rows", "rating link"]
+	const checks = ["heading names the film", "friends average beside the heading", "four friend rows", "rating link"]
 	const problems: string[] = []
 	const card = page.locator(CARD).first()
 	const heading = await reviewText(page, `${CARD} .sb-review-heading`)
 	if (heading !== "Aftersun") problems.push(`heading reads "${heading}", want "Aftersun"`)
 	const score = await reviewText(page, `${CARD} .sb-review-heading-score`)
 	if (score !== "friends 4.0") problems.push(`heading score reads "${score}", want "friends 4.0"`)
-	const friends = await page.locator(`${CARD} .sb-review-friend`).count()
-	if (friends !== 3) problems.push(`${friends} friend rows, want 3`)
+	const friends = await page.locator(`${CARD} .sb-review-friend:visible`).count()
+	if (friends !== 4) problems.push(`${friends} friend rows on screen, want 4`)
 	const rate = card.getByRole("link", { name: "Rate on Letterboxd" }).first()
 	const href = (await rate.count()) === 1 ? await rate.getAttribute("href") : null
 	if (href !== "https://letterboxd.com/film/aftersun/")
@@ -108,6 +108,9 @@ export const CREDITS_SCENARIOS: ScenarioDefinition[] = [
 			await waitForSeek(page)
 			await waitForVisible(page.locator(".sb-review-friends"))
 			await page.locator(REVIEW).getByRole("button", { name: "Show details" }).click()
+			// the friends' ratings fold behind "See all 4 friends"
+			const fold = page.locator(`${CARD} .sb-review-fold`)
+			if (await fold.count()) await fold.click()
 		},
 		async assertReady(context) {
 			await assertPrompt(context, ".sb-review-open .sb-review-card")
