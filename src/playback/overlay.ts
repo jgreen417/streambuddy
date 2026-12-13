@@ -30,6 +30,10 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .notice button, .notice button.quiet { padding: 6px 8px; font-size: 13px; background: transparent; box-shadow: none; }
 .notice button.quiet { color: var(--sb-text-muted); font-weight: 500; }
 .notice button:hover { color: var(--sb-text); background: var(--sb-hairline); }
+@media (max-width: 480px) {
+	.notice { left: 12px; max-width: calc(100% - 24px); box-sizing: border-box; flex-wrap: wrap; border-radius: var(--sb-radius-xl); padding: 8px; }
+	.notice .text { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; margin: 0 8px; }
+}
 /* top centre, level with the player's own top-bar buttons, which keep to the corners */
 .bar { position: absolute; left: 50%; top: var(--top-bar-y, 40px); transform: translate(-50%, -50%);
 	display: flex; align-items: stretch; gap: 8px; }
@@ -38,10 +42,15 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .speed .value { min-width: 52px; text-align: center; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
 .speed .presets { display: none; gap: 2px; }
 .speed.open .presets { display: flex; }
-/* open, the highlighted preset is the current speed, so the readout steps aside (still reachable by keyboard) */
-.speed.open .value { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.speed .presets button { padding: 6px 10px; background: transparent; }
-.speed .presets button[aria-pressed="true"] { background: var(--sb-selected); color: var(--sb-text); }
+.speed.open .value, .speed:not(.open) .dismiss { display: none; }
+.speed .dismiss { text-align: center; width: 30px; padding: 0; font-size: 18px; color: var(--sb-text-soft); background: transparent; }
+.speed .presets button { padding: 6px 10px; background: transparent; font-variant-numeric: tabular-nums; }
+.speed button:hover { background: var(--sb-surface-raised); }
+.speed .presets button[aria-pressed="true"] { background: var(--sb-selected); color: var(--sb-text); box-shadow: inset 0 0 0 1px var(--sb-line-hover); }
+@media (max-width: 560px) {
+	.bar { flex-direction: column; align-items: center; top: 12px; transform: translateX(-50%); }
+	.speed .presets button { padding: 7px clamp(4px, 2vw, 10px); }
+}
 /* shown with the player's controls, like the speed pill */
 .time { position: relative; padding: 4px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
 .time.show, .time.open, .time:hover, .time:focus-within { opacity: 1; pointer-events: auto; }
@@ -107,12 +116,16 @@ export class PlayerOverlay {
 		this.notice.className = "notice pill"
 		this.notice.setAttribute("role", "status")
 		this.notice.setAttribute("aria-live", "polite")
+		this.notice.inert = true
+		this.notice.addEventListener("focusin", () => clearTimeout(this.noticeTimer))
+		this.notice.addEventListener("focusout", () => this.hideNoticeSoon(2500))
 		this.notice.addEventListener("mouseenter", () => clearTimeout(this.noticeTimer))
 		this.notice.addEventListener("mouseleave", () => this.hideNoticeSoon(2500))
 		this.bar.className = "bar"
 		this.layer.append(this.notice, this.bar)
 		this.root.append(style, this.layer)
 		document.addEventListener("pointerdown", (event) => {
+			if (this.speed?.classList.contains("open") && !event.composedPath().includes(this.speed)) this.closeSpeed()
 			if (this.timeMenu && !event.composedPath().includes(this.host)) this.closeTimeMenu()
 		})
 		this.host.addEventListener("keydown", (event) => {
@@ -163,13 +176,18 @@ export class PlayerOverlay {
 			})
 			return button
 		})
+		this.notice.inert = false
 		this.notice.replaceChildren(label, ...buttons)
 		this.notice.classList.add("show")
 		this.hideNoticeSoon(duration)
 	}
 	private hideNoticeSoon(delay: number) {
 		clearTimeout(this.noticeTimer)
-		this.noticeTimer = setTimeout(() => this.notice.classList.remove("show"), delay)
+		this.noticeTimer = setTimeout(() => {
+			if (delay && (this.notice.contains(this.root.activeElement) || this.notice.matches(":hover"))) return
+			this.notice.classList.remove("show")
+			this.notice.inert = true
+		}, delay)
 	}
 
 	// the speed pill: current speed, click to open presets; it shows while the pointer moves, like native controls
@@ -180,6 +198,19 @@ export class PlayerOverlay {
 			this.speed.className = "speed pill"
 			this.speed.setAttribute("role", "group")
 			this.speed.setAttribute("aria-label", "Playback speed")
+			this.speed.addEventListener("keydown", (event) => {
+				if (event.key !== "Escape" || !this.speed?.classList.contains("open")) return
+				event.preventDefault()
+				event.stopPropagation()
+				this.closeSpeed(true)
+			})
+			this.speed.addEventListener("focusout", (event) => {
+				if (event.relatedTarget instanceof Node && this.speed?.contains(event.relatedTarget)) return
+				// Moving between presets and rebuilding the list both briefly clear focus.
+				queueMicrotask(() => {
+					if (this.speed && !this.speed.contains(this.root.activeElement)) this.closeSpeed()
+				})
+			})
 			this.bar.prepend(this.speed)
 		}
 		const hadFocus = this.speed.contains(this.root.activeElement)
@@ -191,9 +222,9 @@ export class PlayerOverlay {
 		value.setAttribute("aria-expanded", String(this.speed.classList.contains("open")))
 		value.addEventListener("click", (event) => {
 			event.stopPropagation()
-			this.speed?.classList.toggle("open")
-			value.setAttribute("aria-expanded", String(this.speed?.classList.contains("open")))
-			this.speed?.querySelector<HTMLButtonElement>('.presets [aria-pressed="true"]')?.focus()
+			this.speed?.classList.add("open")
+			value.setAttribute("aria-expanded", "true")
+			focusPreset()
 		})
 		const list = document.createElement("div")
 		list.className = "presets"
@@ -206,26 +237,46 @@ export class PlayerOverlay {
 				event.stopPropagation()
 				// the current speed again closes the presets
 				if (button.getAttribute("aria-pressed") === "true") {
-					this.speed?.classList.remove("open")
-					value.setAttribute("aria-expanded", "false")
-					value.focus()
+					this.closeSpeed(true)
 				} else onPick(preset)
 			})
 			list.append(button)
 		}
-		this.speed.replaceChildren(value, list)
-		if (hadFocus)
-			(this.speed.classList.contains("open")
-				? list.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
-				: value
-			)?.focus()
+		const dismiss = document.createElement("button")
+		dismiss.type = "button"
+		dismiss.className = "dismiss"
+		dismiss.textContent = "×"
+		dismiss.setAttribute("aria-label", "Close speed controls")
+		dismiss.addEventListener("click", (event) => {
+			event.stopPropagation()
+			this.closeSpeed(true)
+		})
+		const focusPreset = () =>
+			(
+				list.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
+				list.querySelector("button") ??
+				dismiss
+			).focus()
+		this.speed.replaceChildren(value, list, dismiss)
+		if (hadFocus) {
+			if (this.speed.classList.contains("open")) focusPreset()
+			else value.focus()
+		}
+	}
+	private closeSpeed(restoreFocus = false) {
+		if (!this.speed) return
+		this.speed.classList.remove("open")
+		const value = this.speed.querySelector<HTMLButtonElement>(".value")
+		value?.setAttribute("aria-expanded", "false")
+		if (restoreFocus) value?.focus()
 	}
 	flashSpeed(duration = 2500) {
 		if (!this.speed) return
 		this.speed.classList.add("show")
 		clearTimeout(this.speedTimer)
 		this.speedTimer = setTimeout(() => {
-			if (!this.speed?.matches(":focus-within")) this.speed?.classList.remove("show", "open")
+			this.speed?.classList.remove("show")
+			if (!this.speed?.matches(":focus-within")) this.closeSpeed()
 		}, duration)
 	}
 	hasSpeed() {
