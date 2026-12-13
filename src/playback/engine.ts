@@ -13,8 +13,10 @@ const SPEED_PRESETS = [0.75, 1, 1.25, 1.5, 1.75, 2]
 const SPEED_STEP = 0.25
 const SPEED_MIN = 0.25
 const SPEED_MAX = 4
-// how long the time pill stays after the pointer last moved, at most: the player's own controls usually go first
+// how long the time pill stays after the pointer last moved: at most, where it follows the player's own top bar (which
+// usually goes first); and on players with no top bar to follow, as before
 const CONTROLS_LINGER_MS = 4000
+const POINTER_LINGER_MS = 2500
 // a notice the viewer has already seen for this show is shorter, and offers only Undo: still long enough to reach
 // Undo after noticing a skip you didn't want (about 3s to notice, reach for the mouse and point, by the Keystroke-Level
 // Model; hovering the notice holds it)
@@ -330,8 +332,9 @@ export class PlaybackEngine {
 	// on screen (and never past a few seconds without the pointer moving, unless paused); elsewhere, for a few seconds
 	// after the pointer moves.
 	private controlsShowing(video: HTMLVideoElement) {
-		const recent = Date.now() - this.lastPointer < CONTROLS_LINGER_MS
-		if (!this.site.topBarAnchor) return recent
+		const since = Date.now() - this.lastPointer
+		if (!this.site.topBarAnchor) return since < POINTER_LINGER_MS
+		const recent = since < CONTROLS_LINGER_MS
 		const anchor = this.topBarAnchor
 		return !!anchor && isShown(anchor) && (recent || video.paused)
 	}
