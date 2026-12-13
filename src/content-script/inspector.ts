@@ -402,9 +402,9 @@ function renderFix(cardTitle: string, actions: FixActions) {
 const STYLE = `
 * { box-sizing: border-box; }
 .sb-inspector { position: relative; width: 100%; max-height: min(640px, calc(100vh - 24px)); overflow-y: auto; padding: 16px; border: 1px solid var(--sb-line-glass); border-radius: 22px; background: var(--sb-glass-panel); -webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-panel); color: var(--sb-text); font: 500 13px/1.35 var(--sb-font-page); scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent; }
-.sb-inspector .head { position: absolute; top: 12px; right: 12px; }
+.sb-inspector .head { position: absolute; top: 10px; right: 10px; }
 .sb-inspector .head + * { padding-right: 32px; }
-.sb-inspector .close { all: unset; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--sb-text-muted); font-size: 20px; cursor: pointer; }
+.sb-inspector .close { all: unset; width: 32px; height: 32px; transition: background-color 120ms, color 120ms; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--sb-text-muted); font-size: 20px; cursor: pointer; }
 .sb-inspector .close:hover { background: var(--sb-well-glass); color: var(--sb-text); }
 .sb-inspector .title { overflow-wrap: anywhere; margin: 2px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.08; letter-spacing: -.025em; }
 .sb-inspector .meta { color: var(--sb-text-muted); font-size: 12px; }
@@ -415,7 +415,7 @@ const STYLE = `
 .sb-inspector .big small { font-size: 11px; font-weight: 600; }
 .sb-inspector .copy { display: flex; flex-direction: column; min-width: 0; }
 .sb-inspector .copy b { font-size: 13px; font-weight: 700; }
-.sb-inspector .copy span { color: var(--sb-text-muted); font-size: 11px; }
+.sb-inspector .copy span { color: var(--sb-text-soft); font-size: 11px; }
 .sb-inspector .face { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--sb-bg); color: var(--sb-text-on-accent); font-size: 10px; font-weight: 800; }
 
 .sb-inspector .personal { display: flex; align-items: center; gap: 7px; margin-top: 9px; color: var(--sb-text-soft); font-size: 12px; }
@@ -424,13 +424,13 @@ const STYLE = `
 .sb-inspector .personal .stars { margin-left: auto; }
 .sb-inspector .label { display: flex; align-items: center; margin: 14px 0 7px; color: var(--sb-text); font-size: 12px; font-weight: 600; }
 .sb-inspector .where-toggle { width: 100%; margin: 0; min-height: 30px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
-.sb-inspector .where-toggle:hover { color: var(--sb-text); }
+.sb-inspector .where-toggle:hover { color: var(--sb-focus); }
 .sb-inspector .where-toggle .chevron { width: 14px; height: 14px; margin-left: auto; transition: transform .2s; }
 .sb-inspector .where-toggle[aria-expanded="true"] { margin-bottom: 7px; }
 .sb-inspector .where-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 .sb-inspector .see-all { margin-left: auto; color: var(--sb-text-muted); font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; text-decoration: none; }
 .sb-inspector .see-all:hover { color: var(--sb-text); }
-.sb-inspector .friend { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 13px; }
+.sb-inspector .friend { display: flex; align-items: center; gap: 9px; padding: 4px 0; font-size: 13px; }
 .sb-inspector .friend .face { flex: none; width: 26px; height: 26px; border: 0; font-size: 11px; }
 .sb-inspector .friend .name { overflow-wrap: anywhere; color: var(--sb-text); }
 .sb-inspector .stars { margin-left: auto; color: var(--sb-accent); letter-spacing: .08em; font-size: 12px; white-space: nowrap; }
@@ -438,14 +438,14 @@ const STYLE = `
 .sb-inspector .half { font-style: normal; color: transparent; background: linear-gradient(90deg, var(--sb-accent) 50%, var(--sb-star-empty) 50%); -webkit-background-clip: text; background-clip: text; }
 .sb-inspector .rule { height: 1px; margin: 12px 0; background: var(--sb-line-glass); }
 .sb-inspector .providers { margin: 0; color: var(--sb-text-muted); font-size: 12px; line-height: 1.5; }
-.sb-inspector .offer { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; }
-.sb-inspector .kind { margin-left: auto; white-space: nowrap; }
+.sb-inspector .offer { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; }
+.sb-inspector .kind { margin-left: auto; color: var(--sb-text-soft); white-space: nowrap; }
 .sb-inspector .retry { background: none; border: 0; padding: 5px; color: var(--sb-accent); font: inherit; font-weight: 700; cursor: pointer; }
 .sb-inspector .providers .name { overflow-wrap: anywhere; color: var(--sb-text); font-weight: 600; }
 .sb-inspector .providers a.name { text-decoration: underline; text-decoration-color: var(--sb-line-active); text-underline-offset: 2px; }
 .sb-inspector .providers a.name:hover { text-decoration-color: currentColor; }
 .sb-inspector .providers-state { padding: 9px 10px; color: var(--sb-text-muted); font-size: 11px; }
-.sb-inspector .attrib { margin: 6px 0 0; color: var(--sb-text-muted); font-size: 9px; }
+.sb-inspector .attrib { margin: 6px 0 0; color: var(--sb-text-muted); font-size: 10px; }
 .sb-inspector .actions { display: flex; gap: 8px; margin-top: 13px; }
 .sb-inspector .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 13px; border-radius: 11px; font-size: 12px; font-weight: 700; text-decoration: none; }
 .sb-inspector .btn.primary { flex: 1; background: var(--sb-accent); color: var(--sb-text-on-accent); }
@@ -465,7 +465,7 @@ const STYLE = `
 .sb-inspector .result .rt b { overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
 .sb-inspector .result .rt span { color: var(--sb-text-muted); font-size: 11px; }
 .sb-inspector .result .pick { margin-left: auto; color: var(--sb-accent); font-size: 11px; font-weight: 700; }
-.sb-inspector .foot { overflow-wrap: anywhere; margin: 10px 0 0; color: var(--sb-text-muted); font-size: 10px; line-height: 1.4; }
+.sb-inspector .foot { overflow-wrap: anywhere; margin: 10px 0 0; color: var(--sb-text-muted); font-size: 11px; line-height: 1.4; }
 .sb-inspector .btn.secondary { border: 1px solid var(--sb-line-hover); background: transparent; color: var(--sb-text); font-weight: 500; }
 .sb-inspector .btn:disabled { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .sb-inspector * { animation: none !important; transition: none !important; } }
@@ -525,9 +525,9 @@ export function attachInspector(
 	const position = () => {
 		if (!host) return
 		const rect = badge.getBoundingClientRect()
-		const box = host.getBoundingClientRect()
 		const width = Math.min(360, innerWidth - 16)
 		host.style.width = `${width}px`
+		const box = host.getBoundingClientRect()
 		let left = rect.right - width
 		left = Math.max(8, Math.min(left, innerWidth - width - 8))
 		let top = rect.bottom + 8
@@ -733,7 +733,10 @@ export function attachInspector(
 			}
 		})
 		const leave = (event: FocusEvent) => {
-			if (event.target !== badge && event.target !== host) close()
+			if (event.target !== badge && event.target !== host) return close()
+			// Focus can enter during the grace period after the pointer moved away.
+			clearTimeout(closeTimer)
+			closeTimer = undefined
 		}
 		document.addEventListener("focusin", leave, true)
 		paint()
@@ -797,7 +800,8 @@ export function attachInspector(
 		}
 	}
 
-	badge.addEventListener("pointerenter", () => {
+	badge.addEventListener("pointerenter", (event) => {
+		if (event.pointerType === "touch") return
 		clearTimeout(openTimer)
 		openTimer = setTimeout(() => {
 			// Hovering another score must not erase an active correction.

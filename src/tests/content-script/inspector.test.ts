@@ -158,3 +158,19 @@ it("retries a failed availability lookup without replacing the focused control",
 	panel.querySelector<HTMLButtonElement>(".close")!.click()
 	badge.remove()
 })
+
+it("cancels a pending pointer dismissal when Tab enters the inspector", () => {
+	vi.useFakeTimers()
+	const { badge, panel } = openFilm()
+	try {
+		document.dispatchEvent(new MouseEvent("pointermove", { clientX: 900, clientY: 700 }))
+		badge.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
+		vi.advanceTimersByTime(500)
+		expect(badge.getAttribute("aria-expanded")).toBe("true")
+		expect(panel.activeElement).toBe(panel.querySelector(".close"))
+	} finally {
+		panel.querySelector<HTMLButtonElement>(".close")!.click()
+		badge.remove()
+		vi.useRealTimers()
+	}
+})
