@@ -62,6 +62,7 @@ export const BUILD_INPUT_PATHS = [
 	"tsconfig.json",
 	"tsconfig.node.json",
 	"tailwind.config.js",
+	"CHANGELOG.md",
 ]
 
 /** The repository has uncommitted changes (including untracked, excluding ignored generated output). */
