@@ -172,7 +172,7 @@ function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["Gen
 		tooltip.push(personal.watched ? `You rated it ${personal.watched.toFixed(1)}` : "You've logged it")
 	else if (personal.watchlist) tooltip.push("On your watchlist")
 	div.title = tooltip.join("\n")
-	div.setAttribute("aria-label", tooltip.join(". "))
+	div.setAttribute("aria-label", [data.title, ...tooltip].join(". "))
 	// "Score only" stops here; the tooltip still carries friends and your status
 	if (general.badgeDetail === "score") return
 	const labelled = general.friendsStyle === "labels"

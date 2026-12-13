@@ -99,7 +99,19 @@ test("card inspector", async ({ open }) => {
 	)
 	await inspector.getByRole("button", { name: "Not this title?" }).click()
 	await expect(inspector.getByText("Which title is this?")).toBeVisible()
+	await expect(inspector.getByRole("searchbox")).toBeFocused()
 	await expect(inspector.getByRole("button", { name: /Past Lives/ })).toBeVisible({ timeout: 8_000 })
+	await inspector.getByRole("button", { name: "Cancel" }).click()
+	const fix = inspector.getByRole("button", { name: "Not this title?" })
+	await expect(fix).toBeFocused()
+	// Even though the inspector is appended to body, Tab must resume beside the original badge.
+	await fix.press("Tab")
+	await expect(inspector).toHaveCount(0)
+	await expect(page.locator('[data-shot="standard"] a[aria-label="Dune: Part Two"]')).toBeFocused()
+	await page.keyboard.press("Tab")
+	await expect(inspector.getByRole("heading", { name: "Dune: Part Two" })).toBeVisible()
+	await page.keyboard.press("Escape")
+	await expect(inspector).toHaveCount(0)
 })
 
 // the chip ends where the episode's length does, whatever that length's width, at any width

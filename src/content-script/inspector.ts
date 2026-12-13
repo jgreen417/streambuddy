@@ -138,7 +138,57 @@ function head() {
 	return bar
 }
 
-// The popover's content, without the hover/positioning shell, so it can be rendered again when availability arrives.
+function updateAvailability(
+	root: HTMLElement,
+	data: MovieInfo,
+	service: StreamingService,
+	availability: Availability | null | undefined,
+	showWhere: boolean,
+) {
+	const section = root.querySelector<HTMLElement>(".availability")!
+	root.querySelector(".where-toggle")!.setAttribute("aria-expanded", String(showWhere))
+	section.replaceChildren()
+	if (showWhere) {
+		const providers = el("p", "providers")
+		if (availability === undefined) providers.append("Checking availability…")
+		else if (availability === null) {
+			const retry = el("button", "retry", "Try again")
+			retry.type = "button"
+			providers.append("Couldn’t load services. ", retry)
+		} else {
+			const shown = new Set<StreamingService>([service])
+			// rows come best offer first, so a service's plan variants after its first row add nothing
+			const others = availability.rows
+				.filter((row) => {
+					const provider = providerService(row.name)
+					if (!provider) return true
+					if (shown.has(provider)) return false
+					shown.add(provider)
+					return true
+				})
+				.slice(0, 5)
+			if (!others.length) providers.append("No other services listed for this region.")
+
+			others.forEach((row) => {
+				const provider = providerService(row.name)
+				const url = (provider && searchOn(provider, data.title)) || availability.link
+				const name = url
+					? Object.assign(el("a", "name", row.name), { href: url, target: "_blank", rel: "noopener noreferrer" })
+					: el("span", "name", row.name)
+				const offer = el("span", "offer")
+				offer.append(name, el("span", "kind", KIND_LABEL[row.kind]))
+				providers.append(offer)
+			})
+		}
+		section.append(providers)
+		if (availability) {
+			const attrib = el("div", "attrib")
+			attrib.append("Availability by JustWatch")
+			section.append(attrib)
+		}
+	}
+}
+
 export function renderInspector(
 	data: MovieInfo,
 	personal: PersonalStatus,
@@ -161,26 +211,29 @@ export function renderInspector(
 	const rating = data.source === "tmdb" ? data.score : data.rating
 	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
 	const score = el("div", "score")
-	const big = el("span", "big", rating ? rating.toFixed(1) : "—")
-	if (rating)
-		big.style.background =
-			votes < 50 && data.source === "tmdb" ? color.badgeUnrated : getScoreColor(data.source, rating)
-	const copy = el("div", "copy")
-	copy.append(el("b", "", RATING_SOURCES[data.source].scoreLabel))
-	copy.append(
-		el(
-			"span",
-			"",
-			rating ? `${rating.toFixed(1)} / ${RATING_SOURCES[data.source].max} · ${count(votes)} ratings` : "No rating yet",
+	const source = RATING_SOURCES[data.source]
+	const summary = (label: string, value: number | undefined, max: number, detail: string, background?: string) => {
+		const group = el("div", "summary")
+		const number = el("b", "big", value ? value.toFixed(1) : "—")
+		if (background) number.style.background = background
+		if (value) number.append(el("small", "", ` / ${max}`))
+		const copy = el("div", "copy")
+		copy.append(el("b", "", label), el("span", "", detail))
+		group.append(number, copy)
+		return group
+	}
+	score.append(
+		summary(
+			source.name,
+			rating,
+			source.max,
+			rating ? `${count(votes)} ${votes === 1 ? "rating" : "ratings"}` : "No rating yet",
+			!rating || (votes < 50 && data.source === "tmdb") ? color.badgeUnrated : getScoreColor(data.source, rating),
 		),
 	)
-	score.append(big, copy)
 	if (showFriends && data.friends_rating) {
-		const friends = el("div", "friends")
-		const faces = el("span", "faces")
-		for (const friend of (data.friends ?? []).slice(0, 3)) faces.append(face(friend.name))
-		friends.append(faces, el("b", "", data.friends_rating.toFixed(1)))
-		score.append(friends)
+		const n = data.friends_count ?? data.friends?.length
+		score.append(summary("Friends", data.friends_rating, 5, n ? `${n} ${n === 1 ? "rating" : "ratings"}` : "Average"))
 	}
 	root.append(score)
 
@@ -196,9 +249,9 @@ export function renderInspector(
 		root.append(mine)
 	}
 
-	if (showFriends && data.friends_rating) {
+	if (showFriends && data.friends_rating && data.friends?.length) {
 		const label = el("div", "label")
-		label.append(el("span", "", "Your friends"))
+		label.append(el("span", "", "Friends’ ratings"))
 		const slug = getLetterboxdSlug(data.rating_url)
 		const username = letterboxdUsername()
 		if (slug && username) {
@@ -219,48 +272,17 @@ export function renderInspector(
 	root.append(el("div", "rule"))
 	const where = el("button", "label where-toggle")
 	where.type = "button"
-	where.setAttribute("aria-expanded", String(showWhere))
+
 	where.append(el("span", "", `Where to watch in ${region()}`))
 	where.insertAdjacentHTML(
 		"beforeend",
 		`<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 	)
 	root.append(where)
-	if (showWhere) {
-		// one line: where else it streams, each a search on that service (or TMDb's page)
-		const providers = el("p", "providers")
-		if (availability === undefined) providers.append("Checking availability…")
-		else if (availability === null) providers.append("Couldn’t check where else it’s streaming.")
-		else {
-			const shown = new Set<StreamingService>([service])
-			// rows come best offer first, so a service's plan variants after its first row add nothing
-			const others = availability.rows
-				.filter((row) => {
-					const provider = providerService(row.name)
-					if (!provider) return true
-					if (shown.has(provider)) return false
-					shown.add(provider)
-					return true
-				})
-				.slice(0, 5)
-			if (!others.length) providers.append("Not on another service in your region.")
-			else providers.append("Also on ")
-			others.forEach((row, i) => {
-				const provider = providerService(row.name)
-				const url = (provider && searchOn(provider, data.title)) || availability.link
-				const name = url
-					? Object.assign(el("a", "name", row.name), { href: url, target: "_blank", rel: "noopener noreferrer" })
-					: el("span", "name", row.name)
-				providers.append(i ? " · " : "", name, ` (${KIND_LABEL[row.kind].toLowerCase()})`)
-			})
-		}
-		root.append(providers)
-		if (availability) {
-			const attrib = el("div", "attrib")
-			attrib.append("Availability by JustWatch")
-			root.append(attrib)
-		}
-	}
+	const section = el("div", "availability")
+	section.setAttribute("aria-live", "polite")
+	root.append(section)
+	updateAvailability(root, data, service, availability, showWhere)
 
 	const actions = el("div", "actions")
 	const onSource = ["https://letterboxd.com/film/", "https://www.imdb.com/title/"].some((page) =>
@@ -294,7 +316,6 @@ export type FixResult = {
 // TMDb ids are per media type: film 1399 and series 1399 are different titles
 export const resultKey = (result: { id?: number; media_type?: string }) => `${result.media_type}/${result.id}`
 export type FixState = {
-	query: string
 	results: FixResult[]
 	selected?: string
 	current: string
@@ -309,20 +330,19 @@ export type FixActions = {
 }
 
 // The correction view: search TMDb, pick the right title, save it for this card title.
-export function renderFix(cardTitle: string, state: FixState, actions: FixActions): HTMLElement {
+function renderFix(cardTitle: string, actions: FixActions) {
 	const root = el("div", "sb-inspector")
 	root.setAttribute("role", "dialog")
 	root.setAttribute("aria-label", "Fix the title match")
 	root.append(head())
 	root.append(el("h2", "title", "Which title is this?"))
-	root.append(
-		el("p", "note", `The card says “${cardTitle}”. Search TMDb; the fix applies wherever that title appears.`),
-	)
+	root.append(el("p", "note", "Search TMDb and choose the matching film or series."))
 	const form = el("form", "search")
 	const input = document.createElement("input")
 	input.type = "search"
-	input.value = state.query
+	input.value = cardTitle
 	input.placeholder = "Search TMDb"
+	input.required = true
 	input.setAttribute("aria-label", "Search TMDb")
 	const submit = el("button", "btn secondary", "Search")
 	submit.type = "submit"
@@ -334,31 +354,9 @@ export function renderFix(cardTitle: string, state: FixState, actions: FixAction
 	root.append(form)
 
 	const results = el("div", "results")
-	if (state.searching) results.append(el("div", "providers-state", "Searching…"))
-	else if (state.error) results.append(el("div", "providers-state", state.error))
-	else if (!state.results.length)
-		results.append(el("div", "providers-state", "No matches yet. Search by the title as it appears on the card."))
-	else
-		for (const result of state.results) {
-			const key = resultKey(result)
-			const selected = state.selected === key
-			const row = el("button", `result${selected ? " on" : ""}`)
-			row.type = "button"
-			row.setAttribute("aria-label", `${result.title}${result.year ? ` (${result.year})` : ""}`)
-			row.setAttribute("aria-pressed", String(selected))
-			const mini = el("span", "mini", result.title.slice(0, 1).toUpperCase())
-			const copy = el("span", "rt")
-			copy.append(el("b", "", result.title))
-			copy.append(
-				el("span", "", [result.year, result.media_type === "tv" ? "Series" : "Film"].filter(Boolean).join(" · ")),
-			)
-			const pick = el("span", "pick", key === state.current ? "Current" : selected ? "Selected" : "Choose")
-			row.append(mini, copy, pick)
-			row.addEventListener("click", () => actions.pick(key))
-			results.append(row)
-		}
+	results.setAttribute("aria-live", "polite")
 	root.append(results)
-	root.append(el("p", "foot", "Stored on this device. The override applies wherever this card title appears."))
+	root.append(el("p", "foot", `Applies to all “${cardTitle}” cards on this device.`))
 
 	const buttons = el("div", "actions")
 	const cancel = el("button", "btn secondary", "Cancel")
@@ -366,11 +364,39 @@ export function renderFix(cardTitle: string, state: FixState, actions: FixAction
 	cancel.addEventListener("click", actions.cancel)
 	const apply = el("button", "btn primary", "Use this title")
 	apply.type = "button"
-	apply.disabled = !state.selected || state.selected === state.current
+	apply.disabled = true
 	apply.addEventListener("click", actions.apply)
 	buttons.append(cancel, apply)
 	root.append(buttons)
-	return root
+	const update = (state: FixState) => {
+		results.replaceChildren()
+		if (state.searching) results.append(el("div", "providers-state", "Searching…"))
+		else if (state.error) results.append(el("div", "providers-state", state.error))
+		else if (!state.results.length)
+			results.append(el("div", "providers-state", "No matches. Try a shorter title or another spelling."))
+		else
+			for (const result of state.results) {
+				const key = resultKey(result)
+				const selected = state.selected === key
+				const row = el("button", `result${selected ? " on" : ""}`)
+				row.type = "button"
+				row.setAttribute("aria-pressed", String(selected))
+				const mini = el("span", "mini", selected ? "✓" : "")
+				mini.setAttribute("aria-hidden", "true")
+				const copy = el("span", "rt")
+				copy.append(el("b", "", result.title))
+				copy.append(
+					el("span", "", [result.year, result.media_type === "tv" ? "Series" : "Film"].filter(Boolean).join(" · ")),
+				)
+				const pick = el("span", "pick", key === state.current ? "Current" : selected ? "Selected" : "Choose")
+				row.append(mini, copy, pick)
+				row.addEventListener("click", () => actions.pick(key))
+				results.append(row)
+			}
+
+		apply.disabled = !state.selected || state.selected === state.current
+	}
+	return { root, input, update }
 }
 
 const STYLE = `
@@ -380,24 +406,24 @@ const STYLE = `
 .sb-inspector .head + * { padding-right: 32px; }
 .sb-inspector .close { all: unset; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--sb-text-muted); font-size: 20px; cursor: pointer; }
 .sb-inspector .close:hover { background: var(--sb-well-glass); color: var(--sb-text); }
-.sb-inspector .title { margin: 10px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.08; letter-spacing: -.025em; }
+.sb-inspector .title { overflow-wrap: anywhere; margin: 2px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.08; letter-spacing: -.025em; }
 .sb-inspector .meta { color: var(--sb-text-muted); font-size: 12px; }
-.sb-inspector .score { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-.sb-inspector .big { padding: 5px 9px; border-radius: 9px; background: var(--sb-badge-unrated); color: var(--sb-text-on-accent); font-size: 17px; font-weight: 800; letter-spacing: -.03em; }
-.sb-inspector .copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sb-inspector .score { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-variant-numeric: tabular-nums; }
+.sb-inspector .summary { display: flex; flex: 1 1 144px; align-items: center; gap: 8px; }
+.sb-inspector .big { display: inline-flex; align-items: baseline; gap: 3px; padding: 6px 8px; border-radius: 10px; background: var(--sb-accent-wash); color: var(--sb-accent); font-size: 18px; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+.sb-inspector .summary:first-child .big { color: var(--sb-score-ink); }
+.sb-inspector .big small { font-size: 11px; font-weight: 600; }
+.sb-inspector .copy { display: flex; flex-direction: column; min-width: 0; }
 .sb-inspector .copy b { font-size: 13px; font-weight: 700; }
 .sb-inspector .copy span { color: var(--sb-text-muted); font-size: 11px; }
-.sb-inspector .friends { margin-left: auto; display: flex; align-items: center; gap: 7px; }
-.sb-inspector .friends b { color: var(--sb-accent); font-size: 15px; font-weight: 800; }
-.sb-inspector .faces { display: inline-flex; }
 .sb-inspector .face { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--sb-bg); color: var(--sb-text-on-accent); font-size: 10px; font-weight: 800; }
-.sb-inspector .faces .face + .face { margin-left: -8px; }
+
 .sb-inspector .personal { display: flex; align-items: center; gap: 7px; margin-top: 9px; color: var(--sb-text-soft); font-size: 12px; }
 .sb-inspector .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sb-info); flex: none; }
 .sb-inspector .dot.watch { background: var(--sb-badge-watchlist); }
 .sb-inspector .personal .stars { margin-left: auto; }
 .sb-inspector .label { display: flex; align-items: center; margin: 14px 0 7px; color: var(--sb-text); font-size: 12px; font-weight: 600; }
-.sb-inspector .where-toggle { width: 100%; margin-bottom: 0; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.sb-inspector .where-toggle { width: 100%; margin: 0; min-height: 30px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
 .sb-inspector .where-toggle:hover { color: var(--sb-text); }
 .sb-inspector .where-toggle .chevron { width: 14px; height: 14px; margin-left: auto; transition: transform .2s; }
 .sb-inspector .where-toggle[aria-expanded="true"] { margin-bottom: 7px; }
@@ -405,14 +431,17 @@ const STYLE = `
 .sb-inspector .see-all { margin-left: auto; color: var(--sb-text-muted); font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; text-decoration: none; }
 .sb-inspector .see-all:hover { color: var(--sb-text); }
 .sb-inspector .friend { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 13px; }
-.sb-inspector .friend .face { width: 26px; height: 26px; border: 0; font-size: 11px; }
-.sb-inspector .friend .name { color: var(--sb-text); }
+.sb-inspector .friend .face { flex: none; width: 26px; height: 26px; border: 0; font-size: 11px; }
+.sb-inspector .friend .name { overflow-wrap: anywhere; color: var(--sb-text); }
 .sb-inspector .stars { margin-left: auto; color: var(--sb-accent); letter-spacing: .08em; font-size: 12px; white-space: nowrap; }
 .sb-inspector .stars s { color: var(--sb-star-empty); text-decoration: none; }
 .sb-inspector .half { font-style: normal; color: transparent; background: linear-gradient(90deg, var(--sb-accent) 50%, var(--sb-star-empty) 50%); -webkit-background-clip: text; background-clip: text; }
 .sb-inspector .rule { height: 1px; margin: 12px 0; background: var(--sb-line-glass); }
 .sb-inspector .providers { margin: 0; color: var(--sb-text-muted); font-size: 12px; line-height: 1.5; }
-.sb-inspector .providers .name { color: var(--sb-text); font-weight: 600; }
+.sb-inspector .offer { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; }
+.sb-inspector .kind { margin-left: auto; white-space: nowrap; }
+.sb-inspector .retry { background: none; border: 0; padding: 5px; color: var(--sb-accent); font: inherit; font-weight: 700; cursor: pointer; }
+.sb-inspector .providers .name { overflow-wrap: anywhere; color: var(--sb-text); font-weight: 600; }
 .sb-inspector .providers a.name { text-decoration: underline; text-decoration-color: var(--sb-line-active); text-underline-offset: 2px; }
 .sb-inspector .providers a.name:hover { text-decoration-color: currentColor; }
 .sb-inspector .providers-state { padding: 9px 10px; color: var(--sb-text-muted); font-size: 11px; }
@@ -427,14 +456,16 @@ const STYLE = `
 .sb-inspector .search .btn { min-height: 36px; padding: 0 12px; }
 .sb-inspector .results { margin-top: 2px; }
 .sb-inspector .result { display: flex; width: 100%; align-items: center; gap: 9px; padding: 8px; margin-top: 6px; border: 1px solid transparent; border-radius: var(--sb-radius-lg); background: transparent; color: var(--sb-text); text-align: left; cursor: pointer; }
+.sb-inspector :focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 .sb-inspector .result:hover { background: var(--sb-surface); }
 .sb-inspector .result.on { border-color: var(--sb-accent); background: var(--sb-accent-wash); }
-.sb-inspector .result .mini { display: flex; align-items: center; justify-content: center; width: 28px; height: 40px; border-radius: var(--sb-radius-xs); background: var(--sb-surface-raised); color: var(--sb-text-muted); font-size: 13px; font-weight: 700; flex: none; }
+.sb-inspector .result .mini { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--sb-line-field); border-radius: 50%; background: var(--sb-surface-raised); color: var(--sb-text-muted); font-size: 13px; font-weight: 700; flex: none; }
+.sb-inspector .result.on .mini { background: var(--sb-accent); color: var(--sb-text-on-accent); }
 .sb-inspector .result .rt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sb-inspector .result .rt b { font-size: 13px; font-weight: 600; }
+.sb-inspector .result .rt b { overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
 .sb-inspector .result .rt span { color: var(--sb-text-muted); font-size: 11px; }
 .sb-inspector .result .pick { margin-left: auto; color: var(--sb-accent); font-size: 11px; font-weight: 700; }
-.sb-inspector .foot { margin: 10px 0 0; color: var(--sb-text-muted); font-size: 10px; line-height: 1.4; }
+.sb-inspector .foot { overflow-wrap: anywhere; margin: 10px 0 0; color: var(--sb-text-muted); font-size: 10px; line-height: 1.4; }
 .sb-inspector .btn.secondary { border: 1px solid var(--sb-line-hover); background: transparent; color: var(--sb-text); font-weight: 500; }
 .sb-inspector .btn:disabled { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .sb-inspector * { animation: none !important; transition: none !important; } }
@@ -471,15 +502,17 @@ export function attachInspector(
 	showFriends: boolean,
 	cardTitle: string,
 ) {
+	if (!badge.matches("a[href], button")) badge.tabIndex = 0
+	badge.setAttribute("aria-haspopup", "dialog")
+	badge.setAttribute("aria-expanded", "false")
 	let host: HTMLElement | null = null
 	let shadow: ShadowRoot | null = null
 	let openTimer: ReturnType<typeof setTimeout> | undefined
 	let closeTimer: ReturnType<typeof setTimeout> | undefined
 	let availability: Availability | null | undefined
-	let started = false
+	let loadingProviders = false
 	let cleanup: (() => void)[] = []
-	let mode: "detail" | "fix" = "detail"
-	let fixQuery = cardTitle
+	let fixView: ReturnType<typeof renderFix> | undefined
 	let fixResults: FixResult[] = []
 	let fixSelected: string | undefined
 	// a newer search, or closing, makes an older search's answer stale
@@ -508,7 +541,6 @@ export function attachInspector(
 		const wanted = query.trim()
 		if (!wanted) return
 		const run = ++searchRun
-		fixQuery = wanted
 		fixResults = []
 		fixSelected = undefined
 		fixSearching = true
@@ -544,7 +576,7 @@ export function attachInspector(
 		fixResults = results
 		fixError = error
 		fixSearching = false
-		if (host) paint()
+		if (host && fixView) paint()
 	}
 	const applyFix = async () => {
 		const picked = fixResults.find((result) => resultKey(result) === fixSelected)
@@ -564,73 +596,77 @@ export function attachInspector(
 		}
 	}
 	// asked for only once "Where to watch" is open
+	const refreshProviders = () => {
+		const content = shadow?.querySelector<HTMLElement>(".sb-inspector")
+		if (!content || fixView) return
+		updateAvailability(content, data, service, availability, whereOpen)
+		requestAnimationFrame(position)
+	}
 	const loadAvailability = () => {
-		if (started) return
-		started = true
+		if (loadingProviders || availability) return
+		loadingProviders = true
+		availability = undefined
 		void loadProviders(data).then((next) => {
+			loadingProviders = false
 			availability = next
-			if (host) {
-				paint()
-				requestAnimationFrame(position)
-			}
+			if (whereOpen) refreshProviders()
 		})
 	}
 	const paint = () => {
 		if (!shadow) return
-		const toggleFocused = !!shadow.activeElement?.classList.contains("where-toggle")
-		shadow.querySelector(".sb-inspector")?.remove()
-		const content =
-			mode === "fix"
-				? renderFix(
-						cardTitle,
-						{
-							query: fixQuery,
-							results: fixResults,
-							selected: fixSelected,
-							current: resultKey(data),
-							searching: fixSearching,
-							error: fixError,
-						},
-						{
-							search: (query) => void runSearch(query),
-							pick: (key) => {
-								fixSelected = key
-								paint()
-							},
-							apply: () => void applyFix(),
-							cancel: () => {
-								mode = "detail"
-								paint()
-							},
-						},
-					)
-				: renderInspector(data, personal, service, showFriends, availability, whereOpen)
-		content.querySelector<HTMLButtonElement>(".close")?.addEventListener("click", (event) => {
-			event.stopPropagation()
-			close()
-		})
-		if (mode === "detail") {
-			const toggle = content.querySelector<HTMLButtonElement>(".where-toggle")
-			toggle?.addEventListener("click", (event) => {
-				whereOpen = !whereOpen
-				if (whereOpen) loadAvailability()
-				paint()
-				// focus left by a mouse click would keep the card from closing when the pointer leaves
-				if (event.detail) shadow?.querySelector<HTMLButtonElement>(".where-toggle")?.blur()
+		if (fixView) {
+			fixView.update({
+				results: fixResults,
+				selected: fixSelected,
+				current: resultKey(data),
+				searching: fixSearching,
+				error: fixError,
 			})
+			requestAnimationFrame(position)
+			return
 		}
-		if (mode === "detail")
-			content.querySelector<HTMLButtonElement>(".fix")?.addEventListener("click", () => {
-				mode = "fix"
-				fixQuery = cardTitle
-				fixResults = []
-				fixSelected = undefined
-				fixError = ""
-				paint()
-				void runSearch(cardTitle)
+
+		shadow.querySelector(".sb-inspector")?.remove()
+		const content = renderInspector(data, personal, service, showFriends, availability, whereOpen)
+		content.querySelector(".close")?.addEventListener("click", dismiss)
+		const toggle = content.querySelector<HTMLButtonElement>(".where-toggle")!
+		content.querySelector(".availability")!.addEventListener("click", (event) => {
+			if (!(event.target instanceof Element && event.target.matches(".retry"))) return
+			toggle.focus({ preventScroll: true })
+			loadAvailability()
+			refreshProviders()
+		})
+		toggle.addEventListener("click", (event) => {
+			whereOpen = !whereOpen
+			if (whereOpen) loadAvailability()
+			refreshProviders()
+			// focus left by a mouse click would keep the card from closing when the pointer leaves
+			if (event.detail) toggle.blur()
+		})
+		content.querySelector(".fix")?.addEventListener("click", () => {
+			fixView = renderFix(cardTitle, {
+				search: (query) => void runSearch(query),
+				pick: (key) => {
+					fixSelected = key
+					paint()
+					shadow?.querySelector<HTMLButtonElement>(".result.on")?.focus({ preventScroll: true })
+				},
+				apply: () => void applyFix(),
+				cancel: () => {
+					searchRun++
+					fixView = undefined
+					paint()
+					shadow?.querySelector<HTMLButtonElement>(".fix")?.focus({ preventScroll: true })
+				},
 			})
+			fixView.root.querySelector(".close")?.addEventListener("click", dismiss)
+			content.replaceWith(fixView.root)
+			void runSearch(cardTitle)
+			fixView.input.focus({ preventScroll: true })
+			fixView.input.select()
+		})
 		shadow.append(content)
-		if (toggleFocused) content.querySelector<HTMLButtonElement>(".where-toggle")?.focus()
+
 		requestAnimationFrame(position)
 	}
 	const close = () => {
@@ -639,11 +675,11 @@ export function attachInspector(
 		closeTimer = undefined
 		cleanup.forEach((fn) => fn())
 		cleanup = []
+		badge.setAttribute("aria-expanded", "false")
 		host?.remove()
 		host = null
 		shadow = null
-		mode = "detail"
-		fixQuery = cardTitle
+		fixView = undefined
 		fixResults = []
 		fixSelected = undefined
 		fixSearching = false
@@ -655,6 +691,16 @@ export function attachInspector(
 			badge.setAttribute("title", title)
 			delete badge.dataset.inspectorTitle
 		}
+	}
+	const restoreFocus = () => {
+		refocusing = true
+		badge.focus({ preventScroll: true })
+		refocusing = false
+	}
+	const dismiss = (event: Event) => {
+		event.stopPropagation()
+		close()
+		restoreFocus()
 	}
 	const open = () => {
 		if (host || !badge.isConnected) return
@@ -674,8 +720,25 @@ export function attachInspector(
 		const style = document.createElement("style")
 		style.textContent = `:host { all: initial; ${cssDeclarations()} } ${STYLE}`
 		shadow.append(style)
+		// The dialog lives at the end of body. Resume the native tab order at its badge.
+		host.addEventListener("keydown", (event) => {
+			if (event.key !== "Tab" || !shadow) return
+			const controls = shadow.querySelectorAll("button:enabled, input:enabled, a[href]")
+			if (event.shiftKey && shadow.activeElement === controls[0]) {
+				event.preventDefault()
+				restoreFocus()
+			} else if (!event.shiftKey && shadow.activeElement === controls[controls.length - 1]) {
+				close()
+				restoreFocus()
+			}
+		})
+		const leave = (event: FocusEvent) => {
+			if (event.target !== badge && event.target !== host) close()
+		}
+		document.addEventListener("focusin", leave, true)
 		paint()
 		document.body.append(host)
+		badge.setAttribute("aria-expanded", "true")
 		const title = badge.getAttribute("title")
 		if (title) {
 			badge.dataset.inspectorTitle = title
@@ -701,14 +764,13 @@ export function attachInspector(
 		}
 		const escape = (event: KeyboardEvent) => {
 			if (event.key !== "Escape") return
-			const hadFocus = host?.matches(":focus-within")
-			close()
-			if (!hadFocus) return
-			refocusing = true
-			badge.focus()
-			refocusing = false
+			if (shadow?.activeElement) dismiss(event)
+			else close()
 		}
-		const onScroll = () => close()
+		const onScroll = (event: Event) => {
+			if (event.composedPath().some((node) => node === host)) return
+			close()
+		}
 		const onResize = () => position()
 		const observer = new MutationObserver(() => {
 			if (!badge.isConnected) close()
@@ -720,6 +782,7 @@ export function attachInspector(
 		globalThis.addEventListener("resize", onResize)
 		observer.observe(document.body, { childList: true, subtree: true })
 		cleanup = [
+			() => document.removeEventListener("focusin", leave, true),
 			() => document.removeEventListener("pointermove", away, true),
 			() => document.removeEventListener("pointerdown", outside, true),
 			() => document.removeEventListener("keydown", escape),
@@ -728,12 +791,19 @@ export function attachInspector(
 			() => observer.disconnect(),
 		]
 
-		if (whereOpen) loadAvailability()
+		if (whereOpen) {
+			loadAvailability()
+			refreshProviders()
+		}
 	}
 
 	badge.addEventListener("pointerenter", () => {
 		clearTimeout(openTimer)
-		openTimer = setTimeout(open, HOVER_OPEN_MS)
+		openTimer = setTimeout(() => {
+			// Hovering another score must not erase an active correction.
+			if (document.activeElement?.hasAttribute("data-sb-inspector")) return
+			open()
+		}, HOVER_OPEN_MS)
 	})
 	badge.addEventListener("pointerleave", () => clearTimeout(openTimer))
 	badge.addEventListener("focus", () => {
