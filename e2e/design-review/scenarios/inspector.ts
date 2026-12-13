@@ -197,7 +197,7 @@ export const INSPECTOR_SCENARIOS: ScenarioDefinition[] = [
 			const personal = await inspector.locator(`${INSPECTOR_CONTENT} .personal`).first()
 			const text = (await personal.count()) ? await textOf(personal) : ""
 			return {
-				problems: /You rated it 4\.5/.test(text) ? [] : [`personal row is ${JSON.stringify(text)}`],
+				problems: /You\b.*4\.5/.test(text) ? [] : [`personal row is ${JSON.stringify(text)}`],
 				notes: [`personal: ${text}`],
 			}
 		},

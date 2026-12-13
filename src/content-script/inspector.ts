@@ -34,6 +34,10 @@ const SERVICE_PROVIDER: Record<StreamingService, RegExp> = {
 	Tubi: /^Tubi\b/i,
 }
 
+// friends listed under the Friends row; "See all" links to the rest on Letterboxd
+const FRIENDS_SHOWN = 3
+const FRIENDS_ID = "sb-inspector-friends"
+
 const providerCache = new Map<string, Promise<Availability | null>>()
 // opened once, "Where to watch" stays open on later cards until the page reloads
 let whereOpen = false
@@ -130,13 +134,24 @@ function face(name: string) {
 }
 export const providerService = (name: string) =>
 	/ Channel$/i.test(name) ? undefined : streamingServices.find((service) => SERVICE_PROVIDER[service].test(name))
-function head() {
+const CHEVRON = `<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+function head(...extra: HTMLElement[]) {
 	const bar = el("div", "head")
 	const close = el("button", "close", "×")
 	close.setAttribute("aria-label", "Close")
-	bar.append(close)
+	bar.append(...extra, close)
 	return bar
 }
+// The friends list's open state lives on its toggle's aria-expanded; the list's hidden attribute follows it.
+export function setFriendsOpen(root: ParentNode, open: boolean) {
+	const toggle = root.querySelector<HTMLButtonElement>(".friends .toggle")
+	const people = root.querySelector<HTMLElement>(".people")
+	if (!toggle || !people) return
+	toggle.setAttribute("aria-expanded", String(open))
+	people.hidden = !open
+}
+const friendsOpen = (root: ParentNode) =>
+	root.querySelector(".friends .toggle")?.getAttribute("aria-expanded") === "true"
 
 function updateAvailability(
 	root: HTMLElement,
@@ -200,8 +215,12 @@ export function renderInspector(
 	const root = el("div", "sb-inspector")
 	root.setAttribute("role", "dialog")
 	root.setAttribute("aria-label", `${data.title} details`)
+	root.tabIndex = -1
 
-	root.append(head())
+	const fix = el("button", "fix", "•••")
+	fix.type = "button"
+	fix.setAttribute("aria-label", "Not this title?")
+	root.append(head(fix))
 
 	root.append(el("h2", "title", data.title))
 	const year = data.release_date?.slice(0, 4)
@@ -212,72 +231,91 @@ export function renderInspector(
 	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
 	const score = el("div", "score")
 	const source = RATING_SOURCES[data.source]
-	const summary = (label: string, value: number | undefined, max: number, detail: string, background?: string) => {
-		const group = el("div", "summary")
+	// one row per score: what it is, how many rated it, and the score in a chip, so the chips share a right edge
+	const chip = (value: number | undefined, max: number, background?: string) => {
 		const number = el("b", "big", value ? value.toFixed(1) : "—")
 		if (background) number.style.background = background
-		if (value) number.append(el("small", "", ` / ${max}`))
-		const copy = el("div", "copy")
-		copy.append(el("b", "", label), el("span", "", detail))
-		group.append(number, copy)
+		if (value) number.append(el("small", "", `/${max}`))
+		return number
+	}
+	const summary = (label: HTMLElement, detail: string, number: HTMLElement) => {
+		const group = el("div", "summary")
+		group.append(label, el("span", "count", detail), number)
 		return group
 	}
 	score.append(
 		summary(
-			source.name,
-			rating,
-			source.max,
+			el("b", "", source.name),
 			rating ? `${count(votes)} ${votes === 1 ? "rating" : "ratings"}` : "No rating yet",
-			!rating || (votes < 50 && data.source === "tmdb") ? color.badgeUnrated : getScoreColor(data.source, rating),
+			chip(
+				rating,
+				source.max,
+				!rating || (votes < 50 && data.source === "tmdb") ? color.badgeUnrated : getScoreColor(data.source, rating),
+			),
 		),
 	)
-	if (showFriends && data.friends_rating) {
-		const n = data.friends_count ?? data.friends?.length
-		score.append(summary("Friends", data.friends_rating, 5, n ? `${n} ${n === 1 ? "rating" : "ratings"}` : "Average"))
-	}
 	root.append(score)
+
+	if (showFriends && data.friends_rating) {
+		const total = data.friends_count ?? data.friends?.length ?? 0
+		const shown = (data.friends ?? []).slice(0, FRIENDS_SHOWN)
+		let label: HTMLElement = el("b", "", "Friends")
+		if (shown.length) {
+			const toggle = el("button", "toggle", "Friends")
+			toggle.type = "button"
+			toggle.setAttribute("aria-controls", FRIENDS_ID)
+			toggle.insertAdjacentHTML("beforeend", CHEVRON)
+			toggle.addEventListener("click", () => setFriendsOpen(root, !friendsOpen(root)))
+			label = toggle
+		}
+		const row = summary(
+			label,
+			total ? `${total} ${total === 1 ? "rating" : "ratings"}` : "Average",
+			chip(data.friends_rating, 5),
+		)
+		row.classList.add("friends")
+		score.append(row)
+
+		if (shown.length) {
+			const people = el("div", "people")
+			people.id = FRIENDS_ID
+			for (const friend of shown) {
+				const line = el("div", "friend")
+				line.append(face(friend.name), el("span", "name", friend.name), stars(friend.rating))
+				people.append(line)
+			}
+			const slug = getLetterboxdSlug(data.rating_url)
+			const username = letterboxdUsername()
+			if (slug && username) {
+				const more = el("div", "friend more")
+				const rest = total - shown.length
+				const circle = el("span", "face", rest > 0 ? `+${rest}` : "")
+				circle.setAttribute("aria-hidden", "true")
+				const link = el("a", "see-all", `See all ${total} ${total === 1 ? "friend" : "friends"} →`)
+				link.href = `https://letterboxd.com/${username}/friends/film/${slug}/`
+				link.target = "_blank"
+				link.rel = "noopener noreferrer"
+				more.append(circle, link)
+				people.append(more)
+			}
+			root.append(people)
+			setFriendsOpen(root, false)
+		}
+	}
 
 	if (personal.watched !== undefined || personal.watchlist) {
 		const mine = el("div", "personal")
-		if (personal.watched !== undefined) {
-			mine.append(el("span", "dot"))
-			mine.append(personal.watched ? `You rated it ${personal.watched.toFixed(1)}` : "In your diary")
-			if (personal.watched) mine.append(stars(personal.watched))
-		} else {
-			mine.append(el("span", "dot watch"), "On your watchlist")
-		}
+		mine.append(el("b", "", "You"))
+		if (personal.watched) mine.append(stars(personal.watched), chip(personal.watched, 5))
+		else mine.append(el("span", "status", personal.watched === 0 ? "In your diary" : "On your watchlist"))
 		root.append(mine)
 	}
 
-	if (showFriends && data.friends_rating && data.friends?.length) {
-		const label = el("div", "label")
-		label.append(el("span", "", "Friends’ ratings"))
-		const slug = getLetterboxdSlug(data.rating_url)
-		const username = letterboxdUsername()
-		if (slug && username) {
-			const link = el("a", "see-all", `See all ${data.friends_count ?? data.friends?.length ?? 0} →`)
-			link.href = `https://letterboxd.com/${username}/friends/film/${slug}/`
-			link.target = "_blank"
-			link.rel = "noopener noreferrer"
-			label.append(link)
-		}
-		root.append(label)
-		for (const friend of (data.friends ?? []).slice(0, 3)) {
-			const row = el("div", "friend")
-			row.append(face(friend.name), el("span", "name", friend.name), stars(friend.rating))
-			root.append(row)
-		}
-	}
-
 	root.append(el("div", "rule"))
-	const where = el("button", "label where-toggle")
+	const where = el("button", "where-toggle")
 	where.type = "button"
-
 	where.append(el("span", "", `Where to watch in ${region()}`))
-	where.insertAdjacentHTML(
-		"beforeend",
-		`<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-	)
+	where.insertAdjacentHTML("beforeend", CHEVRON)
 	root.append(where)
 	const section = el("div", "availability")
 	section.setAttribute("aria-live", "polite")
@@ -299,11 +337,8 @@ export function renderInspector(
 		open.target = "_blank"
 		open.rel = "noopener noreferrer"
 		actions.append(open)
+		root.append(actions)
 	}
-	const fix = el("button", "btn secondary fix", "Not this title?")
-	fix.type = "button"
-	actions.append(fix)
-	root.append(actions)
 	return root
 }
 
@@ -401,42 +436,55 @@ function renderFix(cardTitle: string, actions: FixActions) {
 
 const STYLE = `
 * { box-sizing: border-box; }
-.sb-inspector { position: relative; width: 100%; max-height: min(640px, calc(100vh - 24px)); overflow-y: auto; padding: 16px; border: 1px solid var(--sb-line-glass); border-radius: 22px; background: var(--sb-glass-panel); -webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-panel); color: var(--sb-text); font: 500 13px/1.35 var(--sb-font-page); scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent; }
-.sb-inspector .head { position: absolute; top: 10px; right: 10px; }
-.sb-inspector .head + * { padding-right: 32px; }
-.sb-inspector .close { all: unset; width: 32px; height: 32px; transition: background-color 120ms, color 120ms; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--sb-text-muted); font-size: 20px; cursor: pointer; }
-.sb-inspector .close:hover { background: var(--sb-well-glass); color: var(--sb-text); }
+.sb-inspector { position: relative; width: 100%; max-height: min(640px, calc(100vh - 24px)); overflow-y: auto; padding: 16px; border: 1px solid var(--sb-line-glass); border-radius: 22px; background: var(--sb-glass-panel); -webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-glass-edge); color: var(--sb-text); font: 500 13px/1.35 var(--sb-font-page); scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent;
+	--sb-text-muted: var(--sb-glass-text-muted); --sb-text-soft: var(--sb-glass-text-soft); --sb-line-glass: var(--sb-line-glass-soft); }
+.sb-inspector:focus { outline: none; }
+.sb-inspector :is(.title, .meta, .count, .friend, .personal, .where-toggle) { text-shadow: var(--sb-shadow-glass-text); }
+.sb-inspector .head { position: absolute; top: 14px; right: 4px; display: flex; align-items: center; }
+.sb-inspector .head + * { padding-right: 50px; }
+.sb-inspector .head button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sb-text-muted); font: inherit; font-size: 17px; line-height: 1; cursor: pointer; transition: background-color 120ms, color 120ms; }
+.sb-inspector .head button:hover { background: var(--sb-surface-raised); color: var(--sb-text); }
+.sb-inspector .head .fix { color: var(--sb-text); font-family: Arial, sans-serif; font-size: 13px; letter-spacing: -.5px; }
 .sb-inspector .title { overflow-wrap: anywhere; margin: 2px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.08; letter-spacing: -.025em; }
 .sb-inspector .meta { color: var(--sb-text-muted); font-size: 12px; }
-.sb-inspector .score { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-variant-numeric: tabular-nums; }
-.sb-inspector .summary { display: flex; flex: 1 1 144px; align-items: center; gap: 8px; }
-.sb-inspector .big { display: inline-flex; align-items: baseline; gap: 3px; padding: 6px 8px; border-radius: 10px; background: var(--sb-accent-wash); color: var(--sb-accent); font-size: 18px; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+.sb-inspector .score { display: grid; margin-top: 9px; font-variant-numeric: tabular-nums; }
+.sb-inspector .summary, .sb-inspector .personal { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 9px; align-items: center; min-height: 37px; font-size: 13px; }
+.sb-inspector .summary > b:first-child, .sb-inspector .personal > b:first-child { font-weight: 700; }
+.sb-inspector .count { color: var(--sb-text-count); font-size: 12px; font-weight: 400; }
+.sb-inspector .big { grid-column: 3; display: inline-flex; align-items: baseline; justify-content: center; padding: 4px 0; border-radius: 8px; background: var(--sb-accent-wash); color: var(--sb-accent); font-size: 16px; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
 .sb-inspector .summary:first-child .big { color: var(--sb-score-ink); }
-.sb-inspector .big small { font-size: 11px; font-weight: 600; }
-.sb-inspector .copy { display: flex; flex-direction: column; min-width: 0; }
-.sb-inspector .copy b { font-size: 13px; font-weight: 700; }
-.sb-inspector .copy span { color: var(--sb-text-soft); font-size: 11px; }
-.sb-inspector .face { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--sb-bg); color: var(--sb-text-on-accent); font-size: 10px; font-weight: 800; }
-
-.sb-inspector .personal { display: flex; align-items: center; gap: 7px; margin-top: 9px; color: var(--sb-text-soft); font-size: 12px; }
-.sb-inspector .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sb-info); flex: none; }
-.sb-inspector .dot.watch { background: var(--sb-badge-watchlist); }
-.sb-inspector .personal .stars { margin-left: auto; }
-.sb-inspector .label { display: flex; align-items: center; margin: 14px 0 7px; color: var(--sb-text); font-size: 12px; font-weight: 600; }
-.sb-inspector .where-toggle { width: 100%; margin: 0; min-height: 30px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
-.sb-inspector .where-toggle:hover { color: var(--sb-focus); }
-.sb-inspector .where-toggle .chevron { width: 14px; height: 14px; margin-left: auto; transition: transform .2s; }
-.sb-inspector .where-toggle[aria-expanded="true"] { margin-bottom: 7px; }
-.sb-inspector .where-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
-.sb-inspector .see-all { margin-left: auto; color: var(--sb-text-muted); font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; text-decoration: none; }
-.sb-inspector .see-all:hover { color: var(--sb-text); }
-.sb-inspector .friend { display: flex; align-items: center; gap: 9px; padding: 4px 0; font-size: 13px; }
-.sb-inspector .friend .face { flex: none; width: 26px; height: 26px; border: 0; font-size: 11px; }
+.sb-inspector .big small { display: inline-block; width: 12px; font-size: 10px; font-weight: 600; }
+.sb-inspector .friends .big { background: var(--sb-score-wash); color: var(--sb-text); }
+.sb-inspector .personal .big { background: color-mix(in srgb, var(--sb-info) 12%, transparent); color: var(--sb-info); }
+.sb-inspector .personal .big small { font-weight: 500; opacity: .8; }
+/* the whole Friends row toggles the list, with one focus ring around the row */
+.sb-inspector .friends { position: relative; margin: 3px -6px; padding-inline: 6px; border-radius: 10px; }
+.sb-inspector .friends:has(.toggle:hover) { background: var(--sb-hover); }
+.sb-inspector .friends:has(.toggle:focus-visible) { outline: 2px solid var(--sb-focus); outline-offset: -1px; }
+.sb-inspector .toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.sb-inspector .toggle::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.sb-inspector .toggle:hover { color: var(--sb-focus); }
+.sb-inspector .toggle:focus-visible { outline: none; }
+.sb-inspector .toggle .chevron { width: 13px; height: 13px; }
+.sb-inspector .toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.sb-inspector .people { display: flex; flex-direction: column; margin: 2px 0 4px; }
+.sb-inspector .people[hidden] { display: none; }
+.sb-inspector .face { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; color: var(--sb-text-on-accent); font-size: 11px; font-weight: 800; }
+.sb-inspector .friend { display: flex; align-items: center; gap: 9px; padding: 2px 0; font-size: 13px; }
 .sb-inspector .friend .name { overflow-wrap: anywhere; color: var(--sb-text); }
+.sb-inspector .more .face { background: var(--sb-surface-hover); color: var(--sb-text); font-weight: 700; }
+.sb-inspector .see-all { color: var(--sb-text); text-decoration: none; }
+.sb-inspector .personal { color: var(--sb-text-soft); }
+.sb-inspector .personal .stars { margin-right: -1px; }
 .sb-inspector .stars { margin-left: auto; color: var(--sb-accent); letter-spacing: .08em; font-size: 12px; white-space: nowrap; }
 .sb-inspector .stars s { color: var(--sb-star-empty); text-decoration: none; }
 .sb-inspector .half { font-style: normal; color: transparent; background: linear-gradient(90deg, var(--sb-accent) 50%, var(--sb-star-empty) 50%); -webkit-background-clip: text; background-clip: text; }
-.sb-inspector .rule { height: 1px; margin: 12px 0; background: var(--sb-line-glass); }
+.sb-inspector .where-toggle { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 30px; margin: 7px 0 0; padding: 0; border: 0; background: none; color: var(--sb-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.sb-inspector .where-toggle:hover { color: var(--sb-focus); }
+.sb-inspector .where-toggle .chevron { width: 13px; height: 13px; transition: transform .2s; }
+.sb-inspector .where-toggle[aria-expanded="true"] { margin-bottom: 7px; }
+.sb-inspector .where-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.sb-inspector .rule { height: 1px; margin: 9px 0; background: var(--sb-line-glass); }
 .sb-inspector .providers { margin: 0; color: var(--sb-text-muted); font-size: 12px; line-height: 1.5; }
 .sb-inspector .offer { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; }
 .sb-inspector .kind { margin-left: auto; color: var(--sb-text-soft); white-space: nowrap; }
@@ -446,10 +494,12 @@ const STYLE = `
 .sb-inspector .providers a.name:hover { text-decoration-color: currentColor; }
 .sb-inspector .providers-state { padding: 9px 10px; color: var(--sb-text-muted); font-size: 11px; }
 .sb-inspector .attrib { margin: 6px 0 0; color: var(--sb-text-muted); font-size: 10px; }
-.sb-inspector .actions { display: flex; gap: 8px; margin-top: 13px; }
+.sb-inspector .actions { display: flex; gap: 8px; margin-top: 9px; }
 .sb-inspector .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 13px; border-radius: 11px; font-size: 12px; font-weight: 700; text-decoration: none; }
-.sb-inspector .btn.primary { flex: 1; background: var(--sb-accent); color: var(--sb-text-on-accent); }
-.sb-inspector .btn.primary:hover { background: var(--sb-accent); filter: brightness(1.06); }
+/* a glass link rather than a solid button, so the scores stay the brightest thing in the panel */
+.sb-inspector .btn.primary { flex: 1; min-height: 34px; border: 1px solid var(--sb-line-hover); background: var(--sb-hover); color: var(--sb-text); font-weight: 600; }
+.sb-inspector .btn.primary:hover { background: var(--sb-surface-hover); }
+.sb-inspector a.btn.primary::after { content: "↗"; margin-left: 6px; }
 .sb-inspector .note { margin: 8px 0 10px; color: var(--sb-text-muted); font-size: 12px; line-height: 1.45; }
 .sb-inspector .search { display: flex; gap: 6px; }
 .sb-inspector .search input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--sb-line-field); border-radius: 9px; background: var(--sb-field); color: var(--sb-text); font: inherit; }
@@ -488,6 +538,14 @@ const near = (element: Element, { clientX: x, clientY: y }: PointerEvent, pad: n
 	return x >= box.left - pad && x <= box.right + pad && y >= box.top - pad && y <= box.bottom + pad
 }
 
+// the card the badge sits on: its positioned container, unless that is a whole row rather than one card
+function cardBox(badge: HTMLElement) {
+	const card = badge.offsetParent?.getBoundingClientRect()
+	return card && card.width && card.width < innerWidth / 2 ? card : badge.getBoundingClientRect()
+}
+
+const PANEL_WIDTH = 328
+const PANEL_GAP = 10
 const HOVER_OPEN_MS = 450
 const HOVER_CLOSE_MS = 220
 // tabbing from one badge to the next shouldn't leave the first one's inspector open
@@ -522,16 +580,22 @@ export function attachInspector(
 	let pointerType = ""
 	let refocusing = false
 
+	// beside the card, so the artwork the viewer picked stays in sight; below or above the badge when neither side fits
 	const position = () => {
 		if (!host) return
 		const rect = badge.getBoundingClientRect()
-		const width = Math.min(360, innerWidth - 16)
+		const width = Math.min(PANEL_WIDTH, innerWidth - 16)
 		host.style.width = `${width}px`
 		const box = host.getBoundingClientRect()
-		let left = rect.right - width
-		left = Math.max(8, Math.min(left, innerWidth - width - 8))
-		let top = rect.bottom + 8
-		if (top + box.height > innerHeight - 8 && rect.top - box.height - 8 > 8) top = rect.top - box.height - 8
+		const card = cardBox(badge)
+		let left = card.right + PANEL_GAP
+		if (left + width > innerWidth - 8) left = card.left - PANEL_GAP - width
+		let top = card.top
+		if (left < 8) {
+			left = Math.max(8, Math.min(rect.right - width, innerWidth - width - 8))
+			top = rect.bottom + 8
+			if (top + box.height > innerHeight - 8 && rect.top - box.height - 8 > 8) top = rect.top - box.height - 8
+		}
 		// A panel taller than the space below and above still stays on screen; the CSS caps it at the viewport.
 		top = Math.max(8, Math.min(top, innerHeight - box.height - 8))
 		host.style.left = `${Math.round(left)}px`
@@ -712,7 +776,7 @@ export function attachInspector(
 		host.setAttribute("data-sb-inspector", "")
 		Object.assign(host.style, {
 			position: "fixed",
-			width: "360px",
+			width: `${PANEL_WIDTH}px`,
 			zIndex: "2147483400",
 			pointerEvents: "auto",
 		})
@@ -724,7 +788,8 @@ export function attachInspector(
 		host.addEventListener("keydown", (event) => {
 			if (event.key !== "Tab" || !shadow) return
 			const controls = shadow.querySelectorAll("button:enabled, input:enabled, a[href]")
-			if (event.shiftKey && shadow.activeElement === controls[0]) {
+			const atStart = shadow.activeElement === controls[0] || shadow.activeElement?.matches(".sb-inspector")
+			if (event.shiftKey && atStart) {
 				event.preventDefault()
 				restoreFocus()
 			} else if (!event.shiftKey && shadow.activeElement === controls[controls.length - 1]) {
@@ -765,10 +830,16 @@ export function attachInspector(
 			if (path.includes(host) || path.includes(badge)) return
 			close()
 		}
+		// with focus inside, the first Escape folds an open friends list and the next closes the panel
 		const escape = (event: KeyboardEvent) => {
 			if (event.key !== "Escape") return
-			if (shadow?.activeElement) dismiss(event)
-			else close()
+			const content = shadow?.querySelector<HTMLElement>(".sb-inspector")
+			if (!shadow?.activeElement || !content) return close()
+			if (friendsOpen(content)) {
+				event.stopPropagation()
+				setFriendsOpen(content, false)
+				content.querySelector<HTMLButtonElement>(".friends .toggle")?.focus()
+			} else dismiss(event)
 		}
 		const onScroll = (event: Event) => {
 			if (event.composedPath().some((node) => node === host)) return
@@ -826,5 +897,6 @@ export function attachInspector(
 		if (pointerType !== "touch") return
 		event.preventDefault()
 		open()
+		shadow?.querySelector<HTMLElement>(".sb-inspector")?.focus({ preventScroll: true })
 	})
 }
