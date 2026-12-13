@@ -408,6 +408,7 @@ async function releasePooledSessionPage(page: Page | undefined, pooled: PooledEx
 async function openComponentScenario(options: {
 	scenario: ScenarioDefinition
 	viewport: ViewportName
+	sourceRoot: () => Promise<string>
 	headless?: boolean
 	log?: (line: string) => void
 }): Promise<ScenarioSession> {
@@ -459,7 +460,7 @@ async function openComponentScenario(options: {
 		interactions.push(`open component ${definition.id}`)
 		let bundle: string
 		try {
-			bundle = await definition.bundle()
+			bundle = await definition.bundle(await options.sourceRoot())
 		} catch (error) {
 			throw infrastructureError(`could not bundle the ${definition.id} component`, error)
 		}
@@ -485,6 +486,8 @@ export async function openScenario(options: {
 	scenario: ScenarioDefinition
 	viewport: ViewportName
 	extensionDir: string | null
+	/** The side's source tree, resolved only when a component capture needs to bundle it. */
+	sourceRoot: () => Promise<string>
 	headless?: boolean
 	log?: (line: string) => void
 }): Promise<ScenarioSession> {

@@ -160,6 +160,7 @@ async function main(): Promise<void> {
 	const captures = await captureSelection({
 		selected,
 		extensionDir: build.extensionDir,
+		build,
 		concurrency: 2,
 		label: "inventory",
 	})

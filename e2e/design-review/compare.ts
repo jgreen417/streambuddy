@@ -465,6 +465,7 @@ export async function runCompare(request: CompareRequest, log: LogSink): Promise
 		const baseRun = await captureSelection({
 			selected: selection.selected,
 			extensionDir: base.extensionDir,
+			build: base,
 			concurrency: request.workers ?? 2,
 			log: log.debug,
 			label: "before",
@@ -492,6 +493,7 @@ export async function runCompare(request: CompareRequest, log: LogSink): Promise
 	const afterRun = await captureSelection({
 		selected: selection.selected,
 		extensionDir: target.extensionDir || null,
+		build: target,
 		concurrency: request.workers ?? 2,
 		log: log.debug,
 		label: "after",
@@ -732,6 +734,7 @@ export async function runCaptureCommand(
 	const run = await captureSelection({
 		selected,
 		extensionDir: target.extensionDir,
+		build: target,
 		concurrency: request.workers ?? 2,
 		log: log.debug,
 		label: "capture",
@@ -802,6 +805,7 @@ export async function runBaselineCommand(
 	const run = await captureSelection({
 		selected,
 		extensionDir: build.extensionDir,
+		build,
 		concurrency: request.workers ?? 2,
 		log: log.debug,
 		label: "baseline",

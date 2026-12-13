@@ -473,6 +473,15 @@ async function prepareArchiveSource(sha: string, log: (line: string) => void): P
 	return dir
 }
 
+/**
+ * The source tree a side's component captures bundle: this checkout for the working tree, a git-archive copy of the
+ * revision otherwise, so each side of a comparison renders its own components.
+ */
+export function componentSourceRoot(side: BuildProvenance): Promise<string> {
+	if (side.ref === "worktree") return Promise.resolve(REPO_ROOT)
+	return prepareArchiveSource(side.sha, () => {})
+}
+
 /** Builds a committed revision from a detached worktree, falling back to a git-archive copy if modules do not resolve. */
 async function buildFromRef(
 	sha: string,

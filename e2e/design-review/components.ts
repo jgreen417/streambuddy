@@ -11,9 +11,8 @@ import { createRequire } from "node:module"
 import path from "node:path"
 import { dbCache } from "../visual/ratings"
 import type { ComponentId } from "./model"
-import { COMPONENTS_CACHE_DIR, DESIGN_REVIEW_DIR, REPO_ROOT, atomicWrite } from "./paths"
-
-const SRC = path.join(REPO_ROOT, "src")
+import { COMPONENTS_CACHE_DIR, DESIGN_REVIEW_DIR, atomicWrite } from "./paths"
+import { sha256 } from "./provenance"
 
 export interface ComponentDefinition {
 	id: ComponentId
@@ -23,14 +22,15 @@ export interface ComponentDefinition {
 	html: string
 	/** Selector that must be visible once the component's real source has mounted. */
 	readySelector: string
-	bundle(): Promise<string>
+	/** Bundles the component from `sourceRoot`, the checkout (or revision copy) of the side being captured. */
+	bundle(sourceRoot: string): Promise<string>
 }
 
-const FONT_PLUGIN = {
+const fontPlugin = (src: string) => ({
 	name: "component-fonts",
 	setup(pluginBuild: import("esbuild").PluginBuild) {
 		pluginBuild.onResolve({ filter: /^@\// }, ({ path: file }) => ({
-			path: path.join(SRC, file.slice(2)) + (file.endsWith(".ts") ? "" : ".ts"),
+			path: path.join(src, file.slice(2)) + (file.endsWith(".ts") ? "" : ".ts"),
 		}))
 		// the bundled font file, as a data URL instead of an extension URL
 		pluginBuild.onResolve({ filter: /\?url$/ }, ({ path: file, resolveDir }) => ({
@@ -49,30 +49,32 @@ const FONT_PLUGIN = {
 			contents: `const browser = globalThis.browser ?? { runtime: { getURL: (url) => url } }; export default browser; export { browser };`,
 		}))
 	},
-}
+})
 
-async function bundle(entry: string): Promise<string> {
+async function bundle(entry: string, sourceRoot: string): Promise<string> {
+	const src = path.join(sourceRoot, "src")
 	const result = await build({
-		stdin: { contents: entry, resolveDir: SRC, loader: "ts" },
+		stdin: { contents: entry, resolveDir: src, loader: "ts" },
 		bundle: true,
 		write: false,
 		format: "iife",
 		logLevel: "error",
-		plugins: [FONT_PLUGIN],
+		plugins: [fontPlugin(src)],
 	})
 	return result.outputFiles[0].text
 }
 
-const bundles = new Map<ComponentId, Promise<string>>()
+const bundles = new Map<string, Promise<string>>()
 
-function memoBundle(id: ComponentId, entry: string): Promise<string> {
-	const existing = bundles.get(id)
+function memoBundle(id: ComponentId, entry: string, sourceRoot: string): Promise<string> {
+	const key = `${id}-${sha256(sourceRoot).slice(0, 12)}`
+	const existing = bundles.get(key)
 	if (existing) return existing
-	const built = bundle(entry).then(async (text) => {
-		await atomicWrite(path.join(COMPONENTS_CACHE_DIR, `${id}.js`), text)
+	const built = bundle(entry, sourceRoot).then(async (text) => {
+		await atomicWrite(path.join(COMPONENTS_CACHE_DIR, `${key}.js`), text)
 		return text
 	})
-	bundles.set(id, built)
+	bundles.set(key, built)
 	return built
 }
 
@@ -140,7 +142,7 @@ export const COMPONENTS: Record<ComponentId, ComponentDefinition> = {
 		preview: true,
 		html: PLAYER_HTML,
 		readySelector: "#player",
-		bundle: () => memoBundle("overlay", OVERLAY_DRIVER),
+		bundle: (sourceRoot) => memoBundle("overlay", OVERLAY_DRIVER, sourceRoot),
 	},
 	inspector: {
 		id: "inspector",
@@ -148,7 +150,7 @@ export const COMPONENTS: Record<ComponentId, ComponentDefinition> = {
 		preview: true,
 		html: INSPECTOR_HTML,
 		readySelector: "#card",
-		bundle: () => memoBundle("inspector", inspectorDriver()),
+		bundle: (sourceRoot) => memoBundle("inspector", inspectorDriver(), sourceRoot),
 	},
 }
 

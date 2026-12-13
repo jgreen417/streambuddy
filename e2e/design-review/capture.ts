@@ -1,5 +1,5 @@
 // Capture driver: runs the selected scenarios against one side's extension build and returns PNG buffers plus the
-// geometry/behaviour results. The same current scenario code drives every side; only the extension build differs.
+// geometry/behaviour results. The same current scenario code drives every side; only the side's build and source differ.
 import {
 	captureScenarioRegion,
 	closeScenarioSession,
@@ -7,12 +7,14 @@ import {
 	openScenario,
 	type ScenarioSession,
 } from "./browser"
+import { componentSourceRoot } from "./build"
 import {
 	VIEWPORTS,
 	type CaptureMode,
 	type CaptureResult,
 	type GeometryResult,
 	type BehaviourResult,
+	type BuildProvenance,
 	type ScenarioContext,
 	type ScenarioDefinition,
 	type ViewportName,
@@ -42,6 +44,8 @@ export interface CaptureSideResult {
 export interface CaptureSideOptions {
 	selected: SelectedScenario[]
 	extensionDir: string | null
+	/** The build this side captures; component captures bundle its source. */
+	build: BuildProvenance
 	concurrency?: number
 	log?: (line: string) => void
 	onProgress?: (done: number, total: number, label: string) => void
@@ -69,13 +73,14 @@ export async function captureOne(options: {
 	scenario: ScenarioDefinition
 	viewport: ViewportName
 	extensionDir: string | null
+	sourceRoot: () => Promise<string>
 	headless?: boolean
 	log?: (line: string) => void
 }): Promise<SideCapture> {
-	const { scenario, viewport, extensionDir, headless = true, log } = options
+	const { scenario, viewport, extensionDir, sourceRoot, headless = true, log } = options
 	let session: ScenarioSession | undefined
 	try {
-		session = await openScenario({ scenario, viewport, extensionDir, headless, log })
+		session = await openScenario({ scenario, viewport, extensionDir, sourceRoot, headless, log })
 		const context: ScenarioContext = {
 			page: session.page,
 			service: scenario.service,
@@ -133,6 +138,8 @@ export async function captureSelection(options: CaptureSideOptions): Promise<Cap
 	const jobs = options.selected.flatMap(({ scenario, viewports }) =>
 		viewports.map((viewport) => ({ scenario, viewport })),
 	)
+	let resolvedRoot: Promise<string> | undefined
+	const sourceRoot = () => (resolvedRoot ??= componentSourceRoot(options.build))
 	let done = 0
 	const outcomes = await pool(jobs, options.concurrency ?? 2, async ({ scenario, viewport }) => {
 		const label = `${scenario.id} @ ${viewport}`
@@ -142,6 +149,7 @@ export async function captureSelection(options: CaptureSideOptions): Promise<Cap
 				scenario,
 				viewport,
 				extensionDir: options.extensionDir,
+				sourceRoot,
 				headless: true,
 				log: options.log,
 			})

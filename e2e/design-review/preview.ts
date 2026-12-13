@@ -229,7 +229,7 @@ function startComponentPreview(options: PreviewOptions, log: (line: string) => v
 		const component: ComponentId = requestedId === "overlay" || requestedId === "inspector" ? requestedId : requested
 		try {
 			const definition = componentDefinition(component)
-			const bundle = await definition.bundle()
+			const bundle = await definition.bundle(REPO_ROOT)
 			const html = previewPage(definition, bundle)
 			response.writeHead(200, {
 				"content-type": "text/html; charset=utf-8",
