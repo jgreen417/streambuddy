@@ -32,6 +32,20 @@ const scenarios: ChangedScenario[] = [
 const reasonText = (reasons: string[]): string => reasons.join("\n")
 
 describe("badges and inspector rules", () => {
+	it("maps the shared page feature styles to every page surface they style", () => {
+		const mapped = mapChangedToScopes(["src/utils/page-feature-styles.ts"], scenarios)
+		expect(mapped.scenarioIds).toEqual([
+			"max.badges.card",
+			"max.episodes.list",
+			"netflix.badges.card",
+			"netflix.credits.film",
+			"netflix.inspector.film",
+			"netflix.playback.overlay",
+			"prime.badges.card",
+			"prime.inspector.film",
+		])
+	})
+
 	it("maps badge files to badges plus inspector across all services", () => {
 		const mapped = mapChangedToScopes(["src/content-script/badge.ts"], scenarios)
 		expect(mapped.scopes).toEqual(["badges", "inspector"])
@@ -257,7 +271,7 @@ describe("changed-file widening and explicit filters", () => {
 
 	it("a shared style change keeps every service selected rather than restricting to chrome", () => {
 		const mapping = mapChangedToScopes(["src/utils/page-feature-styles.ts"], scenarios)
-		expect(mapping.scopes).toEqual(["badges", "inspector"])
+		expect(mapping.scopes).toEqual(["badges", "inspector", "episodes", "playback", "credits"])
 		expect(mapping.services).toEqual([])
 		const ids = new Set(mapping.scenarioIds)
 		for (const scenario of scenarios.filter((entry) => entry.scope === "badges" || entry.scope === "inspector"))

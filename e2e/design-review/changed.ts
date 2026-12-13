@@ -102,11 +102,15 @@ function classifyFile(file: string): RuleResult {
 	) {
 		return { ...allScopes(), name: "design-tokens" }
 	}
-	if (
-		file === "src/content-script/badge.ts" ||
-		file === "src/utils/page-feature-styles.ts" ||
-		isUnder(file, "src/constants/")
-	) {
+	if (file === "src/utils/page-feature-styles.ts") {
+		return {
+			name: "page-feature-styles",
+			scopes: ["badges", "inspector", "episodes", "playback", "credits"],
+			services: [],
+			allServices: true,
+		}
+	}
+	if (file === "src/content-script/badge.ts" || isUnder(file, "src/constants/")) {
 		return { name: "badges", scopes: ["badges", "inspector"], services: [], allServices: true }
 	}
 	if (
