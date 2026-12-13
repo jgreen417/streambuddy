@@ -149,6 +149,8 @@ export const color = {
 	badgeBg: alpha("couchDeep", 0.64),
 	badgeInk: palette.popcorn,
 	badgeLabel: palette.popcorn,
+	// "friends" and "you" beside their values
+	badgeSocialLabel: alpha("white", 0.86),
 	badgeWatchlist: palette.sky,
 	// a score is always dark on its band colour
 	scoreInk: palette.couch,

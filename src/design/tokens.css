@@ -69,6 +69,7 @@
 	--sb-badge-bg: rgba(21, 19, 18, 0.64);
 	--sb-badge-ink: #fbf4ec;
 	--sb-badge-label: #fbf4ec;
+	--sb-badge-social-label: rgba(255, 255, 255, 0.86);
 	--sb-badge-watchlist: #8ec5ff;
 	--sb-score-ink: #1b1918;
 	--sb-badge-unrated: #b3aaa1;
@@ -198,6 +199,7 @@
 	--color-sb-badge-bg: var(--sb-badge-bg);
 	--color-sb-badge-ink: var(--sb-badge-ink);
 	--color-sb-badge-label: var(--sb-badge-label);
+	--color-sb-badge-social-label: var(--sb-badge-social-label);
 	--color-sb-badge-watchlist: var(--sb-badge-watchlist);
 	--color-sb-score-ink: var(--sb-score-ink);
 	--color-sb-badge-unrated: var(--sb-badge-unrated);

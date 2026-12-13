@@ -35,11 +35,12 @@ export function getRatingVoteCount(data: MovieInfo) {
 // friendsStyle setting. The exact score and scale are in the tooltip; colour adds context rather than carrying the meaning.
 // colours inside the badge go through variables so the Liquid Glass look can switch them to light-on-glass
 const BADGE_LABEL = `var(--sb-badge-label, ${color.badgeLabel})`
+const SOCIAL_LABEL = color.badgeSocialLabel
 const BADGE_TEXT = `var(--sb-badge-ink, ${color.badgeInk})`
 const BADGE_WATCHLIST = `var(--sb-badge-watchlist, ${color.badgeWatchlist})`
 const BADGE_CHIP = `var(--sb-badge-bg, ${color.badgeBg})`
 // the small column beside the score: friends/you lines, or the IMDb/TMDb source name
-const LABEL_COLUMN_STYLE = { padding: "0 0.5em 0 0.45em", fontSize: "max(10px, 0.72em)", fontWeight: "800" }
+const LABEL_COLUMN_STYLE = { padding: "0 0.46em", fontSize: "max(10px, 0.72em)", fontWeight: "800" }
 function addBadgeSegment(div: HTMLElement, text: string, color = BADGE_TEXT) {
 	const segment = document.createElement("span")
 	Object.assign(segment.style, {
@@ -111,7 +112,8 @@ function addLabelLine(
 	const line = document.createElement("span")
 	Object.assign(line.style, { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5em" })
 	const name = document.createElement("span")
-	Object.assign(name.style, { color: BADGE_LABEL, fontWeight: "700" })
+	// the label steps back so the value beside it leads
+	Object.assign(name.style, { color: SOCIAL_LABEL, fontWeight: "600" })
 	name.append(label)
 	const score = document.createElement("span")
 	score.style.color = color
@@ -127,7 +129,7 @@ function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["Gen
 	const tmdbColor = getTmdbColor(getNormalizedScore(data), votes < 50)
 	const main = document.createElement("span")
 	Object.assign(main.style, {
-		padding: "0.28em 0.6em",
+		padding: "0.28em 0.43em",
 		borderRadius: "var(--sb-pill-r, 999px)",
 		fontSize: "1.15em",
 		fontWeight: "800",
@@ -197,8 +199,8 @@ function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["Gen
 // follow the artwork's (the artwork's radius less the gap, and the score pill inside the same again, so the curves
 // share a centre). The artwork often sits inset in the element the badge is attached to (Netflix pads its slots,
 // Max its tiles), so the gap is measured from the artwork itself rather than from the badge's container.
-const BADGE_INSET_PX = 3
-const BADGE_PAD_PX = 3
+const BADGE_INSET_PX = 6
+const BADGE_PAD_PX = 2
 type BadgeCorner = "top" | "bottom"
 const badgeFits = new WeakMap<HTMLElement, { host: HTMLElement; corner: BadgeCorner; raise: number }>()
 // the artwork: the biggest rounded box in the card (else its biggest image), skipping our own badge and overlays.
