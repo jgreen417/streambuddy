@@ -15,9 +15,11 @@ const SPEED_MIN = 0.25
 const SPEED_MAX = 4
 // how long the time pill stays after the pointer last moved, at most: the player's own controls usually go first
 const CONTROLS_LINGER_MS = 4000
-// a notice the viewer has already seen for this show is shorter, and offers only Undo
+// a notice the viewer has already seen for this show is shorter, and offers only Undo: still long enough to reach
+// Undo after noticing a skip you didn't want (about 3s to notice, reach for the mouse and point, by the Keystroke-Level
+// Model; hovering the notice holds it)
 const NOTICE_MS = 6000
-const REPEAT_NOTICE_MS = 3000
+const REPEAT_NOTICE_MS = 4000
 const FAST_FORWARD_RATE = 8
 // how far past a listed ad break the jump over it lands
 const AD_BREAK_PAST = 0.5
