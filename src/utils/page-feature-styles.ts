@@ -54,6 +54,7 @@ export function installPageFeatureStyle() {
  .sb-review-top.sb-review-open .sb-review-shell { grid-template-rows:auto 1fr; }
  .sb-review-top .sb-review-card { order:2; grid-row:2; }
  .sb-review-pill { display:flex; align-items:center; gap:var(--sb-space-lg); height:60px; padding:0 var(--sb-space-edge) 0 calc(var(--sb-space-edge) + var(--sb-space-md)); }
+ .sb-review-toggle:focus-visible { outline-offset:-3px; border-radius:var(--sb-radius-md); }
  .sb-review-toggle { display:flex; align-items:center; gap:var(--sb-space-lg); flex:1; min-width:0; height:100%; padding:0; border:0; background:none; text-align:left; }
  .sb-review-text { display:flex; flex-direction:column; min-width:0; flex:1; line-height:1.2; }
  .sb-review-text b { font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -80,21 +81,24 @@ export function installPageFeatureStyle() {
  .sb-review-card { min-height:0; overflow:hidden; }
  .sb-review-card-inner { padding:var(--sb-space-card) var(--sb-space-edge); opacity:0; transform:translateY(8px); transition:opacity .2s ease,transform .2s ease; }
  .sb-review-top .sb-review-card-inner { transform:translateY(-8px); }
- .sb-review-open .sb-review-card-inner { opacity:1; transform:none; transition-delay:.16s; transition-duration:.26s; }
+ .sb-review-open .sb-review-card-inner { opacity:1; transform:none; transition-delay:.08s; transition-duration:.22s; }
  /* open, the card takes the pill's place */
  .sb-review-open .sb-review-pill { display:none; }
  .sb-review-head { display:flex; align-items:flex-start; gap:var(--sb-space-lg); }
  .sb-review-collapse { flex:none; margin:-6px -6px 0 auto; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:none; color:var(--sb-text-muted); font-size:24px; line-height:1; }
  .sb-review-collapse:hover { background:var(--sb-well-glass); color:var(--sb-text); }
  .sb-review-heading { margin:0; font-size:22px; font-weight:800; line-height:1.15; letter-spacing:-.2px; overflow-wrap:anywhere; min-width:0; }
- .sb-review-heading-score { flex:none; align-self:center; color:var(--sb-text-muted); font-size:13px; font-weight:600; white-space:nowrap; }
+ .sb-review-heading-score { flex:none; align-self:center; color:var(--sb-text-soft); font-size:13px; font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; }
  .sb-review-section { margin-top:var(--sb-space-edge); }
  .sb-review-friend { display:flex; align-items:center; gap:var(--sb-space-lg); margin-bottom:var(--sb-space-sm); font-size:15px; }
  .sb-review-average + .sb-review-friend { margin:var(--sb-space-md) 0 0; }
- .sb-review-friend .sb-review-stars { margin-left:auto; font-size:14px; }
+ .sb-review-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ .sb-review-friend .sb-review-stars { flex:none; margin-left:auto; font-size:14px; }
  .sb-review-average { display:flex; align-items:center; gap:var(--sb-space-lg); font-size:15px; }
- .sb-review-more { display:block; margin-top:var(--sb-space-sm); color:var(--sb-text-muted) !important; font-size:13px; }
- a.sb-review-more:hover { color:var(--sb-text) !important; }
+ .sb-review-more { display:block; width:fit-content; margin:var(--sb-space-md) 0 0 auto; color:var(--sb-text-soft) !important; font-size:13px; font-weight:600; }
+ a.sb-review-more::after { content:" →"; }
+ a.sb-review-more:hover { color:var(--sb-text) !important; text-decoration:underline; text-underline-offset:2px; }
+ .sb-review-primary:hover { filter:brightness(1.06); }
  .sb-review-note { margin:var(--sb-space-md) 0 0; color:var(--sb-text-soft); font-size:14px; line-height:1.4; }
  .sb-review-buttons { display:flex; align-items:center; gap:var(--sb-space-md); margin-top:var(--sb-space-xl); }
  .sb-review-primary { display:flex; flex:1; align-items:center; justify-content:center; min-height:44px; padding:var(--sb-space-md) var(--sb-space-lg); border:0; border-radius:var(--sb-radius-xl); background:var(--sb-accent); color:var(--sb-text-on-accent) !important; font-size:15px; font-weight:700; text-align:center; }
