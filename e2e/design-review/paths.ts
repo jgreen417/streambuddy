@@ -28,7 +28,7 @@ export function safeSegment(value: string, what = "name"): string {
 	if (!cleaned || cleaned === "." || cleaned === ".." || cleaned.length > 96) {
 		throw new ReviewError(EXIT_INVALID, `invalid ${what}: ${JSON.stringify(value)}`)
 	}
-	return cleaned.replaceAll("-", "-")
+	return cleaned
 }
 
 /** A unique run id: sortable timestamp plus a short random suffix, so concurrent runs cannot collide. */
