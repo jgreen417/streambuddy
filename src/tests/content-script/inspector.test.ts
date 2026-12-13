@@ -1,7 +1,36 @@
 import { sendMessage } from "webext-bridge/content-script"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { attachInspector, parseProviders, providerService } from "../../content-script/inspector"
 import type { PersonalStatus } from "../../content-script/profile"
+
+// jsdom has no layout: a browser notifies ResizeObservers after a layout that changed an observed box's size.
+const resizeObservers = new Set<{ callback: ResizeObserverCallback; targets: Element[] }>()
+vi.stubGlobal(
+	"ResizeObserver",
+	class {
+		private entry: { callback: ResizeObserverCallback; targets: Element[] }
+		constructor(callback: ResizeObserverCallback) {
+			this.entry = { callback, targets: [] }
+			resizeObservers.add(this.entry)
+		}
+		observe(target: Element) {
+			this.entry.targets.push(target)
+		}
+		unobserve() {}
+		disconnect() {
+			resizeObservers.delete(this.entry)
+		}
+	},
+)
+const layout = () =>
+	resizeObservers.forEach(({ callback, targets }) =>
+		callback(
+			targets.map((target) => ({ target }) as ResizeObserverEntry),
+			{} as ResizeObserver,
+		),
+	)
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+afterEach(() => vi.restoreAllMocks())
 
 vi.mock("../../content-script/profile", async (original) => ({
 	...(await original<typeof import("../../content-script/profile")>()),
@@ -240,5 +269,34 @@ it("folds the friends list on the first Escape and closes on the second, returni
 	expect(badge.getAttribute("aria-expanded")).toBe("false")
 	expect(document.querySelector("[data-sb-inspector]")).toBeNull()
 	expect(document.activeElement).toBe(badge)
+	badge.remove()
+})
+
+it("moves a panel opened low on the screen up when the friends list grows it, and back when Escape folds it", async () => {
+	const rect = (top: number, height: number, left = 100, width = 80) =>
+		({ top, bottom: top + height, left, right: left + width, width, height, x: left, y: top }) as DOMRect
+	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+		if (!this.matches("[data-sb-inspector]")) return rect(600, 40)
+		const open = this.shadowRoot?.querySelector<HTMLElement>(".people")?.hidden === false
+		return rect(0, open ? 400 : 120, 0, 328)
+	})
+	const { badge, panel } = openFilm()
+	const host = document.querySelector<HTMLElement>("[data-sb-inspector]")!
+	await nextFrame()
+	expect(innerHeight).toBe(768)
+	expect(host.style.top).toBe("600px")
+
+	const toggle = panel.querySelector<HTMLButtonElement>(".friends button")!
+	toggle.focus()
+	toggle.click()
+	layout()
+	await nextFrame()
+	expect(host.style.top).toBe("360px")
+
+	panel.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }))
+	layout()
+	await nextFrame()
+	expect(host.style.top).toBe("600px")
+	panel.querySelector<HTMLButtonElement>(".close")!.click()
 	badge.remove()
 })

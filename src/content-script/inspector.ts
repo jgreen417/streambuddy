@@ -664,7 +664,6 @@ export function attachInspector(
 		const content = shadow?.querySelector<HTMLElement>(".sb-inspector")
 		if (!content || fixView) return
 		updateAvailability(content, data, service, availability, whereOpen)
-		requestAnimationFrame(position)
 	}
 	const loadAvailability = () => {
 		if (loadingProviders || availability) return
@@ -686,7 +685,6 @@ export function attachInspector(
 				searching: fixSearching,
 				error: fixError,
 			})
-			requestAnimationFrame(position)
 			return
 		}
 
@@ -730,8 +728,6 @@ export function attachInspector(
 			fixView.input.select()
 		})
 		shadow.append(content)
-
-		requestAnimationFrame(position)
 	}
 	const close = () => {
 		clearTimeout(openTimer)
@@ -849,12 +845,16 @@ export function attachInspector(
 		const observer = new MutationObserver(() => {
 			if (!badge.isConnected) close()
 		})
+		// Anything that changes the panel's size (the friends list, where to watch, the fix view) re-fits it on screen.
+		// Positioning on the next frame keeps a width change from re-entering the observer.
+		const resized = new ResizeObserver(() => requestAnimationFrame(position))
 		document.addEventListener("pointermove", away, true)
 		document.addEventListener("pointerdown", outside, true)
 		document.addEventListener("keydown", escape)
 		globalThis.addEventListener("scroll", onScroll, true)
 		globalThis.addEventListener("resize", onResize)
 		observer.observe(document.body, { childList: true, subtree: true })
+		resized.observe(host)
 		cleanup = [
 			() => document.removeEventListener("focusin", leave, true),
 			() => document.removeEventListener("pointermove", away, true),
@@ -863,6 +863,7 @@ export function attachInspector(
 			() => globalThis.removeEventListener("scroll", onScroll, true),
 			() => globalThis.removeEventListener("resize", onResize),
 			() => observer.disconnect(),
+			() => resized.disconnect(),
 		]
 
 		if (whereOpen) {
