@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 
-// The player overlay (skip notices and the speed pill) on a plain page: no fixture plays a video long enough to skip
+// The player overlay (skip notices and the time pill with its speed and sleep-timer menu) on a plain page: no fixture plays a video long enough to skip
 // something, so overlay.ts is bundled on its own and driven directly. The font is inlined, as the extension bundles it.
 const SRC = path.resolve(import.meta.dirname, "../../src")
 const NOTICES = [
@@ -26,7 +26,12 @@ test.beforeAll(async () => {
 				import { PlayerOverlay } from "@/playback/overlay"
 				const overlay = new PlayerOverlay(() => document.getElementById("player"))
 				window.notice = (text, actions) => overlay.showNotice(text, actions.map((action) => ({ ...action, run() {} })), 1e9)
-				window.speed = (rate, presets) => overlay.renderSpeed(rate, presets, () => {})
+				window.menu = (rate, presets) => {
+					overlay.renderTime(["Ends 9:41 PM"], "Speed and sleep timer", () =>
+						overlay.openTimeMenu({ isEpisode: true, speed: { rate, presets }, stopAtEnd: false },
+							{ setSpeed() {}, setSleep() {}, setEnd() {}, cancel() {} }))
+					overlay.showTime(true)
+				}
 			`,
 			resolveDir: SRC,
 			loader: "ts",
@@ -60,7 +65,7 @@ test.beforeAll(async () => {
 // what the bundle puts on window to drive the overlay
 type Driver = {
 	notice: (text: string, actions: readonly { label: string; quiet?: boolean }[]) => void
-	speed: (rate: number, presets: number[]) => void
+	menu: (rate: number, presets: number[]) => void
 }
 
 async function player(page: Page) {
@@ -85,11 +90,13 @@ for (const { name, text, actions } of NOTICES)
 		await expect(notice).not.toContainText("saved")
 	})
 
-test("player overlay: speed pill, open", async ({ page }) => {
+test("player overlay: time pill menu with speed presets", async ({ page }) => {
 	const overlay = await player(page)
-	await page.evaluate(() => (window as unknown as Driver).speed(1.5, [0.75, 1, 1.25, 1.5, 1.75, 2]))
-	const speed = overlay.locator(".speed")
-	await speed.locator(".value").click()
-	await expect(speed).toHaveClass(/open/)
-	await expect(speed.locator(".presets").getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true")
+	await page.evaluate(() => (window as unknown as Driver).menu(1.5, [0.75, 1, 1.25, 1.5, 1.75, 2]))
+	await overlay.locator(".time .value").click()
+	const menu = overlay.locator(".time-menu")
+	await expect(menu).toBeVisible()
+	await expect(menu.getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true")
+	await expect(menu.getByRole("button", { name: "1.5×" })).toBeFocused()
+	await expect(menu.getByRole("button", { name: "15 minutes" })).toBeVisible()
 })

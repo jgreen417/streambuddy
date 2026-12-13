@@ -25,10 +25,10 @@ Screenshots, the full feature list and a short FAQ live at <https://jgreen417.gi
 - **Episode ratings.** IMDb ratings for every episode of the season you're viewing, with the best of the season marked and the next episode's score at the credits.
 - **Find the good stuff.** An optional cut-off that hides low-rated titles, and sort-by-rating on search pages.
 - **Stats.** Weekly watch time by service, plus watchlist films that are streaming now.
-- **Bedtime.** See when the title ends, set a sleep timer, or stop after this episode or film.
-- **Skips you can trust.** Intros, recaps, credits and "Still watching?" are handled for you, plus ads on Netflix, Prime Video, HBO Max and Tubi, each with a small notice and one-tap Undo. Skips can wait a beat, and season premieres can keep their recap.
+- **Bedtime.** A small pill that comes and goes with the player's own controls says when the title ends; its menu sets a sleep timer or stops after this episode or film.
+- **Skips you can trust.** Intros, recaps, credits and "Still watching?" are handled for you, plus ads on Netflix, Prime Video, HBO Max and Tubi, each with a small notice and one-tap Undo. The first notice for a show offers "Keep intros"; later ones are shorter. Skips can wait a beat, and season premieres can keep their recap.
 - **Your rules.** Choose "Keep intros" to keep a theme song you love, or let the first episode of a season play its intro.
-- **Speed that sticks.** Remembered per service and kept through ads and new episodes, with Shift + < and > shortcuts. Prime Video, HBO Max, Disney+, Crunchyroll and Tubi, which have no speed menu above 1x, get a speed pill.
+- **Speed that sticks.** Remembered per service and kept through ads and new episodes, with Shift + < and > shortcuts. On Prime Video, HBO Max, Disney+, Crunchyroll and Tubi, which have no speed menu above 1x, the speeds are in the time pill's menu.
 - **Autoplay limit.** Optionally pause after a few episodes play in a row without you touching anything.
 - **Cleaner pages.** Quiet browsing mutes autoplay previews; hide Netflix's Top 10 and mobile-games rows, and optionally Prime Video titles you'd have to pay extra for.
 - **A score-only badge** for dense rows, and **local diagnostics** with cache controls, no telemetry.

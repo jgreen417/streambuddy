@@ -14,7 +14,7 @@ streamBuddy different, so friends get faces and dots, never a separate panel.
 | Popup and settings pages                           | `--sb-*` CSS variables from `src/design/tokens.css`, imported by `src/assets/base.css`. Tailwind classes too: `bg-sb-surface`, `text-sb-text-muted`. |
 | daisyUI components (buttons, inputs)               | The dark theme in `base.css` maps daisyUI's roles onto the `--sb-*` variables.                                                           |
 | Badges, episode chips, credits pill (on the sites) | `page-feature-styles.ts` sets the `--sb-*` variables on streamBuddy's own elements, never on the page's `:root`. The card badge's inline styles import the values from `tokens.ts`. |
-| Skip notices and speed pill (in the player)        | `overlay.ts` sets the variables on its shadow root.                                                                                      |
+| Skip notices and time pill (in the player)         | `overlay.ts` sets the variables on its shadow root.                                                                                      |
 
 `tokens.css` is generated. After changing `tokens.ts`, run `npm run tokens` and commit both. A unit test
 (`src/tests/design/tokens.test.ts`) fails when `tokens.css` is out of date, or when a raw colour (`#hex`, `rgb()`,
@@ -117,8 +117,12 @@ player overlay loads the same bundled file into its shadow root. Numbers in scor
   the pill, which leaves with the credits or on Escape.
 - **Popup** (`popup.css`): text tabs, one list of one-line rows on a `surface` with `hairline` dividers, popcorn
   switches, and the service the settings apply to picked in the header.
-- **Player overlay** (`overlay.ts`): dark glass pills. Skip notices are text with word actions; the speed pill shows
-  one number, and opened, the presets with the current one highlighted.
+- **Player overlay** (`overlay.ts`): dark glass pills that keep out of the picture. One time pill at the top
+  centre says when the title ends (and the speed, once it isn't 1×); it comes and goes with the player's own controls,
+  following each site's top bar (`topBarAnchor`), and starts past the site's title where centring would cover it. Its
+  menu has the speed presets on players without their own speed menu, then the sleep timer. Skip notices sit bottom
+  left, above every service's timeline (152px up): the first for a show in a tab offers "Keep intros" for 6s; later
+  ones are 3s with Undo only, and a repeat credits skip says nothing, since the next episode starting says it.
 
 There is no rating panel on title or detail pages, by design.
 

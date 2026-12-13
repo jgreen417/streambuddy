@@ -1,9 +1,9 @@
 import { cssDeclarations } from "@/design/tokens"
 import { installPageFont } from "@/utils/page-feature-styles"
 
-// streamBuddy's in-player UI: a notice pill (bottom left), and the speed pill and the time pill with its sleep-timer
-// menu side by side at the top centre. They live in one shadow root so the site's CSS can't reach them, and the host moves
-// into whichever element is fullscreen.
+// streamBuddy's in-player UI: a notice pill (bottom left, above the player's own timeline) and one time pill at the top
+// centre, shown with the player's own controls, whose menu holds the speed presets and the sleep timer. They live in one
+// shadow root so the site's CSS can't reach them, and the host moves into whichever element is fullscreen.
 
 const STYLE = `
 :host { all: initial; ${cssDeclarations()} }
@@ -14,11 +14,13 @@ const STYLE = `
 	background: var(--sb-glass-dark); border: 1px solid var(--sb-line-raised);
 	box-shadow: var(--sb-shadow-float); border-radius: var(--sb-radius-pill);
 	backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.notice { position: absolute; left: 32px; bottom: 120px; max-width: min(560px, calc(100% - 64px));
+.notice { position: absolute; left: 32px; bottom: 152px; max-width: min(560px, calc(100% - 64px));
 	padding: 6px 8px 6px 18px; gap: 4px; opacity: 0; transform: translateY(8px);
 	transition: opacity 0.18s ease, transform 0.18s ease; }
 .notice.show { opacity: 1; transform: none; }
-.notice .text { margin-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice.bare { padding: 6px 16px; }
+.notice:not(.bare) .text { margin-right: 4px; }
+.notice .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: var(--sb-radius-pill); font-weight: 600; font-size: 13px;
 	color: var(--sb-text); background: var(--sb-surface-raised); white-space: nowrap; }
 button:hover { background: var(--sb-line-hover); }
@@ -30,21 +32,14 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .notice button, .notice button.quiet { padding: 6px 8px; font-size: 13px; background: transparent; box-shadow: none; }
 .notice button.quiet { color: var(--sb-text-muted); font-weight: 500; }
 .notice button:hover { color: var(--sb-text); background: var(--sb-hairline); }
-/* top centre, level with the player's own top-bar buttons, which keep to the corners */
-.bar { position: absolute; left: 50%; top: var(--top-bar-y, 40px); transform: translate(-50%, -50%);
+/* top centre (or just past the site's own title), level with the player's own top-bar buttons */
+.bar { position: absolute; left: var(--top-bar-x, 50%); top: var(--top-bar-y, 40px);
+	transform: translate(var(--top-bar-shift, -50%), -50%);
 	display: flex; align-items: stretch; gap: 8px; }
-.speed { padding: 4px; gap: 2px; opacity: 0; transition: opacity 0.2s ease; }
-.speed.show, .speed:hover, .speed:focus-within { opacity: 1; }
-.speed .value { min-width: 52px; text-align: center; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
-.speed .presets { display: none; gap: 2px; }
-.speed.open .presets { display: flex; }
-/* open, the highlighted preset is the current speed, so the readout steps aside (still reachable by keyboard) */
-.speed.open .value { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.speed .presets button { padding: 6px 10px; background: transparent; }
-.speed .presets button[aria-pressed="true"] { background: var(--sb-selected); color: var(--sb-text); }
-/* shown with the player's controls, like the speed pill */
+/* shown with the player's own controls */
 .time { position: relative; padding: 4px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
 .time.show, .time.open, .time:hover, .time:focus-within { opacity: 1; pointer-events: auto; }
+.time .rate { color: var(--sb-text-soft); }
 .time .value { display: flex; align-items: center; gap: 8px; background: transparent; font-weight: 500;
 	font-variant-numeric: tabular-nums; }
 .time .value b { font-weight: 700; }
@@ -53,12 +48,16 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .time .chevron { display: flex; margin-left: -2px; transition: transform 0.2s ease; }
 .time .chevron svg { width: 14px; height: 14px; }
 .time.open .chevron { transform: rotate(180deg); }
-.time-menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); min-width: 240px;
+.time-menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); min-width: 272px;
 	padding: 8px; display: flex; flex-direction: column; gap: 2px; background: var(--sb-glass-dark);
 	border: 1px solid var(--sb-line-raised); border-radius: var(--sb-radius-lg); box-shadow: var(--sb-shadow-float);
 	backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.time-menu .head { padding: 4px 12px 0; font-weight: 700; }
-.time-menu .ends { padding: 0 12px 6px; color: var(--sb-text-muted); font-size: 12px; }
+.time-menu .head { padding: 4px 12px 4px; color: var(--sb-text-muted); font-size: 12px; font-weight: 600; }
+.time-menu .speeds { display: flex; gap: 2px; padding: 0 2px 2px; }
+.time-menu .speeds button { flex: 1; padding: 6px 0; text-align: center; background: transparent; font-weight: 600;
+	font-variant-numeric: tabular-nums; }
+.time-menu .speeds button:hover { background: var(--sb-line-hover); }
+.time-menu .speeds button[aria-pressed="true"] { background: var(--sb-selected); }
 .time-menu .status { display: flex; align-items: center; justify-content: space-between; gap: 8px;
 	padding: 2px 2px 6px 12px; font-size: 13px; }
 .time-menu .opt { display: flex; justify-content: space-between; background: transparent;
@@ -66,18 +65,20 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .time-menu .opt:hover { background: var(--sb-line-hover); }
 .time-menu .check { color: var(--sb-accent); }
 .time-menu .rule { height: 1px; margin: 4px 8px; background: var(--sb-line-raised); }
-@media (prefers-reduced-motion: reduce) { .notice, .speed, .time, .time .chevron { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .notice, .time, .time .chevron { transition: none; } }
 `
 
 export type NoticeAction = { label: string; quiet?: boolean; run: () => void }
 export type TimeMenuState = {
 	isEpisode: boolean
-	endsAt: string
+	// the speed presets, where streamBuddy handles the speed (players without a speed menu of their own)
+	speed?: { rate: number; presets: number[] }
 	sleepAt?: string
 	sleepMinutes?: number
 	stopAtEnd: boolean
 }
 export type TimeMenuActions = {
+	setSpeed: (rate: number) => void
 	setSleep: (minutes: number) => void
 	setEnd: () => void
 	cancel: () => void
@@ -90,12 +91,9 @@ export class PlayerOverlay {
 	private notice = document.createElement("div")
 	private bar = document.createElement("div")
 	private noticeTimer: ReturnType<typeof setTimeout> | undefined
-	private speed: HTMLDivElement | null = null
-	private speedTimer: ReturnType<typeof setTimeout> | undefined
 	private time: HTMLDivElement | null = null
 	private timeValue: HTMLButtonElement | null = null
 	private timeMenu: HTMLDivElement | null = null
-	private timeTimer: ReturnType<typeof setTimeout> | undefined
 	private timeOpener: (() => void) | null = null
 
 	constructor(private findPlayerRoot: () => HTMLElement | null) {
@@ -133,12 +131,25 @@ export class PlayerOverlay {
 		}
 		return true
 	}
-	// the speed and time pills sit level with the player's own top bar, where it has one
+	// the time pill sits level with the player's own top bar, centred, unless that would cover the bar's own title
+	// (Disney+ writes the film's name across the top left): then it starts just past it
 	alignTo(anchor: HTMLElement | null) {
-		const box = anchor?.getBoundingClientRect()
-		if (!box?.height || !this.host.isConnected) return
-		const middle = box.top + box.height / 2 - this.host.getBoundingClientRect().top
+		if (!anchor || !this.host.isConnected) return
+		const box = anchor.getBoundingClientRect()
+		if (!box.height) return
+		const host = this.host.getBoundingClientRect()
+		const middle = box.top + box.height / 2 - host.top
 		this.layer.style.setProperty("--top-bar-y", `${Math.round(middle)}px`)
+		const width = this.bar.offsetWidth
+		const centred = host.width / 2 - width / 2
+		// the text itself: a title's box can run well past its words
+		const words = document.createRange()
+		words.selectNodeContents(anchor)
+		const right = words.getBoundingClientRect().right || box.right
+		const pastAnchor = right - host.left + 16
+		const left = centred < pastAnchor ? Math.min(pastAnchor, host.width - width - 16) : centred
+		this.layer.style.setProperty("--top-bar-x", `${Math.round(left)}px`)
+		this.layer.style.setProperty("--top-bar-shift", "0")
 	}
 	detach() {
 		this.closeTimeMenu()
@@ -164,6 +175,7 @@ export class PlayerOverlay {
 			return button
 		})
 		this.notice.replaceChildren(label, ...buttons)
+		this.notice.classList.toggle("bare", !buttons.length)
 		this.notice.classList.add("show")
 		this.hideNoticeSoon(duration)
 	}
@@ -172,72 +184,9 @@ export class PlayerOverlay {
 		this.noticeTimer = setTimeout(() => this.notice.classList.remove("show"), delay)
 	}
 
-	// the speed pill: current speed, click to open presets; it shows while the pointer moves, like native controls
-	renderSpeed(rate: number, presets: number[], onPick: (rate: number) => void) {
-		if (!this.attach()) return
-		if (!this.speed) {
-			this.speed = document.createElement("div")
-			this.speed.className = "speed pill"
-			this.speed.setAttribute("role", "group")
-			this.speed.setAttribute("aria-label", "Playback speed")
-			this.bar.prepend(this.speed)
-		}
-		const hadFocus = this.speed.contains(this.root.activeElement)
-		const value = document.createElement("button")
-		value.type = "button"
-		value.className = "value"
-		value.textContent = `${formatRate(rate)}×`
-		value.title = "Playback speed (Shift + < or >)"
-		value.setAttribute("aria-expanded", String(this.speed.classList.contains("open")))
-		value.addEventListener("click", (event) => {
-			event.stopPropagation()
-			this.speed?.classList.toggle("open")
-			value.setAttribute("aria-expanded", String(this.speed?.classList.contains("open")))
-			this.speed?.querySelector<HTMLButtonElement>('.presets [aria-pressed="true"]')?.focus()
-		})
-		const list = document.createElement("div")
-		list.className = "presets"
-		for (const preset of presets) {
-			const button = document.createElement("button")
-			button.type = "button"
-			button.textContent = `${formatRate(preset)}×`
-			button.setAttribute("aria-pressed", String(Math.abs(preset - rate) < 0.01))
-			button.addEventListener("click", (event) => {
-				event.stopPropagation()
-				// the current speed again closes the presets
-				if (button.getAttribute("aria-pressed") === "true") {
-					this.speed?.classList.remove("open")
-					value.setAttribute("aria-expanded", "false")
-					value.focus()
-				} else onPick(preset)
-			})
-			list.append(button)
-		}
-		this.speed.replaceChildren(value, list)
-		if (hadFocus)
-			(this.speed.classList.contains("open")
-				? list.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
-				: value
-			)?.focus()
-	}
-	flashSpeed(duration = 2500) {
-		if (!this.speed) return
-		this.speed.classList.add("show")
-		clearTimeout(this.speedTimer)
-		this.speedTimer = setTimeout(() => {
-			if (!this.speed?.matches(":focus-within")) this.speed?.classList.remove("show", "open")
-		}, duration)
-	}
-	hasSpeed() {
-		return !!this.speed?.isConnected
-	}
-	removeSpeed() {
-		this.speed?.remove()
-		this.speed = null
-	}
-
-	// the time pill: when the title ends, click to set a sleep timer or stop after this episode/film
-	renderTime(label: string, onOpen: () => void) {
+	// the time pill: when the title ends, then the speed where it isn't 1× and the sleep timer where one is set; click
+	// for the speed presets and the sleep timer
+	renderTime(parts: string[], label: string, onOpen: () => void) {
 		if (!this.attach()) return
 		if (!this.time) {
 			this.time = document.createElement("div")
@@ -245,7 +194,6 @@ export class PlayerOverlay {
 			this.timeValue = document.createElement("button")
 			this.timeValue.type = "button"
 			this.timeValue.className = "value"
-			this.timeValue.title = "Sleep timer"
 			this.timeValue.setAttribute("aria-haspopup", "dialog")
 			this.timeValue.addEventListener("click", (event) => {
 				event.stopPropagation()
@@ -256,7 +204,7 @@ export class PlayerOverlay {
 			this.bar.append(this.time)
 		}
 		this.timeOpener = onOpen
-		const [main, ...rest] = label.split(" · ")
+		const [main, ...rest] = parts
 		const icon = document.createElement("span")
 		icon.className = "icon"
 		icon.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.2 1.3"/></svg>`
@@ -264,23 +212,20 @@ export class PlayerOverlay {
 		const strong = document.createElement("b")
 		strong.textContent = main
 		copy.append(strong)
-		if (rest.length) copy.append(` · ${rest.join(" · ")}`)
+		if (rest.length) copy.append(el("span", "rate", ` · ${rest.join(" · ")}`))
 		const chevron = document.createElement("span")
 		chevron.className = "chevron"
 		chevron.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>`
 		this.timeValue?.replaceChildren(icon, copy, chevron)
 		if (this.timeValue) {
-			this.timeValue.setAttribute("aria-label", `${label}. Sleep timer`)
+			this.timeValue.title = label
+			this.timeValue.setAttribute("aria-label", `${parts.join(", ")}. ${label}`)
 			this.timeValue.setAttribute("aria-expanded", String(!!this.timeMenu))
 		}
 	}
-	flashTime(duration = 2500) {
-		if (!this.time) return
-		this.time.classList.add("show")
-		clearTimeout(this.timeTimer)
-		this.timeTimer = setTimeout(() => {
-			if (!this.timeMenu) this.time?.classList.remove("show")
-		}, duration)
+	// shown while the player's own controls are, and while its menu is open
+	showTime(show: boolean) {
+		this.time?.classList.toggle("show", show)
 	}
 	removeTime() {
 		this.closeTimeMenu()
@@ -288,7 +233,6 @@ export class PlayerOverlay {
 		this.time = null
 		this.timeValue = null
 		this.timeOpener = null
-		clearTimeout(this.timeTimer)
 	}
 	openTimeMenu(state: TimeMenuState, actions: TimeMenuActions) {
 		if (!this.time) return
@@ -296,15 +240,26 @@ export class PlayerOverlay {
 		const menu = document.createElement("div")
 		menu.className = "time-menu"
 		menu.setAttribute("role", "dialog")
-		menu.setAttribute("aria-label", "Sleep timer")
-		const head = document.createElement("div")
-		head.className = "head"
-		head.textContent = "Sleep timer"
-		menu.append(head)
-		const ends = document.createElement("div")
-		ends.className = "ends"
-		ends.textContent = state.endsAt
-		menu.append(ends)
+		menu.setAttribute("aria-label", state.speed ? "Speed and sleep timer" : "Sleep timer")
+		if (state.speed) {
+			menu.append(el("div", "head", "Speed"))
+			const speeds = el("div", "speeds")
+			speeds.setAttribute("role", "group")
+			speeds.setAttribute("aria-label", "Playback speed")
+			for (const preset of state.speed.presets) {
+				const button = el("button", "", `${formatRate(preset)}×`)
+				button.type = "button"
+				button.setAttribute("aria-pressed", String(Math.abs(preset - state.speed.rate) < 0.01))
+				button.addEventListener("click", (event) => {
+					event.stopPropagation()
+					this.closeTimeMenu()
+					actions.setSpeed(preset)
+				})
+				speeds.append(button)
+			}
+			menu.append(speeds, el("div", "rule"))
+		}
+		menu.append(el("div", "head", "Sleep timer"))
 		if (state.sleepAt || state.stopAtEnd) {
 			const status = document.createElement("div")
 			status.className = "status"
@@ -345,9 +300,7 @@ export class PlayerOverlay {
 			})
 			menu.append(option)
 		}
-		const rule = document.createElement("div")
-		rule.className = "rule"
-		menu.append(rule)
+		menu.append(el("div", "rule"))
 		const end = document.createElement("button")
 		end.type = "button"
 		end.className = "opt"
@@ -368,7 +321,7 @@ export class PlayerOverlay {
 		this.timeMenu = menu
 		this.time.classList.add("open")
 		this.timeValue?.setAttribute("aria-expanded", "true")
-		menu.querySelector<HTMLButtonElement>("button")?.focus()
+		;(menu.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? menu.querySelector("button"))?.focus()
 	}
 	// the pill fades again once its menu closes, and keyboard focus goes back to the pill rather than the page
 	closeTimeMenu() {
@@ -376,7 +329,7 @@ export class PlayerOverlay {
 		const hadFocus = this.timeMenu.contains(this.root.activeElement)
 		this.timeMenu.remove()
 		this.timeMenu = null
-		this.time?.classList.remove("open", "show")
+		this.time?.classList.remove("open")
 		this.timeValue?.setAttribute("aria-expanded", "false")
 		if (hadFocus) this.timeValue?.focus()
 	}
@@ -384,10 +337,17 @@ export class PlayerOverlay {
 
 export const formatRate = (rate: number) => (Number.isInteger(rate) ? String(rate) : rate.toFixed(2).replace(/0$/, ""))
 
-const CLOCK = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" })
+const CLOCK = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
 export const formatClock = (at: number) => CLOCK.format(new Date(at))
 
 export function formatSaved(seconds: number) {
 	const s = Math.max(0, Math.round(seconds))
 	return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}s`
+}
+
+function el<K extends "div" | "span" | "button">(tag: K, className: string, text = "") {
+	const element = document.createElement(tag)
+	element.className = className
+	if (text) element.textContent = text
+	return element
 }
