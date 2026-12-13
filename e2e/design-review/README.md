@@ -11,6 +11,7 @@ npm run visual:compare -- --scope inspector
 npm run visual:baseline -- --scope inspector --name tuesday
 npm run visual:report -- --open
 npm run visual:test && npm run visual:verify
+npm run visual:inventory    # offline badge-design inventory → e2e/.design-review/inventory/badge-inventory.html
 ```
 
 ## Module map
@@ -31,6 +32,7 @@ npm run visual:test && npm run visual:verify
 | `changed.ts` | changed-file → scope/service/scenario mapping (`--changed`) |
 | `summary.ts` | `ReviewSummary` (`summary.json`) and concise `summary.md` |
 | `report.ts` | self-contained/portable offline HTML report and offline regeneration |
+| `inventory.ts` | standalone offline HTML inventory of every current rating-badge scenario (auxiliary tooling) |
 | `compare.ts` | orchestration: selection, builds, captures, comparisons, tolerance rules, exit codes |
 | `cli-args.ts`, `cli.ts` | the one typed CLI; validation and the `visual:*` commands |
 | `dev/visual-lab` (lab) | interactive counterpart, reused by `visual:preview --mode extension`; not rebuilt here |
@@ -47,7 +49,7 @@ npm run visual:test && npm run visual:verify
 3. Add structural coverage to `tests/scenarios.test.ts` if it is a new kind of entry, then:
    `npx vitest run --config e2e/design-review/vitest.config.ts` and `npx tsc -p e2e/design-review/tsconfig.json`.
 4. Capture a baseline for the scope (`visual:baseline -- --scope <scope> --replace`) only after reviewing the
-   report.
+   report. The durable `default` baseline is refreshed with `visual:baseline -- --all --replace`.
 
 ## Conventions
 

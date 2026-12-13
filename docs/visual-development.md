@@ -99,11 +99,12 @@ credits, playback, popup, settings rules; design tokens/unknown source widen). D
 5. **Report.** Self-contained HTML (images embedded; portable `report-assets/` bundle for >24 MB runs): filters,
    five screenshot modes, draggable split, zoom/enlarge, keyboard shortcuts. No server/CDN.
 
-Measured timings on the development machine: ordinary `--scope inspector` compare went from **112 s to 33 s** and the
-historical two-build `--scope inspector` run from **225 s to 75 s** after pooling browser contexts, fixing a swallowed
-30 s selector timeout in the availability scenario, and capturing element regions through the viewport when possible
-(no beyond-viewport reflow). The milestone single pair is ~10 s warm; full 72-scenario baseline capture is ~85 s.
-Capture costs dominate; comparisons are ~0.1 s per pair and reports 4–113 ms.
+Measured timings on the development machine (final code): ordinary `--scope inspector` compare went from **112 s to
+~41 s** and the historical two-build `--scope inspector` run from **225 s to ~88 s** after pooling browser contexts,
+fixing a swallowed 30 s selector timeout in the availability scenario, and capturing element regions through the
+viewport when possible (no beyond-viewport reflow). An ordinary `--scope badges` compare is ~48 s; the milestone pair
+~14 s warm; a full 72-scenario baseline capture is ~110 s. Capture costs dominate; comparisons are ~0.1 s per pair
+and reports 4–113 ms.
 
 ## Provenance and safety
 
