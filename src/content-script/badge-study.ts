@@ -1,6 +1,6 @@
-type Study = "quiet" | "ticket" | "circle"
-const study: Study = "quiet"
-const layouts = new WeakMap<HTMLElement, (width: number, height: number) => void>()
+type Study = "credits" | "orbit" | "pennant" | "edge"
+const study: Study = "orbit"
+const layouts = new WeakMap<HTMLElement, (w: number, h: number) => void>()
 export function fitStudy(el: HTMLElement, rect: DOMRect) {
 	layouts.get(el)?.(rect.width, rect.height)
 }
@@ -13,89 +13,108 @@ export function studyBadge(
 	list?: boolean,
 	mode: Study = study,
 ) {
-	const five = source === "letterboxd"
-	const provider = five ? "LB" : source === "imdb" ? "IMDb" : "TMDb"
-	const ink = "#141619",
-		paper = "#fff4d9",
-		mint = "#a6f2d6"
+	const max = source === "letterboxd" ? 5 : 10
+	const provider = max === 5 ? "LB" : source === "imdb" ? "IMDb" : "TMDb"
+	const tone = Number(score) / max >= 0.8 ? "#89ffcf" : Number(score) / max >= 0.6 ? "#ffdc87" : "#ff987a"
 	let last = ""
+	let events = new AbortController()
 	function draw(w: number, h: number) {
-		const tiny = w < 115 || h < 64,
-			full = w >= 190 && h >= 92,
-			large = w >= 320 && h >= 160
-		const minimal = w < 48 || h < 30
-		const key = [tiny, full, large, minimal, w >= 88].join()
+		const small = w < 125 || h < 70,
+			micro = w < 56 || h < 32
+		const key = [small, micro].join()
 		if (last === key) return
 		last = key
+		events.abort()
+		events = new AbortController()
 		el.replaceChildren()
-		const ticket = mode === "ticket" && !tiny
-		const social = mode === "circle" && five
 		Object.assign(el.style, {
-			display: "inline-flex",
-			padding: tiny ? "3px 5px" : ticket ? "0" : "4px 7px",
-			flexWrap: "nowrap",
-			gap: "0",
-			background: ticket ? paper : "rgba(9,12,16,.89)",
-			color: ticket ? ink : "#fff",
-			fontFamily: "Arial,sans-serif",
-			fontSize: (tiny ? 14 : large ? 19 : 16) + "px",
-			fontWeight: "700",
-			letterSpacing: "-.02em",
-			lineHeight: "1",
-			boxShadow: "0 1px 3px #0003",
+			padding: "0",
+			background: "none",
+			boxShadow: "none",
 			backdropFilter: "none",
+			flexWrap: "nowrap",
 			whiteSpace: "nowrap",
-			textShadow: "none",
+			color: "white",
+			fontFamily: "Arial,sans-serif",
+			letterSpacing: "normal",
 		})
-		if (minimal) {
-			el.style.padding = "3px"
-			const point = document.createElement("span")
-			point.style.cssText = "width:5px;height:5px;border-radius:50%;background:#fff4d9"
-			el.append(point)
+		const part = (label: string, css: string, root = el) => {
+			const node = document.createElement("span")
+			node.textContent = label
+			node.style.cssText = "display:flex;align-items:center;justify-content:center;line-height:1;" + css
+			root.append(node)
+			return node
+		}
+		if (micro) {
+			part("", "background:" + tone + ";width:10px;height:10px;border:2px solid #15141a;border-radius:50%")
 			return
 		}
-		const add = (value: string, css = "") => {
-			const span = document.createElement("span")
-			span.textContent = value
-			span.style.cssText = "display:inline-flex;align-items:center;color:inherit;font:inherit;" + css
-			el.append(span)
-			return span
-		}
-		const lead = social && !tiny && friends
-		if (ticket) {
-			add(
-				provider,
-				"font-size:11px;font-weight:800;letter-spacing:0;background:#212126;color:#fff4d9;padding:5px;align-self:stretch;border-right:2px solid #ed885b",
+		if (mode === "edge") {
+			const bar = part(
+				"",
+				"flex-direction:column;align-items:flex-end;padding:3px;min-height:24px;justify-content:flex-start",
 			)
-			add(score, "font-size:1.1em;padding:4px 2px 4px 6px")
-		} else if (lead) {
-			const pair = add("", "color:" + mint + ";margin-right:4px")
-			pair.innerHTML =
-				'<svg width="18" height="15" viewBox="0 0 18 15" fill="currentColor"><circle cx="6" cy="4" r="3"/><path d="M0 14a6 5 0 0 1 12 0ZM10 1a3 3 0 1 1 0 6q2-3 0-6M11 8q6 0 6 6h-4q0-4-2-6"/></svg>'
-			add(friends.toFixed(1), "color:" + mint)
-		} else {
-			add(score)
-		}
-		if (!tiny || w >= 88)
-			add(
-				five ? "/5" : "/10",
-				"font-size:11px;font-weight:500;letter-spacing:0;margin:3px " +
-					(ticket ? "6px" : "0") +
-					" 0 2px;color:" +
-					(ticket ? "#554b40" : "#cbd0d7"),
+			const track = part(
+				"",
+				"height:4px;width:" +
+					(small ? 30 : 52) +
+					"px;background:#141419cc;justify-content:flex-start;box-shadow:0 0 0 1px #1119;border-radius:4px",
+				bar,
 			)
-		if (!five && !ticket && !tiny) add(provider, "margin-left:6px;color:#ddd;font-size:11px;letter-spacing:0")
-		if (social && !tiny) {
-			if (watched !== undefined || list) {
-				const mark = add("", "margin-left:7px;border-left:1px solid #ffffff45;padding-left:6px;color:#ffd591")
-				mark.innerHTML =
-					watched !== undefined
-						? '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M1 7l4 4 8-8" stroke="currentColor" stroke-width="2" fill="none"/></svg>'
-						: '<svg width="11" height="14" viewBox="0 0 11 14"><path d="M1 1h9v12l-4.5-3L1 13Z" fill="currentColor"/></svg>'
-				if (full && watched) add(watched.toFixed(1), "color:#ffd591;font-size:14px;margin-left:3px")
+			part(
+				"",
+				"height:100%;border-radius:4px;background:" + tone + ";width:" + (Number(score) / max) * 100 + "%",
+				track,
+			)
+			const detail = part(
+				score + "/" + max + "  " + provider,
+				"font-size:13px;padding:4px 6px;margin-top:3px;background:#101015ef;border-radius:3px",
+				bar,
+			)
+			detail.hidden = true
+			detail.style.display = "none"
+			const reveal = () => {
+				detail.style.display = el.matches(":hover,:focus-within") ? "flex" : "none"
 			}
+			for (const event of ["pointerenter", "pointerleave", "focus", "blur"])
+				el.addEventListener(event, reveal, { signal: events.signal })
+			reveal()
+		} else if (mode === "credits") {
+			const wrap = part("", "position:relative;isolation:isolate;padding:3px 6px 5px;text-shadow:0 1px 3px #000")
+			part(
+				"",
+				"position:absolute;inset:-3px -3px -20px -36px;z-index:-1;background:radial-gradient(ellipse at right top,#08080bf5 5%,#08080bbd 39%,transparent 72%);pointer-events:none",
+				wrap,
+			)
+			if (!small)
+				part("★", "font-size:14px;color:#ffe4aa;text-shadow:0 1px 3px #000,0 0 4px #000;margin-right:4px", wrap)
+			part(score, "font:italic bold " + (small ? 17 : 24) + "px/1 Georgia", wrap)
+			part("/" + max, "font:12px Georgia;margin:5px 0 0 3px", wrap)
+		} else if (mode === "orbit") {
+			const size = small ? 31 : 38
+			const ring = part(
+				"",
+				`width:${size}px;height:${size}px;border-radius:50%;background:conic-gradient(${tone} ${(Number(score) / max) * 100}%,#ffffff38 0),#101015;box-shadow:0 0 0 2px #101015;margin:3px`,
+			)
+			const disk = part(
+				"",
+				`width:${size - 5}px;height:${size - 5}px;background:#101015;border-radius:50%;flex-direction:column`,
+				ring,
+			)
+			part(score, "font-size:" + (small ? 14 : 17) + "px;font-weight:800;letter-spacing:-.5px", disk)
+			if (!small) part("/" + max, "font-size:10px;color:" + tone, disk)
+		} else {
+			const social = friends && !small
+			const flag = part(
+				"",
+				`background:${list ? "#ffbc82" : watched !== undefined ? "#a7eddc" : "#fff0c8"};color:#181419;flex-direction:column;padding:4px 5px 11px;margin-right:5px;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%)`,
+			)
+			if (!small)
+				part(list ? "SAVED" : watched !== undefined ? "SEEN" : provider, "font-size:10px;letter-spacing:.4px", flag)
+			part(score, "font-size:" + (small ? 14 : 18) + "px;letter-spacing:-.6px;margin:2px 0", flag)
+			if (social) part("♥ " + friends.toFixed(1), "font-size:11px;border-top:1px solid #0004;padding-top:3px", flag)
 		}
 	}
 	layouts.set(el, draw)
-	draw(150, 85)
+	draw(180, 100)
 }
