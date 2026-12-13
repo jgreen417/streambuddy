@@ -1,4 +1,4 @@
-// Playback overlay scenarios: the skip notices and the speed pill, driven on the real playback overlay bundle (no
+// Playback overlay scenarios: the skip notices and the time pill with its speed and sleep-timer menu, driven on the real playback overlay bundle (no
 // player fixture plays long enough to skip something, so the component's driver functions are called directly, as
 // e2e/visual/overlay.visual.ts does). Component captures are labelled component mode by the pipeline.
 import type { Page } from "@playwright/test"
@@ -13,11 +13,12 @@ const DEPENDENCIES = [
 ]
 const RATE = 1.5
 const PRESETS = [0.75, 1, 1.25, 1.5, 1.75, 2]
+const PARTS = ["Ends 9:45 pm", `${RATE}×`]
 
 type OverlayAction = { label: string; quiet?: boolean }
 type OverlayDriver = {
 	notice(text: string, actions: readonly OverlayAction[]): void
-	speed(rate: number, presets: number[]): void
+	time(parts: string[], speed: { rate: number; presets: number[] }): void
 }
 
 type NoticeState = { text: string; actions: readonly OverlayAction[] }
@@ -48,11 +49,11 @@ async function showNotice(page: Page, state: NoticeState): Promise<void> {
 	})
 }
 
-async function setSpeed(page: Page): Promise<void> {
+async function showTime(page: Page): Promise<void> {
 	await waitForOverlayDriver(page)
-	await page.evaluate((payload) => (window as unknown as OverlayDriver).speed(payload.rate, payload.presets), {
-		rate: RATE,
-		presets: PRESETS,
+	await page.evaluate((payload) => (window as unknown as OverlayDriver).time(payload.parts, payload.speed), {
+		parts: PARTS,
+		speed: { rate: RATE, presets: PRESETS },
 	})
 }
 
@@ -62,15 +63,15 @@ function noticeSettled(): boolean {
 	return !!notice && getComputedStyle(notice).opacity === "1"
 }
 
-/** The pill only shows on hover or focus, so its fade-in is part of the state under test too. */
-function speedOpenSettled(): boolean {
-	const speed = document.querySelector("[data-streambuddy=player]")?.shadowRoot?.querySelector(".speed")
-	return !!speed && getComputedStyle(speed).opacity === "1" && speed.classList.contains("open")
+/** The pill only shows with the player's controls, so its fade-in is part of the state under test too. */
+function timeOpenSettled(): boolean {
+	const time = document.querySelector("[data-streambuddy=player]")?.shadowRoot?.querySelector(".time")
+	return !!time && getComputedStyle(time).opacity === "1" && time.classList.contains("open")
 }
 
-function speedClosedSettled(): boolean {
-	const speed = document.querySelector("[data-streambuddy=player]")?.shadowRoot?.querySelector(".speed")
-	return !!speed && getComputedStyle(speed).opacity === "1" && !speed.classList.contains("open")
+function timeClosedSettled(): boolean {
+	const time = document.querySelector("[data-streambuddy=player]")?.shadowRoot?.querySelector(".time")
+	return !!time && getComputedStyle(time).opacity === "1" && !time.classList.contains("open")
 }
 
 async function assertNoticeReady(page: Page): Promise<void> {
@@ -79,10 +80,10 @@ async function assertNoticeReady(page: Page): Promise<void> {
 	await waitUntil(page, noticeSettled, "the notice to fade in")
 }
 
-async function assertSpeedReady(page: Page, open: boolean): Promise<void> {
+async function assertTimeReady(page: Page, open: boolean): Promise<void> {
 	await waitForPageReady(page)
-	await waitForVisible(page.locator(open ? ".speed.open" : ".speed"))
-	await waitUntil(page, open ? speedOpenSettled : speedClosedSettled, "the speed pill to fade in")
+	await waitForVisible(page.locator(open ? ".time.open .time-menu" : ".time"))
+	await waitUntil(page, open ? timeOpenSettled : timeClosedSettled, "the time pill to fade in")
 }
 
 async function verifyNotice(page: Page, expected: NoticeState): Promise<BehaviourResult> {
@@ -102,28 +103,27 @@ async function verifyNotice(page: Page, expected: NoticeState): Promise<Behaviou
 	return behaviourResult(checks, problems)
 }
 
-async function verifySpeed(page: Page, open: boolean): Promise<BehaviourResult> {
-	const speed = page.locator(".speed")
-	const checks = [open ? "presets open" : "presets closed", `current speed reads ${RATE}×`, "pressed preset"]
+async function verifyTime(page: Page, open: boolean): Promise<BehaviourResult> {
+	const time = page.locator(".time")
+	const checks = [open ? "menu open" : "menu closed", `pill reads ${PARTS.join(" · ")}`, "pressed preset", "stop times"]
 	const problems: string[] = []
-	const className = (await speed.getAttribute("class")) ?? ""
+	const className = (await time.getAttribute("class")) ?? ""
 	const isOpen = className.split(/\s+/).includes("open")
-	if (isOpen !== open) problems.push(`speed pill is ${isOpen ? "open" : "closed"}, want ${open ? "open" : "closed"}`)
-	const display = await speed.locator(".presets").evaluate((presets) => getComputedStyle(presets).display)
-	if ((display === "none") === open)
-		problems.push(`presets display is "${display}" with the pill ${open ? "open" : "closed"}`)
-	const value = ((await speed.locator(".value").textContent()) ?? "").trim()
-	if (value !== `${RATE}×`) problems.push(`speed value reads "${value}", want "${RATE}×"`)
+	if (isOpen !== open) problems.push(`time pill is ${isOpen ? "open" : "closed"}, want ${open ? "open" : "closed"}`)
+	const value = ((await time.locator(".value").textContent()) ?? "").trim()
+	if (value !== PARTS.join(" · ")) problems.push(`time pill reads "${value}", want "${PARTS.join(" · ")}"`)
 	if (open) {
-		const pressed = speed.locator('.presets button[aria-pressed="true"]')
+		const pressed = time.locator('.speeds button[aria-pressed="true"]')
 		const pressedCount = await pressed.count()
 		if (pressedCount !== 1) problems.push(`${pressedCount} pressed presets, want 1`)
 		else {
 			const pressedLabel = ((await pressed.textContent()) ?? "").trim()
 			if (pressedLabel !== `${RATE}×`) problems.push(`pressed preset is "${pressedLabel}", want "${RATE}×"`)
 		}
-		const expanded = await speed.locator(".value").getAttribute("aria-expanded")
-		if (expanded !== "true") problems.push(`speed toggle aria-expanded is "${expanded}", want "true"`)
+		const stopTimes = await time.locator(".time-menu .opt .at").count()
+		if (stopTimes !== 5) problems.push(`${stopTimes} sleep options show a stop time, want 5`)
+		const expanded = await time.locator(".value").getAttribute("aria-expanded")
+		if (expanded !== "true") problems.push(`time pill aria-expanded is "${expanded}", want "true"`)
 	}
 	return behaviourResult(checks, problems)
 }
@@ -163,7 +163,7 @@ function noticeScenario(options: {
 	}
 }
 
-function speedScenario(options: {
+function timeScenario(options: {
 	id: string
 	description: string
 	tags: string[]
@@ -180,21 +180,19 @@ function speedScenario(options: {
 		dependencies: DEPENDENCIES,
 		open: { kind: "component", component: "overlay" },
 		async setup({ page }) {
-			await setSpeed(page)
-			if (options.open) await page.locator(".speed .value").click()
-			else await page.locator(".speed").hover()
+			await showTime(page)
+			if (options.open) await page.locator(".time .value").click()
 		},
 		async assertReady({ page }) {
-			await assertSpeedReady(page, options.open)
+			await assertTimeReady(page, options.open)
 		},
 		async captureTarget(): Promise<CaptureTarget> {
-			// open presets may grow out of the pill's resting box, so the capture covers both
 			return options.open
-				? { kind: "element-union", selectors: [".speed", ".speed .presets"], margins: 16 }
-				: elementRegion(".speed", 16)
+				? { kind: "element-union", selectors: [".time", ".time-menu"], margins: 16 }
+				: elementRegion(".time", 16)
 		},
 		async verify({ page }) {
-			return verifySpeed(page, options.open)
+			return verifyTime(page, options.open)
 		},
 	}
 }
@@ -225,16 +223,16 @@ export const PLAYBACK_SCENARIOS: ScenarioDefinition[] = [
 		state: NOTICES.skipIntro,
 		hoverAction: "Undo",
 	}),
-	speedScenario({
-		id: "playback.speed.closed",
-		description: "Player overlay: the speed pill closed, showing the current speed only.",
-		tags: ["overlay", "speed", "closed"],
+	timeScenario({
+		id: "playback.time.closed",
+		description: "Player overlay: the time pill closed, showing when the film ends and the current speed.",
+		tags: ["overlay", "time", "closed"],
 		open: false,
 	}),
-	speedScenario({
-		id: "playback.speed.open",
-		description: "Player overlay: the speed pill open with its preset row and the current speed pressed.",
-		tags: ["overlay", "speed", "open"],
+	timeScenario({
+		id: "playback.time.open",
+		description: "Player overlay: the time pill's menu open with the speed presets, the current speed pressed, and each sleep option's stop time.",
+		tags: ["overlay", "time", "open"],
 		open: true,
 	}),
 ]

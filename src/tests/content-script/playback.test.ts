@@ -162,11 +162,78 @@ describe("playback engine", () => {
 		expect(video.currentTime).toBe(100)
 	})
 
-	it("shows when the title ends", () => {
-		const { tick } = setup()
+	it("shows when the title ends, and the speed once it isn't 1×", async () => {
+		const { tick, video, engine } = setup()
+		await engine.start()
 		tick()
-		expect(timeText()).toContain("Ends")
-		expect(timeText()).toContain("left")
+		expect(timeText()).toMatch(/^Ends \S+/)
+		expect(timeText()).not.toContain("×")
+		timeButton().click()
+		menuButton("1.5×")!.click()
+		expect(video.playbackRate).toBe(1.5)
+		tick()
+		expect(timeText()).toContain("1.5×")
+		engine.stop()
+	})
+	it("leaves the speed out of the menu where the player has its own", async () => {
+		const { tick, site, engine } = setup()
+		site.hasNativeSpeedControl = () => true
+		await engine.start()
+		tick()
+		timeButton().click()
+		expect(menuButton("1.5×")).toBeUndefined()
+		expect(menuButton("15 minutes")).toBeDefined()
+		engine.stop()
+	})
+	it("shows the time pill only while the player's own top bar is on screen", async () => {
+		const { tick, site, engine, video } = setup()
+		const back = document.createElement("button")
+		site.topBarAnchor = () => (back.isConnected ? back : null)
+		await engine.start()
+		// the pill follows the controls on the next frame
+		const pillShown = () => {
+			vi.advanceTimersByTime(20)
+			return !!shadow()?.querySelector(".time.show")
+		}
+		document.dispatchEvent(new Event("pointermove"))
+		tick()
+		expect(pillShown()).toBe(false)
+		document.body.append(back)
+		tick()
+		expect(pillShown()).toBe(true)
+		// the controls fade: gone with them, even with the pointer still moving
+		back.remove()
+		document.dispatchEvent(new Event("pointermove"))
+		tick()
+		expect(pillShown()).toBe(false)
+		// a top bar that stays up with nobody touching the page (the site's own timer failed) doesn't keep it
+		document.body.append(back)
+		vi.advanceTimersByTime(5000)
+		tick()
+		expect(pillShown()).toBe(false)
+		// while paused it stays with the controls
+		video.paused = true
+		tick()
+		expect(pillShown()).toBe(true)
+		engine.stop()
+	})
+	it("keeps the time pill up while paused where there's no top bar to follow", async () => {
+		const { tick, engine, video } = setup()
+		await engine.start()
+		const pillShown = () => {
+			vi.advanceTimersByTime(20)
+			return !!shadow()?.querySelector(".time.show")
+		}
+		document.dispatchEvent(new Event("pointermove"))
+		tick()
+		expect(pillShown()).toBe(true)
+		vi.advanceTimersByTime(3000)
+		tick()
+		expect(pillShown()).toBe(false)
+		video.paused = true
+		tick()
+		expect(pillShown()).toBe(true)
+		engine.stop()
 	})
 	it("lists each sleep option with the clock time it would stop", () => {
 		const now = new Date(2026, 0, 1, 20, 31).getTime()
@@ -319,6 +386,42 @@ describe("playback engine", () => {
 		noticeButton("Stop skipping")!.click()
 		expect(video.currentTime).toBe(185)
 		expect(browser.storage.sync.set).toHaveBeenCalledWith({ skipRules: { "the bear": ["intro"] } })
+	})
+
+	it("keeps a repeat skip notice short, with Undo but not the per-show choice again", () => {
+		const { tick, addButton, state, video } = setup()
+		addButton("intro", 185)
+		tick()
+		vi.advanceTimersByTime(800)
+		expect(noticeButton("Stop skipping")).toBeDefined()
+		state.episode = "ep2"
+		video.currentTime = 100
+		addButton("intro", 185)
+		tick()
+		vi.advanceTimersByTime(800)
+		expect(noticeText()).toContain("Skipped intro")
+		expect(noticeButton("Undo")).toBeDefined()
+		expect(noticeButton("Stop skipping")).toBeUndefined()
+		// another show gets the full notice
+		state.episode = "ep9"
+		state.show = "Severance"
+		video.currentTime = 100
+		addButton("intro", 185)
+		tick()
+		vi.advanceTimersByTime(800)
+		expect(noticeButton("Stop skipping")).toBeDefined()
+	})
+
+	it("announces a credits skip only the first time for a show", () => {
+		const { tick, addButton, state } = setup()
+		addButton("credits", 0)
+		tick()
+		state.episode = "ep2"
+		expect(noticeText()).toContain("Skipped credits")
+		vi.advanceTimersByTime(7000)
+		addButton("credits", 0)
+		tick()
+		expect(shadow()?.querySelector(".notice.show")).toBeNull()
 	})
 
 	it("announces a credits skip even when the next episode replaces the player", () => {

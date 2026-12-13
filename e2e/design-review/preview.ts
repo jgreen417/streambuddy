@@ -76,7 +76,7 @@ const PREVIEW_DRIVER = `(() => {
 			const badge = document.querySelector(".sb-card-rating")
 			if (badge instanceof HTMLElement) badge.focus()
 		} else if (ready === "overlay" && typeof window.notice === "function") {
-			window.notice("Skipped intro", [{ label: "Undo" }, { label: "Keep intros", quiet: true }])
+			window.notice("Skipped intro", [{ label: "Undo" }, { label: "Stop skipping", quiet: true }])
 		}
 	} catch (error) {
 		console.error("the component preview could not drive the component", error)

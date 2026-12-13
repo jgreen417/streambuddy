@@ -85,7 +85,15 @@ const OVERLAY_DRIVER = `
 	import { PlayerOverlay } from "@/playback/overlay"
 	const overlay = new PlayerOverlay(() => document.getElementById("player"))
 	window.notice = (text, actions) => overlay.showNotice(text, actions.map((action) => ({ ...action, run() {} })), 1e9)
-	window.speed = (rate, presets) => overlay.renderSpeed(rate, presets, () => {})
+	window.time = (parts, speed) => {
+		overlay.renderTime(parts, "Speed and sleep timer", () =>
+			overlay.openTimeMenu(
+				{ isEpisode: false, endsAt: Date.now() + 74 * 60_000, speed, stopAtEnd: false },
+				{ setSpeed() {}, setSleep() {}, setEnd() {}, cancel() {} },
+			),
+		)
+		overlay.showTime(true)
+	}
 	document.body.dataset.componentReady = "overlay"
 `
 

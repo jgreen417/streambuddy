@@ -449,7 +449,7 @@ const updateMode = (event: Event) => {
 						:model-value="speed === true"
 						:mixed="speed === 'mixed'"
 						label="Speed control"
-						description="Remembers your speed per service. Shift + < or > to adjust; Prime Video, HBO Max, Disney+, Crunchyroll and Tubi also get a speed pill."
+						description="Remembers your speed per service. Shift + < or > to adjust; on Prime Video, HBO Max, Disney+, Crunchyroll and Tubi the time pill’s menu has the speeds too."
 						@update:model-value="speed = $event"
 					/>
 					<PopupToggle
@@ -466,7 +466,7 @@ const updateMode = (event: Event) => {
 					<PopupToggle
 						v-model="settings.General.skipNotices"
 						label="Skip notices"
-						description="A short notice with Undo each time something is skipped."
+						description="A short notice when something is skipped, with Undo. Shorter after the first one for a show."
 					/>
 					<label class="sb-cutoff sb-cutoff-divided">
 						Wait before skipping

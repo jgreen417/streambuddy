@@ -38,7 +38,7 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 > • Optional automatic skipping of supported intro, recap and credits controls, with a notice and one-tap Undo
 > • Optional handling of "Still watching?" prompts; available controls vary by service and title
 > • "Keep intros" keeps a theme song you love; optionally hear episode 1's intro
-> • Speed that sticks: remembered per service and kept on the next episode, with Shift + < / > shortcuts and a speed pill on services whose own speed menu stops at 1x
+> • Speed that sticks: remembered per service and kept on the next episode, with Shift + < / > shortcuts, and speeds in the time pill on services whose own speed menu stops at 1x
 > • Optional pause after a few episodes autoplay in a row
 > • Hides Netflix's mobile-games rows, and optionally Prime titles that cost extra
 >
