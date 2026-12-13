@@ -319,6 +319,11 @@ export class PlayerOverlay {
 		menu.append(end)
 		this.time.append(menu)
 		this.timeMenu = menu
+		// centred under the pill, but kept inside the player where the pill sits near its edge
+		const player = this.host.getBoundingClientRect()
+		const box = menu.getBoundingClientRect()
+		const nudge = Math.max(player.left + 8 - box.left, Math.min(0, player.right - 8 - box.right))
+		if (nudge) menu.style.transform = `translateX(calc(-50% + ${Math.round(nudge)}px))`
 		this.time.classList.add("open")
 		this.timeValue?.setAttribute("aria-expanded", "true")
 		;(menu.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? menu.querySelector("button"))?.focus()

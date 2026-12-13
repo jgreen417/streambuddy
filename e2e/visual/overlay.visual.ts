@@ -100,3 +100,17 @@ test("player overlay: time pill menu with speed presets", async ({ page }) => {
 	await expect(menu.getByRole("button", { name: "1.5×" })).toBeFocused()
 	await expect(menu.getByRole("button", { name: "15 minutes" })).toBeVisible()
 })
+
+// a pill pushed to the right by a long title keeps its menu inside the player
+test("player overlay: menu stays inside the player at the right edge", async ({ page }) => {
+	const overlay = await player(page)
+	await page.evaluate(() => (window as unknown as Driver).menu(1, [0.75, 1, 1.25, 1.5, 1.75, 2]))
+	await page.evaluate(() => {
+		const layer = document.querySelector("[data-streambuddy=player]")!.shadowRoot!.querySelector<HTMLElement>(".layer")!
+		layer.style.setProperty("--top-bar-x", "1100px")
+		layer.style.setProperty("--top-bar-shift", "0")
+	})
+	await overlay.locator(".time .value").click()
+	const box = (await overlay.locator(".time-menu").boundingBox())!
+	expect(box.x + box.width).toBeLessThanOrEqual(1280 - 8)
+})
