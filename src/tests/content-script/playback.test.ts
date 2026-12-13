@@ -216,6 +216,24 @@ describe("playback engine", () => {
 		expect(pillShown()).toBe(true)
 		engine.stop()
 	})
+	it("keeps the time pill up while paused where there's no top bar to follow", async () => {
+		const { tick, engine, video } = setup()
+		await engine.start()
+		const pillShown = () => {
+			vi.advanceTimersByTime(20)
+			return !!shadow()?.querySelector(".time.show")
+		}
+		document.dispatchEvent(new Event("pointermove"))
+		tick()
+		expect(pillShown()).toBe(true)
+		vi.advanceTimersByTime(3000)
+		tick()
+		expect(pillShown()).toBe(false)
+		video.paused = true
+		tick()
+		expect(pillShown()).toBe(true)
+		engine.stop()
+	})
 	it("pauses when the sleep timer runs out", () => {
 		const { video, tick } = setup()
 		tick()

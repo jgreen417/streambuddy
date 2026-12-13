@@ -329,11 +329,11 @@ export class PlaybackEngine {
 		})
 	}
 	// The time pill comes and goes with the player's own controls: where the site has a top bar to follow, while that's
-	// on screen (and never past a few seconds without the pointer moving, unless paused); elsewhere, for a few seconds
-	// after the pointer moves.
+	// on screen (and never past a few seconds without the pointer moving, unless paused); elsewhere, while paused or for
+	// a few seconds after the pointer moves.
 	private controlsShowing(video: HTMLVideoElement) {
 		const since = Date.now() - this.lastPointer
-		if (!this.site.topBarAnchor) return since < POINTER_LINGER_MS
+		if (!this.site.topBarAnchor) return video.paused || since < POINTER_LINGER_MS
 		const recent = since < CONTROLS_LINGER_MS
 		const anchor = this.topBarAnchor
 		return !!anchor && isShown(anchor) && (recent || video.paused)
