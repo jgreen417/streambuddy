@@ -122,7 +122,7 @@ player overlay loads the same bundled file into its shadow root. Numbers in scor
   following each site's top bar (`topBarAnchor`), and starts past the site's title where centring would cover it. Its
   menu has the speed presets on players without their own speed menu, then the sleep timer. Skip notices sit bottom
   left, above every service's timeline (152px up): the first for a show in a tab offers "Keep intros" for 6s; later
-  ones are 3s with Undo only, and a repeat credits skip says nothing, since the next episode starting says it.
+  ones are 4s with Undo only, and a repeat credits skip says nothing, since the next episode starting says it.
 
 There is no rating panel on title or detail pages, by design.
 
