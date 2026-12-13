@@ -132,16 +132,10 @@ export async function expandAvailability(inspector: Locator): Promise<string> {
 		.locator(`${INSPECTOR_CONTENT} .availability, ${INSPECTOR_CONTENT} .where, ${INSPECTOR_CONTENT} .providers`)
 		.first()
 		.waitFor({ state: "visible", timeout: 8_000 })
-	// Wait for the provider rows to be painted, then read them. (The previous implementation queried a selector that
-	// does not exist and let a swallowed 30 s default timeout dominate the scenario's runtime.)
-	const providers = inspector.locator(`${INSPECTOR_CONTENT} .providers`)
-	try {
-		await providers.first().waitFor({ state: "attached", timeout: 10_000 })
-	} catch {
-		return ""
-	}
-	if ((await providers.count()) === 0) return ""
-	return ((await providers.first().textContent()) ?? "").replace(/\s+/g, " ").trim()
+	// The container is already visible during the lookup. Wait for a result, including empty and error states.
+	const providers = inspector.locator(`${INSPECTOR_CONTENT} .providers`).filter({ hasNotText: "Checking availability" })
+	await providers.first().waitFor({ state: "visible", timeout: 10_000 })
+	return availabilityText(inspector)
 }
 
 /** Opens the "Not this title?" correction flow and waits for its search view. */
