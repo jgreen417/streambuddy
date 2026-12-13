@@ -459,7 +459,7 @@ export class PlayerOverlay {
 
 export const formatRate = (rate: number) => (Number.isInteger(rate) ? String(rate) : rate.toFixed(2).replace(/0$/, ""))
 
-const CLOCK = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" })
+const CLOCK = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
 export const formatClock = (at: number) => CLOCK.format(new Date(at))
 
 export function formatSaved(seconds: number) {
