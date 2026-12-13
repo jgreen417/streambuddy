@@ -41,6 +41,7 @@
 		"visual:preview": "tsx e2e/design-review/cli.ts preview",
 		"visual:test": "vitest run --config e2e/design-review/vitest.config.ts",
 		"visual:verify": "tsx e2e/design-review/verify.ts",
+		"visual:inventory": "tsx e2e/design-review/inventory.ts",
 		"typecheck": "vue-tsc --noEmit",
 		"tokens": "tsx scripts/design-tokens.ts"
 	},

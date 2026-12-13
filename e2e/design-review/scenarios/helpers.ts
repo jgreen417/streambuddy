@@ -132,20 +132,16 @@ export async function expandAvailability(inspector: Locator): Promise<string> {
 		.locator(`${INSPECTOR_CONTENT} .availability, ${INSPECTOR_CONTENT} .where, ${INSPECTOR_CONTENT} .providers`)
 		.first()
 		.waitFor({ state: "visible", timeout: 8_000 })
-	await inspector
-		.locator(`${INSPECTOR_CONTENT} .providers`)
-		.first()
-		.waitFor({ state: "attached", timeout: 10_000 })
-		.catch(() => {})
-	return (
-		(await inspector
-			.locator(`${INSPECTOR_CONTENT} .avail`)
-			.first()
-			.textContent()
-			.catch(() => "")) ?? ""
-	)
-		.replace(/\s+/g, " ")
-		.trim()
+	// Wait for the provider rows to be painted, then read them. (The previous implementation queried a selector that
+	// does not exist and let a swallowed 30 s default timeout dominate the scenario's runtime.)
+	const providers = inspector.locator(`${INSPECTOR_CONTENT} .providers`)
+	try {
+		await providers.first().waitFor({ state: "attached", timeout: 10_000 })
+	} catch {
+		return ""
+	}
+	if ((await providers.count()) === 0) return ""
+	return ((await providers.first().textContent()) ?? "").replace(/\s+/g, " ").trim()
 }
 
 /** Opens the "Not this title?" correction flow and waits for its search view. */
@@ -287,7 +283,9 @@ export async function waitForCorrectionFocus(inspector: Locator, timeout = 3_000
 export async function waitForProfileLoaded(page: Page, timeout = DEFAULT_TIMEOUT): Promise<boolean> {
 	const marker = page
 		.locator(
-			`${BADGE_SELECTOR}[title*="You rated it"], ${BADGE_SELECTOR}[alt*="You rated it"], ${BADGE_SELECTOR}[title*="watchlist"], ${BADGE_SELECTOR}[alt*="watchlist"]`,
+			`${BADGE_SELECTOR}[title*="You rated it"], ${BADGE_SELECTOR}[alt*="You rated it"], ` +
+				`${BADGE_SELECTOR}[title*="watchlist"], ${BADGE_SELECTOR}[alt*="watchlist"], ` +
+				`${BADGE_SELECTOR}[title*="logged it"], ${BADGE_SELECTOR}[alt*="logged it"]`,
 		)
 		.first()
 	try {
@@ -295,5 +293,18 @@ export async function waitForProfileLoaded(page: Page, timeout = DEFAULT_TIMEOUT
 		return true
 	} catch {
 		return false
+	}
+}
+
+/**
+ * Deterministically waits until the seeded Letterboxd profile has been read by the page: the badge tooltip for a
+ * title in the fixture profile then carries the viewer's own state. If the first load raced the storage read, one
+ * fresh load recovers it, so a signed-in capture can never silently be a profile-less one.
+ */
+export async function ensureSeededProfile(page: Page, reload: () => Promise<void>): Promise<void> {
+	if (await waitForProfileLoaded(page, 8_000)) return
+	await reload()
+	if (!(await waitForProfileLoaded(page, 25_000))) {
+		throw new Error("the seeded Letterboxd profile never loaded; refusing to capture a profile-less page")
 	}
 }

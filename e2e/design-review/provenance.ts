@@ -229,4 +229,7 @@ export async function treeContentFingerprint(
 
 export const fixturesFingerprint = (): Promise<string> => treeContentFingerprint(FIXTURE_INPUT_PATHS)
 export const driverFingerprint = (): Promise<string> =>
-	treeContentFingerprint(DRIVER_INPUT_PATHS, (file) => file.includes("/tests/") || file.endsWith("/verify.ts"))
+	treeContentFingerprint(
+		DRIVER_INPUT_PATHS,
+		(file) => file.includes("/tests/") || file.endsWith("/verify.ts") || file.endsWith("/inventory.ts"),
+	)

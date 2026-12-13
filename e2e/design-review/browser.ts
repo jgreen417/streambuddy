@@ -3,7 +3,7 @@
 // page is opened according to the scenario's open kind, and the scenario's own setup/assertReady hooks put it in the
 // state under test. Component captures use the same driver on a plain page: they are always labelled "component" and
 // never claim to be an extension capture.
-import { chromium, type Browser, type BrowserContext, type Locator, type Page, type Route } from "@playwright/test"
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test"
 import { existsSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import path from "node:path"
@@ -54,9 +54,109 @@ interface SessionMeta {
 
 /** Per-session bookkeeping that the public ScenarioSession shape deliberately does not carry. */
 const sessionMeta = new WeakMap<ScenarioSession, SessionMeta>()
-/** Component captures launch their own plain browser; it is closed with the session. */
-const componentBrowsers = new WeakMap<ScenarioSession, Browser>()
+/** Component captures share one plain browser per process; each capture gets a fresh context. */
+let componentBrowser: Browser | undefined
 const closedSessions = new WeakSet<ScenarioSession>()
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Browser lifecycle reuse
+// ---------------------------------------------------------------------------------------------------------------------
+//
+// Launching Chromium with the extension and seeding it costs ~2-2.7 s per capture, which dominates a run. Captures
+// whose launch inputs are identical (same build, same seeded settings/profile, same route mode, same viewport) can
+// reuse a pooled persistent context: one context is launched once, then each capture gets a fresh page in it. The
+// extension's storage is already seeded for that key at launch and the scenarios that share a key read the same
+// seeded data, so rendering stays deterministic (verified by the same-source comparison in `visual:verify`).
+// Pooling is bounded (at most 4 idle contexts, cross-key LRU) and contexts are closed by drainBrowserPools().
+
+interface PooledExtension {
+	key: string
+	context: BrowserContext
+	profileDir: string
+	extensionId: string
+}
+
+const IDLE_CONTEXT_LIMIT = 4
+let idleContexts: PooledExtension[] = []
+/** Sessions running in a pooled context: closing such a session only closes its page and returns the context. */
+const pooledLeases = new WeakMap<ScenarioSession, PooledExtension>()
+
+function extensionPoolKey(options: {
+	extensionDir: string
+	scenario: ScenarioDefinition
+	viewport: ViewportName
+}): string {
+	const scenario = options.scenario
+	return JSON.stringify({
+		extensionDir: options.extensionDir,
+		viewport: options.viewport,
+		settings: scenario.settings ?? null,
+		signedIn: scenario.signedIn ?? null,
+		local: scenario.local ?? null,
+		seeds: scenario.seeds ?? null,
+		route: scenario.route ?? "default",
+	})
+}
+
+async function acquireExtensionContext(
+	options: { extensionDir: string; scenario: ScenarioDefinition; viewport: ViewportName; headless?: boolean },
+	openOptions: OpenOptions,
+	routeMode: RouteMode,
+): Promise<PooledExtension> {
+	const key = extensionPoolKey({
+		extensionDir: options.extensionDir,
+		scenario: options.scenario,
+		viewport: options.viewport,
+	})
+	const idleIndex = idleContexts.findIndex((entry) => entry.key === key)
+	if (idleIndex !== -1) {
+		const [entry] = idleContexts.splice(idleIndex, 1)
+		return entry
+	}
+	const launched = await launch({
+		...openOptions,
+		...(routeMode !== "default"
+			? { route: async (context: BrowserContext) => routeOverrideContext(context, routeMode) }
+			: {}),
+	})
+	await launched.context.addInitScript(NAME_HELPER)
+	const extensionId = contextExtensionId(launched.context)
+	if (!extensionId) {
+		await launched.context.close().catch(() => {})
+		await rm(launched.profileDir, { recursive: true, force: true }).catch(() => {})
+		throw new ReviewError(EXIT_INFRASTRUCTURE, "the extension loaded but its id could not be read")
+	}
+	return { key, context: launched.context, profileDir: launched.profileDir, extensionId }
+}
+
+async function closePooled(entry: PooledExtension): Promise<void> {
+	await entry.context.close().catch(() => {})
+	await rm(entry.profileDir, { recursive: true, force: true }).catch(() => {})
+}
+
+function releaseExtensionContext(entry: PooledExtension): void {
+	if (idleContexts.length >= IDLE_CONTEXT_LIMIT) {
+		const [oldest] = idleContexts.splice(0, 1)
+		if (oldest) void closePooled(oldest)
+	}
+	idleContexts.push(entry)
+}
+
+/** Closes every pooled browser/profile and the shared component browser. Called after a capture side finishes. */
+export async function drainBrowserPools(): Promise<void> {
+	const entries = idleContexts
+	idleContexts = []
+	await Promise.all(entries.map((entry) => closePooled(entry)))
+	if (componentBrowser) {
+		await componentBrowser.close().catch(() => {})
+		componentBrowser = undefined
+	}
+}
+
+/** Installs the boundary-override router on a context (same routing the non-pooled path used). */
+async function routeOverrideContext(context: BrowserContext, mode: RouteMode): Promise<void> {
+	await context.route(/^https?:\/\//, (route) => routeOverride(mode, route))
+}
 
 const noop = (): void => {}
 
@@ -152,10 +252,15 @@ export async function closeScenarioSession(session: ScenarioSession): Promise<vo
 	if (closedSessions.has(session)) return
 	closedSessions.add(session)
 	sessionMeta.delete(session)
-	const browser = componentBrowsers.get(session)
-	componentBrowsers.delete(session)
+	const pooled = pooledLeases.get(session)
+	pooledLeases.delete(session)
+	if (pooled) {
+		// The context stays alive for the next capture with the same key; only this capture's page is closed.
+		await session.page.close().catch(() => {})
+		releaseExtensionContext(pooled)
+		return
+	}
 	await session.context.close().catch(() => {})
-	if (browser) await browser.close().catch(() => {})
 	if (session.profileDir) await rm(session.profileDir, { recursive: true, force: true }).catch(() => {})
 }
 
@@ -177,12 +282,14 @@ function scenarioContextFor(session: ScenarioSession, scenario: ScenarioDefiniti
 /** The scenario's own hooks: interactions that reach the state under test, then semantic readiness. */
 async function runScenarioHooks(session: ScenarioSession, scenario: ScenarioDefinition): Promise<void> {
 	const context = scenarioContextFor(session, scenario)
+	const started = Date.now()
 	if (scenario.setup) {
 		session.interactions.push("setup")
 		await scenario.setup(context)
 	}
 	session.interactions.push("assert-ready")
 	await scenario.assertReady(context)
+	session.interactions.push(`hooks: ${Date.now() - started} ms`)
 }
 
 async function setFixedTime(page: Page, fixedTime: string | undefined, scenarioId: string): Promise<void> {
@@ -241,26 +348,21 @@ async function openExtensionScenario(options: {
 		seeds: scenario.seeds,
 		headless: options.headless ?? true,
 	}
-	if (routeMode !== "default") {
-		openOptions.route = async (context) => {
-			await context.route(/^https?:\/\//, (route) => routeOverride(routeMode, route))
-		}
-	}
-	let launched: { context: BrowserContext; profileDir: string }
+	const contextStarted = Date.now()
+	let pooled: PooledExtension
 	try {
-		launched = await launch(openOptions)
+		pooled = await acquireExtensionContext(
+			{ extensionDir, scenario, viewport: options.viewport, headless: options.headless },
+			openOptions,
+			routeMode,
+		)
 	} catch (error) {
-		throw infrastructureError(`could not launch Chromium with the extension for ${scenario.id}`, error)
+		throw infrastructureError(`could not launch or reuse Chromium with the extension for ${scenario.id}`, error)
 	}
-	const { context, profileDir } = launched
+	const { context, profileDir, extensionId } = pooled
 	try {
-		await context.addInitScript(NAME_HELPER)
-		const extensionId = contextExtensionId(context)
-		if (!extensionId) {
-			throw new ReviewError(EXIT_INFRASTRUCTURE, `the extension loaded for ${scenario.id} but its id could not be read`)
-		}
 		const page = await context.newPage()
-		const interactions: string[] = []
+		const interactions: string[] = [`context-ready: ${Date.now() - contextStarted} ms`]
 		const warnings: string[] = []
 		const session = makeSession({
 			page,
@@ -274,6 +376,8 @@ async function openExtensionScenario(options: {
 			interactions,
 			warnings,
 		})
+		pooledLeases.set(session, pooled)
+		const gotoStarted = Date.now()
 		if (open.kind === "site") {
 			await setFixedTime(page, open.fixedTime, scenario.id)
 			interactions.push(`open site ${open.url}`)
@@ -286,12 +390,18 @@ async function openExtensionScenario(options: {
 			await page.goto(`chrome-extension://${extensionId}/${path_}`, { waitUntil: "load", timeout: PAGE_LOAD_TIMEOUT })
 		}
 		await loaded(page).catch((error) => warnings.push(`the page did not fully settle: ${safeMessage(error, 200)}`))
+		interactions.push(`page-ready: ${Date.now() - gotoStarted} ms`)
 		return session
 	} catch (error) {
-		await context.close().catch(() => {})
-		await rm(profileDir, { recursive: true, force: true }).catch(() => {})
+		await releasePooledSessionPage(undefined, pooled)
 		throw infrastructureError(`could not open scenario ${scenario.id}`, error)
 	}
+}
+
+/** Closes a failed session's page (if one exists) and returns its pooled context to the idle pool. */
+async function releasePooledSessionPage(page: Page | undefined, pooled: PooledExtension): Promise<void> {
+	await page?.close().catch(() => {})
+	releaseExtensionContext(pooled)
 }
 
 /** Component captures: the real source bundled by components.ts on a plain page, in a plain Chromium. */
@@ -314,7 +424,8 @@ async function openComponentScenario(options: {
 	}
 	let browser: Browser
 	try {
-		browser = await chromium.launch({ headless: options.headless ?? true, timeout: LAUNCH_TIMEOUT })
+		componentBrowser ??= await chromium.launch({ headless: options.headless ?? true, timeout: LAUNCH_TIMEOUT })
+		browser = componentBrowser
 	} catch (error) {
 		throw infrastructureError(`could not launch Chromium for the ${definition.id} component`, error)
 	}
@@ -341,7 +452,7 @@ async function openComponentScenario(options: {
 			interactions,
 			warnings,
 		})
-		componentBrowsers.set(session, browser)
+		const gotoStarted = Date.now()
 		await setFixedTime(page, open.fixedTime, scenario.id)
 		interactions.push(`open component ${definition.id}`)
 		let bundle: string
@@ -355,9 +466,11 @@ async function openComponentScenario(options: {
 		await page.waitForSelector("body[data-component-ready]", { timeout: COMPONENT_READY_TIMEOUT })
 		await page.locator(definition.readySelector).first().waitFor({ state: "visible", timeout: DEFAULT_TIMEOUT })
 		await loaded(page).catch((error) => warnings.push(`the page did not fully settle: ${safeMessage(error, 200)}`))
+		interactions.push(`page-ready: ${Date.now() - gotoStarted} ms`)
 		return session
 	} catch (error) {
 		await browser.close().catch(() => {})
+		componentBrowser = undefined
 		throw infrastructureError(`could not open the ${definition.id} component`, error)
 	}
 }
@@ -408,39 +521,24 @@ interface Box {
 	height: number
 }
 
-/** Reads the locators' boxes until they stop changing, so the clip is not taken mid-layout. */
-async function stableBoxes(locators: Locator[], page: Page): Promise<Box[]> {
-	const deadline = Date.now() + DEFAULT_TIMEOUT
-	let previous = ""
-	for (;;) {
-		const boxes: Box[] = []
-		for (const locator of locators) {
-			const box = await locator.boundingBox()
-			if (!box)
-				throw new ReviewError(
-					EXIT_INVALID,
-					`the capture target has no bounding box: ${safeMessage(locator.toString(), 120)}`,
-				)
-			boxes.push({ x: box.x, y: box.y, width: box.width, height: box.height })
-		}
-		const current = JSON.stringify(boxes)
-		if (current === previous) return boxes
-		previous = current
-		if (Date.now() > deadline) return boxes
-		await page.waitForTimeout(120)
-	}
+interface DocumentBox {
+	x: number
+	y: number
+	width: number
+	height: number
 }
 
-/** The viewport-clamped region around the target elements, after scrolling them into view. */
-async function elementClip(session: ScenarioSession, selectors: string[], marginsOption?: number): Promise<Box> {
-	const margins = marginsOption ?? DEFAULT_MARGINS
-	if (!Number.isFinite(margins) || margins < 0) {
-		throw new ReviewError(EXIT_INVALID, `invalid capture margins: ${JSON.stringify(marginsOption)}`)
-	}
-	if (!selectors.length || selectors.some((selector) => !selector.trim())) {
-		throw new ReviewError(EXIT_INVALID, "a region capture needs at least one selector")
-	}
-	const page = session.page
+interface DocumentClip {
+	clip: Box
+	/** True when the target is larger than the page document itself, so even a beyond-viewport capture must clip. */
+	clippedToDocument: boolean
+}
+
+/** Reads the target elements' document-coordinate boxes until they stop changing, so the clip is not mid-layout. */
+async function stableDocumentBoxes(
+	page: Page,
+	selectors: string[],
+): Promise<{ boxes: DocumentBox[]; scrollWidth: number; scrollHeight: number }> {
 	const locators = selectors.map((selector) => page.locator(selector).first())
 	for (const [index, locator] of locators.entries()) {
 		try {
@@ -449,70 +547,113 @@ async function elementClip(session: ScenarioSession, selectors: string[], margin
 			throw new ReviewError(EXIT_INVALID, `the capture target ${JSON.stringify(selectors[index])} is not visible`)
 		}
 	}
-	await locators[0].scrollIntoViewIfNeeded()
-	const boxes = await stableBoxes(locators, page)
+	const measure = async () => {
+		const boxes: DocumentBox[] = []
+		for (const locator of locators) {
+			// locator.evaluate runs inside the element's own tree, so open shadow roots (the player overlay) resolve too
+			const box = await locator.evaluate((element) => {
+				const rect = element.getBoundingClientRect()
+				return { x: rect.x + window.scrollX, y: rect.y + window.scrollY, width: rect.width, height: rect.height }
+			})
+			boxes.push(box)
+		}
+		const pageSize = await page.evaluate(() => ({
+			scrollWidth: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0),
+			scrollHeight: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0),
+		}))
+		return { boxes, ...pageSize }
+	}
+	const deadline = Date.now() + DEFAULT_TIMEOUT
+	let previous = ""
+	for (;;) {
+		const measured = await measure()
+		const current = JSON.stringify(measured)
+		if (current === previous) return measured
+		previous = current
+		if (Date.now() > deadline) return measured
+		await page.waitForTimeout(60)
+	}
+}
+
+/**
+ * The document-coordinate region around the target elements, with margins. It is clamped only to the page document
+ * (nothing can be rendered outside it); it is deliberately *not* clamped to the viewport, because the capture below
+ * renders beyond the viewport. A target that genuinely exceeds the page is still reported, never silently cropped.
+ */
+async function documentClip(
+	session: ScenarioSession,
+	selectors: string[],
+	marginsOption?: number,
+): Promise<DocumentClip> {
+	const margins = marginsOption ?? DEFAULT_MARGINS
+	if (!Number.isFinite(margins) || margins < 0) {
+		throw new ReviewError(EXIT_INVALID, `invalid capture margins: ${JSON.stringify(marginsOption)}`)
+	}
+	if (!selectors.length || selectors.some((selector) => !selector.trim())) {
+		throw new ReviewError(EXIT_INVALID, "a region capture needs at least one selector")
+	}
+	const page = session.page
+	for (const selector of selectors) {
+		try {
+			await page.locator(selector).first().waitFor({ state: "visible", timeout: DEFAULT_TIMEOUT })
+		} catch {
+			throw new ReviewError(EXIT_INVALID, `the capture target ${JSON.stringify(selector)} is not visible`)
+		}
+	}
+	const { boxes, scrollWidth, scrollHeight } = await stableDocumentBoxes(page, selectors)
 	const left = Math.min(...boxes.map((box) => box.x))
 	const top = Math.min(...boxes.map((box) => box.y))
 	const right = Math.max(...boxes.map((box) => box.x + box.width))
 	const bottom = Math.max(...boxes.map((box) => box.y + box.height))
-	const viewport = page.viewportSize()
-	if (!viewport) throw new ReviewError(EXIT_INFRASTRUCTURE, "the capture page has no viewport size")
-	if (left < 0 || top < 0 || right > viewport.width || bottom > viewport.height) {
-		session.warnings.push(
-			`the capture target extends beyond the ${viewport.width}x${viewport.height} viewport; the region was clipped to it`,
-		)
+	const desired = {
+		x: Math.floor(left - margins),
+		y: Math.floor(top - margins),
+		width: Math.ceil(right + margins) - Math.floor(left - margins),
+		height: Math.ceil(bottom + margins) - Math.floor(top - margins),
 	}
-	const x = Math.max(0, Math.floor(left - margins))
-	const y = Math.max(0, Math.floor(top - margins))
-	const width = Math.min(viewport.width, Math.ceil(right + margins)) - x
-	const height = Math.min(viewport.height, Math.ceil(bottom + margins)) - y
-	if (width < 1 || height < 1) {
+	const x = Math.max(0, desired.x)
+	const y = Math.max(0, desired.y)
+	const clip = {
+		x,
+		y,
+		width: Math.min(scrollWidth, x + desired.width) - x,
+		height: Math.min(scrollHeight, y + desired.height) - y,
+	}
+	if (clip.width < 1 || clip.height < 1) {
 		throw new ReviewError(
 			EXIT_INVALID,
-			`the capture target ${JSON.stringify(selectors.join(" + "))} is outside the viewport`,
+			`the capture target ${JSON.stringify(selectors.join(" + "))} has no drawable size`,
 		)
 	}
-	return { x, y, width, height }
+	// Margins beyond the page edge are simply cut (there is no content there). A horizontal carousel row may be wider
+	// than the page on purpose (it scrolls), so clipping it at the page width is the intended capture; only content
+	// above/below the page document is a real capture limitation worth reporting.
+	const contentOutsideDocument = top < -0.5 || bottom > scrollHeight + 0.5
+	return { clip, clippedToDocument: contentOutsideDocument }
 }
 
-/**
- * Captures the scenario's region: the whole viewport, one element with margins, or the union of several elements.
- * Animations are disabled and the caret hidden for both sides of a run; an element capture is scrolled into view and
- * clamped to the viewport, so the PNG never contains an unpainted gutter.
- */
-export async function captureScenarioRegion(
-	session: ScenarioSession,
-	target: CaptureTarget,
-): Promise<{ png: Buffer; width: number; height: number }> {
-	const page = session.page
-	await loaded(page).catch((error) =>
-		session.warnings.push(`the page did not fully settle: ${safeMessage(error, 200)}`),
-	)
-	let clip: Box | undefined
-	if (target.kind === "element") {
-		clip = await elementClip(session, [target.selector], target.margins)
-		session.interactions.push(`capture element ${target.selector}`)
-	} else if (target.kind === "element-union") {
-		clip = await elementClip(session, target.selectors, target.margins)
-		session.interactions.push(`capture element-union ${target.selectors.join(" + ")}`)
-	} else {
-		session.interactions.push("capture page")
-	}
-	// A badge fades in over ~160 ms after it is placed; freeze at the drawn state (opacity 1) before measuring frames,
-	// otherwise one capture can catch a half-transparent badge and look like a real change.
+/** Freezes CSS animations/transitions and hides the caret (the CDP capture path has no Playwright options for these). */
+async function installFreezeStyle(page: Page): Promise<void> {
 	await page
-		.waitForFunction(
-			() => {
-				const badges = document.querySelectorAll(".sb-card-rating")
-				for (const badge of badges) if (getComputedStyle(badge).opacity !== "1") return false
-				return true
+		.evaluate(
+			([css, id]) => {
+				document.getElementById(id)?.remove()
+				const style = document.createElement("style")
+				style.id = id
+				style.textContent = css
+				document.head.append(style)
 			},
-			undefined,
-			{ timeout: 5_000 },
+			[FREEZE_CSS, FREEZE_STYLE_ID] as const,
 		)
 		.catch(() => {})
-	// Force fresh tiles: toggling visibility invalidates the page's raster so a screenshot cannot keep a stale
-	// half-composited frame, then let two frames be drawn. Bounded (two frames), not a sleep.
+}
+
+async function removeFreezeStyle(page: Page): Promise<void> {
+	await page.evaluate((id) => document.getElementById(id)?.remove(), FREEZE_STYLE_ID).catch(() => {})
+}
+
+/** A bounded repaint flush (no sleep): invalidate the raster, then let two frames be drawn. */
+async function forceRepaint(page: Page): Promise<void> {
 	await page
 		.evaluate(
 			() =>
@@ -527,27 +668,212 @@ export async function captureScenarioRegion(
 				}),
 		)
 		.catch(() => {})
-	const options = { animations: "disabled" as const, caret: "hide" as const }
-	const take = async () => (clip ? page.screenshot({ ...options, clip }) : page.screenshot(options))
-	// Some extension pages do an initial layout/render pass (markdown, route content) just after the load event; a
-	// first screenshot can catch a half-composed frame. Capture again until two consecutive frames are byte-identical
-	// (a settled frame) instead of sleeping, and warn honestly when the page never settles.
-	let png = await take()
-	let settled = false
-	for (let attempt = 0; attempt < 3; attempt++) {
-		const next = await take()
-		if (next.equals(png)) {
-			png = next
-			settled = true
-			break
-		}
-		png = next
+}
+
+/**
+ * Waits until every image intersecting the capture region is decoded. A beyond-viewport capture forces Chromium to
+ * paint offscreen content for the first time; without this the first frames differ as the artwork fades in, and the
+ * page looks like it never settled.
+ */
+async function decodeImagesInClip(page: Page, clip: Box): Promise<void> {
+	await page
+		.evaluate(async (box) => {
+			const images = Array.from(document.images).filter((image) => {
+				const rect = image.getBoundingClientRect()
+				const left = rect.x + window.scrollX
+				const top = rect.y + window.scrollY
+				return (
+					left < box.x + box.width && left + rect.width > box.x && top < box.y + box.height && top + rect.height > box.y
+				)
+			})
+			await Promise.all(
+				images.map((image) => (typeof image.decode === "function" ? image.decode().catch(() => undefined) : undefined)),
+			)
+		}, clip)
+		.catch(() => {})
+}
+
+/**
+ * Scrolls a document-coordinate region into the window and returns the viewport-relative clip Playwright can capture
+ * with a normal screenshot. Capturing through the viewport avoids `captureBeyondViewport`, which temporarily changes
+ * the layout viewport (innerHeight) and makes the first frames differ; regions taller/wider than the window fall back
+ * to the beyond-viewport path.
+ */
+async function fitRegionInViewport(page: Page, region: Box): Promise<Box | undefined> {
+	const viewport = page.viewportSize()
+	if (!viewport || region.height > viewport.height || region.width > viewport.width) return undefined
+	const targetScroll = await page.evaluate(
+		([regionTop, regionHeight, viewportHeight]) => {
+			const max = Math.max(0, document.documentElement.scrollHeight - viewportHeight)
+			const wanted = regionTop - Math.floor((viewportHeight - regionHeight) / 2)
+			return Math.max(0, Math.min(max, Math.round(wanted)))
+		},
+		[region.y, region.height, viewport.height] as const,
+	)
+	await page.evaluate((top) => window.scrollTo(0, top), targetScroll).catch(() => {})
+	await page
+		.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+		.catch(() => {})
+	const scrollY = await page.evaluate(() => window.scrollY)
+	const y = region.y - scrollY
+	if (y < -0.5 || y + region.height > viewport.height + 0.5) return undefined
+	return {
+		x: Math.max(0, region.x),
+		y: Math.max(0, y),
+		width: Math.min(viewport.width, region.width),
+		height: region.height,
 	}
-	if (!settled) session.warnings.push("the capture never settled: three consecutive screenshots differed")
-	const size = pngDimensions(png)
-	if (clip && (size.width !== clip.width || size.height !== clip.height)) {
+}
+
+const FREEZE_STYLE_ID = "sb-design-review-freeze-style"
+const FREEZE_CSS =
+	"*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;" +
+	"transition-duration:0s!important;transition-delay:0s!important;caret-color:transparent!important}"
+
+/**
+ * Captures the scenario's region: the whole viewport, one element with margins, or the union of several elements.
+ * Element regions are captured with CDP at document coordinates with `captureBeyondViewport`, so a region taller than
+ * the window (the Netflix episode list) is captured completely instead of cropped to the fold. Animations/transitions
+ * are frozen and the caret hidden identically for both sides; the capture is retried until two frames are identical.
+ */
+export async function captureScenarioRegion(
+	session: ScenarioSession,
+	target: CaptureTarget,
+): Promise<{ png: Buffer; width: number; height: number }> {
+	const page = session.page
+	await loaded(page).catch((error) =>
+		session.warnings.push(`the page did not fully settle: ${safeMessage(error, 200)}`),
+	)
+	let clip: DocumentClip | undefined
+	if (target.kind === "element") {
+		clip = await documentClip(session, [target.selector], target.margins)
+		session.interactions.push(`capture element ${target.selector}`)
+	} else if (target.kind === "element-union") {
+		clip = await documentClip(session, target.selectors, target.margins)
+		session.interactions.push(`capture element-union ${target.selectors.join(" + ")}`)
+	} else {
+		session.interactions.push("capture page")
+	}
+	if (clip) {
+		await installFreezeStyle(page)
+		await decodeImagesInClip(page, clip.clip)
+	}
+	// A badge fades in over ~160 ms after it is placed; freeze at the drawn state (opacity 1) before measuring frames,
+	// otherwise one capture can catch a half-transparent badge and look like a real change.
+	await page
+		.waitForFunction(
+			() => {
+				const badges = document.querySelectorAll(".sb-card-rating")
+				for (const badge of badges) if (getComputedStyle(badge).opacity !== "1") return false
+				return true
+			},
+			undefined,
+			{ timeout: 5_000 },
+		)
+		.catch(() => {})
+	// Force fresh tiles so a screenshot cannot keep a stale half-composited frame (bounded, two frames, no sleep).
+	await forceRepaint(page)
+
+	if (!clip) {
+		// Whole-viewport captures keep the browser's own viewport screenshot (animations disabled, caret hidden).
+		const options = { animations: "disabled" as const, caret: "hide" as const }
+		let png = await page.screenshot(options)
+		let settled = false
+		for (let attempt = 0; attempt < 3; attempt++) {
+			const next = await page.screenshot(options)
+			if (next.equals(png)) {
+				png = next
+				settled = true
+				break
+			}
+			png = next
+		}
+		if (!settled) session.warnings.push("the capture never settled: three consecutive screenshots differed")
+		const size = pngDimensions(png)
+		return { png, width: size.width, height: size.height }
+	}
+
+	// Prefer a normal viewport capture: scroll the region into the window so no beyond-viewport reflow is involved.
+	const viewportClip = await fitRegionInViewport(page, clip.clip)
+	if (viewportClip) {
+		const options = { animations: "disabled" as const, caret: "hide" as const }
+		let png = await page.screenshot({ ...options, clip: viewportClip })
+		let settled = false
+		for (let attempt = 0; attempt < 4; attempt++) {
+			const next = await page.screenshot({ ...options, clip: viewportClip })
+			if (next.equals(png)) {
+				png = next
+				settled = true
+				break
+			}
+			await forceRepaint(page)
+			png = next
+		}
+		await removeFreezeStyle(page)
+		if (!settled) session.warnings.push("the capture never settled: consecutive screenshots differed")
+		if (clip.clippedToDocument) {
+			session.warnings.push(
+				`the capture target extends beyond the page document (${clip.clip.width}x${clip.clip.height} captured); the region was clipped to the document`,
+			)
+		}
+		const size = pngDimensions(png)
+		if (Math.abs(size.width - viewportClip.width) > 1 || Math.abs(size.height - viewportClip.height) > 1) {
+			session.warnings.push(
+				`the screenshot is ${size.width}x${size.height}, not the requested ${viewportClip.width}x${viewportClip.height}`,
+			)
+		}
+		return { png, width: size.width, height: size.height }
+	}
+
+	// Larger than the window: capture beyond the viewport. Warm the layout viewport with one discarded capture (it
+	// changes innerHeight once), then require stable frames.
+	const cdp = await page.context().newCDPSession(page)
+	const take = async (): Promise<Buffer> => {
+		const result = (await cdp.send("Page.captureScreenshot", {
+			format: "png",
+			clip: { x: clip!.clip.x, y: clip!.clip.y, width: clip!.clip.width, height: clip!.clip.height, scale: 1 },
+			captureBeyondViewport: true,
+		})) as { data: string }
+		return Buffer.from(result.data, "base64")
+	}
+	let png: Buffer
+	let settled = false
+	try {
+		await take()
+		await page
+			.evaluate(
+				() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+			)
+			.catch(() => {})
+		png = await take()
+		for (let attempt = 0; attempt < 4; attempt++) {
+			const next = await take()
+			if (next.equals(png)) {
+				png = next
+				settled = true
+				break
+			}
+			await page
+				.evaluate(
+					() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+				)
+				.catch(() => {})
+			png = next
+		}
+	} finally {
+		await cdp.detach().catch(() => {})
+		await removeFreezeStyle(page)
+	}
+	if (!settled) session.warnings.push("the capture never settled: consecutive screenshots differed")
+	if (clip.clippedToDocument) {
 		session.warnings.push(
-			`the screenshot is ${size.width}x${size.height}, not the requested ${clip.width}x${clip.height}`,
+			`the capture target extends beyond the page document (${clip.clip.width}x${clip.clip.height} captured); the region was clipped to the document`,
+		)
+	}
+	const size = pngDimensions(png)
+	if (Math.abs(size.width - clip.clip.width) > 1 || Math.abs(size.height - clip.clip.height) > 1) {
+		session.warnings.push(
+			`the screenshot is ${size.width}x${size.height}, not the requested ${clip.clip.width}x${clip.clip.height}`,
 		)
 	}
 	return { png, width: size.width, height: size.height }

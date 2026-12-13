@@ -23,6 +23,7 @@ import {
 	waitForCount,
 	waitForPageReady,
 	waitUntil,
+	ensureSeededProfile,
 } from "./helpers"
 
 const NETFLIX_FIXTURE = "e2e/visual/fixtures/netflix.html"
@@ -114,6 +115,11 @@ type BadgeScenarioOptions = {
 	viewport?: ViewportName
 	settings?: ScenarioSettings
 	signedIn?: boolean
+	/**
+	 * Whether the seeded profile shows on this page's badges. False for captures where the setting deliberately hides
+	 * personal labels (IMDb-only ratings carry no "you" line), so readiness must not wait for a marker that never comes.
+	 */
+	expectProfile?: boolean
 	/** An interaction that puts the page into the state under test, after the badges are drawn. */
 	interact?: (page: Page) => Promise<void>
 	/** Behaviour checks beyond the badge count. */
@@ -138,11 +144,23 @@ function badgeScenario(options: BadgeScenarioOptions): ScenarioDefinition {
 			if (!options.interact) return
 			await waitForPageReady(context.page)
 			await waitForBadges(context.page, options.site.badges)
+			if (options.signedIn !== false && options.expectProfile !== false)
+				await ensureSeededProfile(context.page, async () => {
+					await context.page.reload({ waitUntil: "load" })
+					await waitForPageReady(context.page)
+					await waitForBadges(context.page, options.site.badges)
+				})
 			await options.interact(context.page)
 		},
 		async assertReady(context) {
 			await waitForPageReady(context.page)
 			await waitForBadges(context.page, options.site.badges)
+			if (options.signedIn !== false && options.expectProfile !== false)
+				await ensureSeededProfile(context.page, async () => {
+					await context.page.reload({ waitUntil: "load" })
+					await waitForPageReady(context.page)
+					await waitForBadges(context.page, options.site.badges)
+				})
 		},
 		async captureTarget() {
 			return options.target
@@ -444,6 +462,7 @@ export const BADGES_SCENARIOS: ScenarioDefinition[] = [
 				),
 			]
 		},
+		expectProfile: false,
 	}),
 	badgeScenario({
 		id: "netflix.badges.dim-low",

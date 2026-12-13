@@ -19,6 +19,7 @@ import { chromium } from "@playwright/test"
 import { PNG } from "pngjs"
 import { ensureExtensionBuild } from "./build"
 import { captureOne } from "./capture"
+import { drainBrowserPools } from "./browser"
 import { mapChangedToScopes } from "./changed"
 import { comparePngs } from "./diff"
 import {
@@ -468,6 +469,7 @@ async function main(): Promise<void> {
 			return "git worktree list clean, cache/worktrees empty"
 		})
 	} finally {
+		await drainBrowserPools().catch(() => {})
 		const coverage = {
 			scenarios: allScenarios().map((scenario) => ({
 				id: scenario.id,

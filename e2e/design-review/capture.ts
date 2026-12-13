@@ -1,6 +1,12 @@
 // Capture driver: runs the selected scenarios against one side's extension build and returns PNG buffers plus the
 // geometry/behaviour results. The same current scenario code drives every side; only the extension build differs.
-import { captureScenarioRegion, closeScenarioSession, openScenario, type ScenarioSession } from "./browser"
+import {
+	captureScenarioRegion,
+	closeScenarioSession,
+	drainBrowserPools,
+	openScenario,
+	type ScenarioSession,
+} from "./browser"
 import {
 	VIEWPORTS,
 	type CaptureMode,
@@ -168,5 +174,7 @@ export async function captureSelection(options: CaptureSideOptions): Promise<Cap
 		if (outcome.ok) captures.push(outcome.capture)
 		else failures.push(outcome.failure)
 	}
+	// One side's captures share pooled contexts; release them before the next side/run so browsers do not accumulate.
+	await drainBrowserPools()
 	return { captures, failures, ms: Date.now() - started }
 }

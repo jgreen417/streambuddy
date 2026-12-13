@@ -24,7 +24,7 @@ import {
 	siteFor,
 	textOf,
 	waitForBadges,
-	waitForProfileLoaded,
+	ensureSeededProfile,
 	waitForCorrectionFocus,
 	waitForVisible,
 } from "./helpers"
@@ -108,18 +108,10 @@ function inspectorScenario(spec: InspectorSpec): ScenarioDefinition {
 		async setup(context) {
 			await waitForBadges(context.page, NETFLIX.badges)
 			if (spec.signedIn !== false) {
-				// The extension reads the seeded profile asynchronously. Very occasionally a page starts before that
-				// read lands; one fresh load recovers it deterministically instead of producing a profile-less capture.
-				let loaded = await waitForProfileLoaded(context.page, 12_000)
-				for (let reload = 0; !loaded && reload < 2; reload++) {
-					context.log("profile was not loaded; reloading the page")
+				await ensureSeededProfile(context.page, async () => {
 					await context.page.reload({ waitUntil: "load" })
 					await waitForBadges(context.page, NETFLIX.badges)
-					loaded = await waitForProfileLoaded(context.page, 25_000)
-				}
-				if (!loaded) {
-					throw new Error("the seeded Letterboxd profile never loaded; refusing to capture a profile-less inspector")
-				}
+				})
 			}
 			const badge = pickBadge(context.page)
 			const { inspector } = await openInspector(context.page, { badge })
