@@ -123,6 +123,15 @@ const noticeText = () =>
 const shadow = () => document.querySelector("[data-streambuddy]")?.shadowRoot
 const timeText = () => shadow()?.querySelector(".time")?.textContent ?? ""
 const timeButton = () => shadow()!.querySelector<HTMLButtonElement>(".time .value")!
+const speedValue = () => shadow()!.querySelector<HTMLButtonElement>(".speed .value")!
+const speedButtons = () =>
+	Array.from(shadow()!.querySelectorAll<HTMLButtonElement>(".speed .presets button")).map(
+		(button) => button.textContent,
+	)
+const speedButton = (label: string) =>
+	Array.from(shadow()!.querySelectorAll<HTMLButtonElement>(".speed .presets button")).find(
+		(button) => button.textContent === label,
+	)
 const menuButton = (label: string) =>
 	Array.from(shadow()!.querySelectorAll<HTMLButtonElement>(".time-menu button")).find((button) =>
 		button.textContent?.includes(label),
@@ -162,30 +171,54 @@ describe("playback engine", () => {
 		expect(video.currentTime).toBe(100)
 	})
 
-	it("shows when the title ends, and the speed once it isn't 1×", async () => {
+	it("shows when the title ends, with no speed in the time pill", async () => {
+		const { tick, engine } = setup()
+		await engine.start()
+		tick()
+		expect(timeText()).toMatch(/^Ends \d+:\d\d [ap]m$/)
+		timeButton().click()
+		expect(shadow()!.querySelector(".time-menu")!.getAttribute("aria-label")).toBe("Sleep timer")
+		expect(menuButton("1.5×")).toBeUndefined()
+		expect(shadow()!.querySelectorAll(".time-menu .opt")).toHaveLength(5)
+		engine.stop()
+	})
+	it("picks a speed from the speed pill's presets", async () => {
 		const { tick, video, engine } = setup()
 		await engine.start()
 		tick()
-		expect(timeText()).toMatch(/^Ends \S+/)
-		expect(timeText()).not.toContain("×")
-		timeButton().click()
-		menuButton("1.5×")!.click()
+		expect(speedValue().textContent).toBe("1×")
+		speedValue().click()
+		expect(shadow()!.querySelector(".speed.open")).not.toBeNull()
+		expect(speedButtons()).toEqual(["0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×", "×"])
+		expect(shadow()!.activeElement?.textContent).toBe("1×")
+		speedButton("1.5×")!.click()
 		expect(video.playbackRate).toBe(1.5)
-		tick()
-		expect(timeText()).toContain("1.5×")
+		expect(speedValue().textContent).toBe("1.5×")
+		expect(speedButton("1.5×")!.getAttribute("aria-pressed")).toBe("true")
+		expect(timeText()).not.toContain("×")
 		engine.stop()
 	})
-	it("leaves the speed out of the menu where the player has its own", async () => {
+	it("closes the speed presets on Escape and returns focus to the speed", async () => {
+		const { tick, engine } = setup()
+		await engine.start()
+		tick()
+		speedValue().click()
+		shadow()!.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+		expect(shadow()!.querySelector(".speed.open")).toBeNull()
+		expect(shadow()!.activeElement).toBe(speedValue())
+		expect(speedValue().getAttribute("aria-expanded")).toBe("false")
+		engine.stop()
+	})
+	it("leaves out the speed pill where the player has its own speed menu", async () => {
 		const { tick, site, engine } = setup()
 		site.hasNativeSpeedControl = () => true
 		await engine.start()
 		tick()
-		timeButton().click()
-		expect(menuButton("1.5×")).toBeUndefined()
-		expect(menuButton("15 minutes")).toBeDefined()
+		expect(shadow()!.querySelector(".speed")).toBeNull()
+		expect(timeText()).toContain("Ends")
 		engine.stop()
 	})
-	it("shows the time pill only while the player's own top bar is on screen", async () => {
+	it("shows the speed and time pills only while the player's own top bar is on screen", async () => {
 		const { tick, site, engine, video } = setup()
 		const back = document.createElement("button")
 		site.topBarAnchor = () => (back.isConnected ? back : null)
@@ -193,7 +226,9 @@ describe("playback engine", () => {
 		// the pill follows the controls on the next frame
 		const pillShown = () => {
 			vi.advanceTimersByTime(20)
-			return !!shadow()?.querySelector(".time.show")
+			const shown = !!shadow()?.querySelector(".time.show")
+			expect(!!shadow()?.querySelector(".speed.show")).toBe(shown)
+			return shown
 		}
 		document.dispatchEvent(new Event("pointermove"))
 		tick()
@@ -217,12 +252,14 @@ describe("playback engine", () => {
 		expect(pillShown()).toBe(true)
 		engine.stop()
 	})
-	it("keeps the time pill up while paused where there's no top bar to follow", async () => {
+	it("keeps the speed and time pills up while paused where there's no top bar to follow", async () => {
 		const { tick, engine, video } = setup()
 		await engine.start()
 		const pillShown = () => {
 			vi.advanceTimersByTime(20)
-			return !!shadow()?.querySelector(".time.show")
+			const shown = !!shadow()?.querySelector(".time.show")
+			expect(!!shadow()?.querySelector(".speed.show")).toBe(shown)
+			return shown
 		}
 		document.dispatchEvent(new Event("pointermove"))
 		tick()
