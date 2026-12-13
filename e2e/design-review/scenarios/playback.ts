@@ -14,6 +14,8 @@ const DEPENDENCIES = [
 const RATE = 1.5
 const PRESETS = [0.75, 1, 1.25, 1.5, 1.75, 2]
 const PARTS = ["Ends 9:45 pm"]
+/** The sleep menu's stop times count from Date.now(), so the overlay captures run on a fixed clock. */
+const OVERLAY = { kind: "component", component: "overlay", fixedTime: "2026-10-14T20:00:00Z" } as const
 
 type OverlayAction = { label: string; quiet?: boolean }
 type OverlayDriver = {
@@ -189,7 +191,7 @@ function noticeScenario(options: {
 		tags: options.tags,
 		viewports: ["desktop"],
 		dependencies: DEPENDENCIES,
-		open: { kind: "component", component: "overlay" },
+		open: OVERLAY,
 		async setup({ page }) {
 			await showNotice(page, options.state)
 			if (options.hoverAction) {
@@ -223,7 +225,7 @@ function speedScenario(options: {
 		tags: options.tags,
 		viewports: ["desktop"],
 		dependencies: DEPENDENCIES,
-		open: { kind: "component", component: "overlay" },
+		open: OVERLAY,
 		async setup({ page }) {
 			await showControls(page)
 			if (options.open) await page.locator(".speed .value").click()
@@ -253,7 +255,7 @@ function timeScenario(options: { id: string; description: string; tags: string[]
 		tags: options.tags,
 		viewports: ["desktop"],
 		dependencies: DEPENDENCIES,
-		open: { kind: "component", component: "overlay" },
+		open: OVERLAY,
 		async setup({ page }) {
 			await showControls(page)
 			if (options.open) await page.locator(".time .value").click()
