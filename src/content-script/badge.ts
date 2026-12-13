@@ -1,3 +1,4 @@
+import { fitStudy, studyBadge } from "./badge-study"
 // The rating badge on a card: drawn from a looked-up rating and the badge settings, then fitted into a corner of
 // the card's artwork
 import { blur, color, ease, font, friendColors as FRIEND_DOT_COLORS, shadow } from "@/design/tokens"
@@ -264,6 +265,7 @@ export function fitBadgeToCorner(div: HTMLElement, host: HTMLElement, corner: Ba
 	const badgeRadius = Math.max(radius - BADGE_INSET_PX, 2)
 	div.style.borderRadius = `${badgeRadius}px`
 	div.style.setProperty("--sb-pill-r", `${Math.max(badgeRadius - BADGE_PAD_PX, 2)}px`)
+	fitStudy(div, art?.rect ?? host.getBoundingClientRect())
 }
 // lifts the badges drawn inside root that sit lower than raise
 export function raiseBadges(root: ParentNode, raise: number) {
@@ -348,6 +350,15 @@ export function renderBadge(data: MovieInfo, { general, look, personal, position
 	look.apply(div)
 	requestAnimationFrame(() => Object.assign(div.style, { opacity: "1", transform: "none" }))
 	fillBadge(div, data, general, personal)
+	const detailed = general.badgeDetail !== "score"
+	studyBadge(
+		div,
+		div.firstElementChild?.textContent ?? "",
+		data.source,
+		detailed && general.friendsRatings ? data.friends_rating : undefined,
+		detailed ? personal.watched : undefined,
+		detailed && personal.watchlist,
+	)
 	div.setAttribute(
 		"alt",
 		"Filtered title: " +
