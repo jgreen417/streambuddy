@@ -242,8 +242,6 @@ export const space = {
 	edge: "14px",
 	// from a group's border to its content
 	inset: "12px",
-	// above the credits card's content
-	card: "18px",
 } as const
 
 // backdrop-filter values for the smoked glass

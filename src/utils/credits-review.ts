@@ -16,7 +16,8 @@ export type ReviewViewer = {
 
 type ReviewState = "friends" | "nobody" | "logged" | "unlinked" | "plain"
 
-const FRIENDS_IN_CARD = 3
+const FRIENDS_IN_CARD = 4
+const FACES_IN_PILL = 3
 
 // How long the credits probably run, in seconds, when the service doesn't say: about 7% of the runtime, between 3 and
 // 10 minutes (around 8 minutes for a 2-hour film). It errs a little early; the pill stays collapsed, so showing
@@ -104,6 +105,37 @@ function stars(rating: number) {
 	if (half) span.append(el("i", "sb-review-half", "★"))
 	if (empty) span.append(el("s", "", empty))
 	return span
+}
+
+const CHEVRON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+
+// The friends' ratings fold behind a disclosure that keeps their faces in view while folded. Its open state lives on
+// the button's aria-expanded; the section's hidden attribute follows it.
+function friendsFold(section: HTMLElement, shown: { name: string }[], count: string) {
+	const fold = el("button", "sb-review-fold")
+	fold.type = "button"
+	fold.setAttribute("aria-controls", section.id)
+	const setOpen = (open: boolean) => {
+		fold.setAttribute("aria-expanded", String(open))
+		section.hidden = !open
+		fold.replaceChildren()
+		if (!open) {
+			const stack = el("span", "sb-review-stack")
+			stack.setAttribute("role", "img")
+			stack.setAttribute("aria-label", shown.map((friend) => friend.name).join(", "))
+			for (const friend of shown) {
+				const dot = el("i", "", friend.name.slice(0, 1).toUpperCase())
+				dot.style.background = faceColor(friend.name)
+				stack.append(dot)
+			}
+			fold.append(stack)
+		}
+		fold.append(open ? "Hide ratings" : `See all ${count}`)
+		fold.insertAdjacentHTML("beforeend", CHEVRON)
+	}
+	setOpen(false)
+	fold.addEventListener("click", () => setOpen(fold.getAttribute("aria-expanded") !== "true"))
+	return fold
 }
 
 function link(className: string, href: string, text: string) {
@@ -204,17 +236,25 @@ export class CreditsRatingPrompt {
 
 		const section = el("div", "sb-review-section")
 		if (state === "friends") {
-			for (const friend of friends.slice(0, FRIENDS_IN_CARD)) {
+			const shown = friends.slice(0, FRIENDS_IN_CARD)
+			for (const friend of shown) {
 				const row = el("div", "sb-review-friend")
 				row.append(face(friend.name), el("span", "sb-review-name", friend.name), stars(friend.rating))
 				section.append(row)
 			}
 			const count = `${friendsCount} ${friendsCount == 1 ? "friend" : "friends"}`
-			if (slug)
-				section.append(
-					link("sb-review-more", `https://letterboxd.com/${viewer.username}/friends/film/${slug}/`, `See all ${count}`),
-				)
-			else if (friendsCount > FRIENDS_IN_CARD) section.append(el("span", "sb-review-more", `${count} rated it`))
+			// the rest of the list lives on Letterboxd
+			if (friendsCount > shown.length) {
+				if (slug)
+					section.append(
+						link("sb-review-more", `https://letterboxd.com/${viewer.username}/friends/film/${slug}/`, `See all ${count}`),
+					)
+				else section.append(el("span", "sb-review-more", `${count} rated it`))
+			}
+			if (shown.length) {
+				section.id = `sb-review-friends-${data.id}`
+				inner.append(friendsFold(section, shown, count))
+			}
 		} else {
 			const line = el("div", "sb-review-average")
 			if (score) line.append(scorePill(data.source, score))
@@ -280,7 +320,7 @@ export class CreditsRatingPrompt {
 		toggle.append(text)
 		if (state === "friends") {
 			const faces = el("span", "sb-review-faces")
-			friends.slice(0, 3).forEach((friend) => faces.append(face(friend.name)))
+			friends.slice(0, FACES_IN_PILL).forEach((friend) => faces.append(face(friend.name)))
 			toggle.append(faces)
 		}
 		// logged and unlinked pills need the room for their button; the card shows the score
