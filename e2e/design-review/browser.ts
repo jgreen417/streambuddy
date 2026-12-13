@@ -54,8 +54,9 @@ interface SessionMeta {
 
 /** Per-session bookkeeping that the public ScenarioSession shape deliberately does not carry. */
 const sessionMeta = new WeakMap<ScenarioSession, SessionMeta>()
-/** Component captures share one plain browser per process; each capture gets a fresh context. */
-let componentBrowser: Browser | undefined
+/** Component captures share one plain browser per process; each capture gets a fresh context. Concurrent captures
+ * share the launch itself, so only one browser is ever started. */
+let componentBrowser: Promise<Browser> | undefined
 const closedSessions = new WeakSet<ScenarioSession>()
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -147,10 +148,9 @@ export async function drainBrowserPools(): Promise<void> {
 	const entries = idleContexts
 	idleContexts = []
 	await Promise.all(entries.map((entry) => closePooled(entry)))
-	if (componentBrowser) {
-		await componentBrowser.close().catch(() => {})
-		componentBrowser = undefined
-	}
+	const launched = componentBrowser
+	componentBrowser = undefined
+	if (launched) await launched.then((browser) => browser.close()).catch(() => {})
 }
 
 /** Installs the boundary-override router on a context (same routing the non-pooled path used). */
@@ -422,15 +422,17 @@ async function openComponentScenario(options: {
 	} catch (error) {
 		throw new ReviewError(EXIT_INVALID, `scenario ${scenario.id} names an unknown component: ${safeMessage(error)}`)
 	}
+	const launch = (componentBrowser ??= chromium.launch({ headless: options.headless ?? true, timeout: LAUNCH_TIMEOUT }))
 	let browser: Browser
 	try {
-		componentBrowser ??= await chromium.launch({ headless: options.headless ?? true, timeout: LAUNCH_TIMEOUT })
-		browser = componentBrowser
+		browser = await launch
 	} catch (error) {
+		if (componentBrowser === launch) componentBrowser = undefined
 		throw infrastructureError(`could not launch Chromium for the ${definition.id} component`, error)
 	}
+	let context: BrowserContext | undefined
 	try {
-		const context = await browser.newContext({
+		context = await browser.newContext({
 			viewport,
 			deviceScaleFactor: 1,
 			locale: "en-US",
@@ -469,8 +471,7 @@ async function openComponentScenario(options: {
 		interactions.push(`page-ready: ${Date.now() - gotoStarted} ms`)
 		return session
 	} catch (error) {
-		await browser.close().catch(() => {})
-		componentBrowser = undefined
+		await context?.close().catch(() => {})
 		throw infrastructureError(`could not open the ${definition.id} component`, error)
 	}
 }
