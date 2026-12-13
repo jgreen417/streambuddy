@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 
-// The player overlay (skip notices and the time pill with its speed and sleep-timer menu) on a plain page: no fixture plays a video long enough to skip
-// something, so overlay.ts is bundled on its own and driven directly. The font is inlined, as the extension bundles it.
+// The player overlay (skip notices, the speed pill and the time pill with its sleep-timer menu) on a plain page: no
+// fixture plays a video long enough to skip something, so overlay.ts is bundled on its own and driven directly. The font is inlined, as the extension bundles it.
 const SRC = path.resolve(import.meta.dirname, "../../src")
 const NOTICES = [
 	{
@@ -26,11 +26,12 @@ test.beforeAll(async () => {
 				import { PlayerOverlay } from "@/playback/overlay"
 				const overlay = new PlayerOverlay(() => document.getElementById("player"))
 				window.notice = (text, actions) => overlay.showNotice(text, actions.map((action) => ({ ...action, run() {} })), 1e9)
-				window.menu = (rate, presets) => {
-					overlay.renderTime(["Ends 9:41 PM"], "Speed and sleep timer", () =>
-						overlay.openTimeMenu({ isEpisode: true, speed: { rate, presets }, stopAtEnd: false },
-							{ setSpeed() {}, setSleep() {}, setEnd() {}, cancel() {} }))
-					overlay.showTime(true)
+				window.controls = (rate, presets) => {
+					overlay.renderSpeed(rate, presets, () => {})
+					overlay.renderTime(["Ends 9:41 pm"], () =>
+						overlay.openTimeMenu({ isEpisode: true, endsAt: Date.now() + 60 * 60_000, stopAtEnd: false },
+							{ setSleep() {}, setEnd() {}, cancel() {} }))
+					overlay.showControls(true)
 				}
 			`,
 			resolveDir: SRC,
@@ -65,7 +66,7 @@ test.beforeAll(async () => {
 // what the bundle puts on window to drive the overlay
 type Driver = {
 	notice: (text: string, actions: readonly { label: string; quiet?: boolean }[]) => void
-	menu: (rate: number, presets: number[]) => void
+	controls: (rate: number, presets: number[]) => void
 }
 
 async function player(page: Page) {
@@ -90,21 +91,36 @@ for (const { name, text, actions } of NOTICES)
 		await expect(notice).not.toContainText("saved")
 	})
 
-test("player overlay: time pill menu with speed presets", async ({ page }) => {
+test("player overlay: speed pill, open", async ({ page }) => {
 	const overlay = await player(page)
-	await page.evaluate(() => (window as unknown as Driver).menu(1.5, [0.75, 1, 1.25, 1.5, 1.75, 2]))
+	await page.evaluate(() => (window as unknown as Driver).controls(1.5, [0.75, 1, 1.25, 1.5, 1.75, 2]))
+	const speed = overlay.locator(".speed")
+	const sleepX = async () => (await overlay.locator(".time").boundingBox())!.x
+	const before = await sleepX()
+	await speed.locator(".value").click()
+	await expect(speed).toHaveClass(/open/)
+	await expect(speed.locator(".presets").getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true")
+	expect(Math.abs((await sleepX()) - before)).toBeLessThanOrEqual(0.5)
+	await page.keyboard.press("Escape")
+	await expect(speed).not.toHaveClass(/open/)
+	await expect(speed.locator(".value")).toBeFocused()
+})
+
+test("player overlay: time pill menu holds the sleep timer only", async ({ page }) => {
+	const overlay = await player(page)
+	await page.evaluate(() => (window as unknown as Driver).controls(1.5, [0.75, 1, 1.25, 1.5, 1.75, 2]))
 	await overlay.locator(".time .value").click()
 	const menu = overlay.locator(".time-menu")
 	await expect(menu).toBeVisible()
-	await expect(menu.getByRole("button", { name: "1.5×" })).toHaveAttribute("aria-pressed", "true")
-	await expect(menu.getByRole("button", { name: "1.5×" })).toBeFocused()
-	await expect(menu.getByRole("button", { name: "15 minutes" })).toBeVisible()
+	await expect(menu.getByRole("button", { name: "1.5×" })).toHaveCount(0)
+	await expect(menu.locator(".opt .at")).toHaveCount(5)
+	await expect(menu.getByRole("button", { name: /15 minutes/ })).toBeFocused()
 })
 
 // a pill pushed to the right by a long title keeps its menu inside the player
 test("player overlay: menu stays inside the player at the right edge", async ({ page }) => {
 	const overlay = await player(page)
-	await page.evaluate(() => (window as unknown as Driver).menu(1, [0.75, 1, 1.25, 1.5, 1.75, 2]))
+	await page.evaluate(() => (window as unknown as Driver).controls(1, [0.75, 1, 1.25, 1.5, 1.75, 2]))
 	await page.evaluate(() => {
 		const layer = document.querySelector("[data-streambuddy=player]")!.shadowRoot!.querySelector<HTMLElement>(".layer")!
 		layer.style.setProperty("--top-bar-x", "1100px")
