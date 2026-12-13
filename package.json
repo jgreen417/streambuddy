@@ -27,6 +27,9 @@
 		"sites:check": "tsx e2e/sites/check.ts",
 		"sites:report": "tsx e2e/sites/report.ts",
 		"sites:workbench": "tsx e2e/sites/workbench.ts",
+		"lab": "tsx dev/visual-lab/cli.ts",
+		"lab:test": "vitest run dev/visual-lab",
+		"lab:verify": "tsx dev/visual-lab/verify.ts",
 		"typecheck": "vue-tsc --noEmit",
 		"tokens": "tsx scripts/design-tokens.ts"
 	},

@@ -39,6 +39,9 @@ release/
 
 # local tooling
 preview/
+
+# visual lab: screenshots and scratch profiles, never committed
+dev/.lab/
 .claude/
 *.tsbuildinfo
 

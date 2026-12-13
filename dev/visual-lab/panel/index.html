@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1"
+		/>
+		<title>StreamBuddy Visual Lab</title>
+		<link
+			rel="stylesheet"
+			href="/panel.css"
+		/>
+	</head>
+	<body>
+		<a
+			class="skip-link"
+			href="#states-heading"
+		>
+			Skip to the state library
+		</a>
+
+		<header class="topbar">
+			<div class="topbar__identity">
+				<span
+					class="brand-mark"
+					aria-hidden="true"
+				>
+					SB
+				</span>
+				<div>
+					<h1 class="topbar__title">StreamBuddy Visual Lab</h1>
+					<p class="topbar__subtitle">
+						Open a saved Netflix, Prime Video or Max page in Chromium with the real built extension. Switch viewport,
+						ratings and badge settings, reload, rebuild and screenshot without touching the live services.
+					</p>
+				</div>
+			</div>
+			<div class="topbar__meta">
+				<div class="pill-row">
+					<span
+						class="pill"
+						id="session-pill"
+						data-phase="idle"
+						role="status"
+					>
+						session: idle
+					</span>
+					<span
+						class="pill pill--build"
+						id="build-pill"
+						data-phase="idle"
+						role="status"
+					>
+						build: idle
+					</span>
+				</div>
+				<p class="captures-path">
+					<span class="captures-path__label">captures</span>
+					<code
+						class="mono muted"
+						id="captures-dir"
+					>
+						no captures directory configured
+					</code>
+				</p>
+			</div>
+		</header>
+
+		<p
+			class="toast"
+			id="toast"
+			role="status"
+			aria-live="polite"
+			hidden
+		></p>
+
+		<main class="layout">
+			<section
+				class="panel panel--library"
+				aria-labelledby="states-heading"
+			>
+				<header class="panel__head">
+					<div>
+						<h2
+							class="panel__title"
+							id="states-heading"
+						>
+							State library
+						</h2>
+						<p
+							class="panel__hint"
+							id="states-summary"
+						>
+							Loading saved states…
+						</p>
+					</div>
+					<button
+						class="btn btn--ghost"
+						type="button"
+						data-action="refresh-states"
+					>
+						Refresh states
+					</button>
+				</header>
+
+				<div
+					class="notice notice--captures"
+					id="captures-note"
+					hidden
+				>
+					<p class="notice__title">Captured states are not available yet</p>
+					<p
+						class="notice__body"
+						id="captures-note-text"
+					></p>
+				</div>
+
+				<div
+					class="notice notice--problems"
+					id="problems"
+					hidden
+				>
+					<p class="notice__title">Problems while scanning captures</p>
+					<ul
+						class="notice__list"
+						id="problems-list"
+					></ul>
+				</div>
+
+				<div
+					class="state-groups"
+					id="state-groups"
+				></div>
+				<p
+					class="empty"
+					id="states-empty"
+					hidden
+				>
+					No states are available. Start the lab with
+					<code>npm run lab</code>
+					to scan the bundled fixtures.
+				</p>
+			</section>
+
+			<aside
+				class="sidebar"
+				aria-label="Session controls"
+			>
+				<section
+					class="panel panel--controls"
+					aria-labelledby="controls-heading"
+				>
+					<header class="panel__head">
+						<div>
+							<h2
+								class="panel__title"
+								id="controls-heading"
+							>
+								Session controls
+							</h2>
+							<p
+								class="panel__hint"
+								id="controls-hint"
+							>
+								Configure and open the selected state.
+							</p>
+						</div>
+					</header>
+
+					<div
+						class="selected"
+						id="state-details"
+						hidden
+					>
+						<div class="selected__head">
+							<h3
+								class="selected__name"
+								id="selected-name"
+							></h3>
+							<span
+								class="chip chip--kind"
+								id="selected-kind"
+								data-kind="fixture"
+							></span>
+						</div>
+						<p
+							class="selected__service"
+							id="selected-service"
+						></p>
+						<dl class="detail-grid">
+							<div class="detail">
+								<dt class="detail__label">State id</dt>
+								<dd
+									class="detail__value mono"
+									id="selected-id"
+								></dd>
+							</div>
+							<div class="detail">
+								<dt class="detail__label">Page URL</dt>
+								<dd
+									class="detail__value detail__value--wrap mono"
+									id="selected-url"
+								></dd>
+							</div>
+							<div class="detail">
+								<dt class="detail__label">Authored viewport</dt>
+								<dd
+									class="detail__value mono"
+									id="selected-viewport"
+								></dd>
+							</div>
+							<div class="detail">
+								<dt class="detail__label">Expected badges</dt>
+								<dd
+									class="detail__value mono"
+									id="selected-badges"
+								></dd>
+							</div>
+							<div class="detail">
+								<dt class="detail__label">Playback</dt>
+								<dd
+									class="detail__value"
+									id="selected-interactive"
+								></dd>
+							</div>
+							<div
+								class="detail"
+								id="selected-capture-wrap"
+								hidden
+							>
+								<dt class="detail__label">Capture directory</dt>
+								<dd
+									class="detail__value detail__value--wrap mono"
+									id="selected-capture-dir"
+								></dd>
+							</div>
+						</dl>
+						<div
+							class="selected__limits"
+							id="selected-limits-wrap"
+							hidden
+						>
+							<p class="detail__label">Known limitations</p>
+							<ul
+								class="limits"
+								id="selected-limitations"
+							></ul>
+						</div>
+					</div>
+					<p
+						class="empty empty--small"
+						id="selected-empty"
+					>
+						No state selected. Pick one from the state library to configure a session.
+					</p>
+
+					<div class="controls">
+						<div class="field-grid">
+							<label
+								class="field"
+								for="field-viewport"
+							>
+								<span class="field__label">Viewport</span>
+								<select
+									class="control"
+									id="field-viewport"
+								>
+									<option
+										value=""
+										selected
+									>
+										State default (as saved)
+									</option>
+									<option value="desktop">Desktop · 1440 × 900</option>
+									<option value="laptop">Laptop · 1280 × 800</option>
+									<option value="tablet">Tablet · 1024 × 768</option>
+									<option value="phone">Phone · 390 × 844</option>
+								</select>
+							</label>
+							<label
+								class="field"
+								for="field-profile"
+							>
+								<span class="field__label">Ratings profile</span>
+								<select
+									class="control"
+									id="field-profile"
+								>
+									<option value="mixed">Mixed ratings</option>
+									<option value="high">High ratings (4–5)</option>
+									<option value="low">Low ratings (1–2)</option>
+								</select>
+							</label>
+							<label
+								class="field"
+								for="field-badge-style"
+							>
+								<span class="field__label">Badge style</span>
+								<select
+									class="control"
+									id="field-badge-style"
+								>
+									<option value="classic">Classic</option>
+									<option value="glass">Glass</option>
+								</select>
+							</label>
+							<label
+								class="field"
+								for="field-friends-style"
+							>
+								<span class="field__label">Friends style</span>
+								<select
+									class="control"
+									id="field-friends-style"
+								>
+									<option value="labels">Labels</option>
+									<option value="dots">Dots</option>
+									<option value="trio">Trio</option>
+								</select>
+							</label>
+							<label
+								class="field field--wide"
+								for="field-rating-sources"
+							>
+								<span class="field__label">Rating sources</span>
+								<select
+									class="control"
+									id="field-rating-sources"
+								>
+									<option value="both">Both sources</option>
+									<option value="letterboxd">Letterboxd only</option>
+									<option value="imdb">IMDb only</option>
+									<option value="tmdb">TMDB only</option>
+								</select>
+							</label>
+						</div>
+
+						<div class="toggle-grid">
+							<label
+								class="toggle"
+								for="field-signed-in"
+							>
+								<input
+									class="control"
+									id="field-signed-in"
+									type="checkbox"
+									checked
+								/>
+								<span class="toggle__text">
+									<span class="toggle__label">Signed in</span>
+									<span class="toggle__hint">Seed the extension's signed-in state.</span>
+								</span>
+							</label>
+							<label
+								class="toggle"
+								for="field-interactive"
+							>
+								<input
+									class="control"
+									id="field-interactive"
+									type="checkbox"
+									disabled
+								/>
+								<span class="toggle__text">
+									<span class="toggle__label">Interactive capture</span>
+									<span class="toggle__hint">Only captures with a recording can run the site's own code.</span>
+								</span>
+							</label>
+						</div>
+
+						<div class="button-row">
+							<button
+								class="btn btn--primary"
+								type="button"
+								data-action="open-state"
+							>
+								Open state
+							</button>
+							<button
+								class="btn"
+								type="button"
+								data-action="apply-config"
+							>
+								Apply &amp; reopen
+							</button>
+						</div>
+						<div class="button-row button-row--secondary">
+							<button
+								class="btn btn--ghost"
+								type="button"
+								data-action="reload-page"
+							>
+								Reload page
+							</button>
+							<button
+								class="btn btn--ghost"
+								type="button"
+								data-action="rebuild-extension"
+							>
+								Rebuild extension
+							</button>
+							<button
+								class="btn btn--ghost"
+								type="button"
+								data-action="take-shot"
+							>
+								Screenshot
+							</button>
+							<button
+								class="btn btn--ghost"
+								type="button"
+								data-action="check-inspector"
+							>
+								Check inspector
+							</button>
+						</div>
+					</div>
+				</section>
+			</aside>
+		</main>
+
+		<section
+			class="status-wrap"
+			aria-labelledby="status-heading"
+		>
+			<div class="panel panel--status">
+				<header class="panel__head">
+					<div>
+						<h2
+							class="panel__title"
+							id="status-heading"
+						>
+							Status
+						</h2>
+						<p
+							class="panel__hint"
+							id="status-updated"
+						>
+							Waiting for the lab server…
+						</p>
+					</div>
+				</header>
+
+				<div class="status-grid">
+					<div class="status-block">
+						<p class="detail__label">Open session</p>
+						<dl class="stat-list">
+							<div class="stat">
+								<dt>Phase</dt>
+								<dd
+									class="mono"
+									id="session-phase"
+								>
+									idle
+								</dd>
+							</div>
+							<div class="stat">
+								<dt>State</dt>
+								<dd
+									class="mono"
+									id="session-state"
+								>
+									—
+								</dd>
+							</div>
+							<div class="stat">
+								<dt>Page</dt>
+								<dd
+									class="mono stat__url"
+									id="session-url"
+								>
+									—
+								</dd>
+							</div>
+							<div class="stat">
+								<dt>Badges</dt>
+								<dd
+									class="mono"
+									id="session-badges"
+								>
+									0
+								</dd>
+							</div>
+						</dl>
+					</div>
+
+					<div class="status-block">
+						<p class="detail__label">Inspector</p>
+						<div
+							class="report"
+							id="inspector-report"
+							hidden
+						>
+							<p class="report__head">
+								<span
+									class="report__dot"
+									aria-hidden="true"
+								></span>
+								<span id="inspector-title"></span>
+							</p>
+							<p
+								class="report__message"
+								id="inspector-message"
+							></p>
+							<p
+								class="report__meta mono"
+								id="inspector-badges"
+							></p>
+						</div>
+						<p
+							class="empty empty--small"
+							id="inspector-empty"
+						>
+							No inspector check yet. Open a session, then press Check inspector.
+						</p>
+					</div>
+
+					<div class="status-block">
+						<p class="detail__label">Build</p>
+						<div class="report report--build">
+							<p
+								class="report__message"
+								id="build-message"
+							>
+								No build output yet.
+							</p>
+							<p
+								class="report__meta mono"
+								id="build-finished"
+							>
+								not finished yet
+							</p>
+							<p
+								class="report__meta mono"
+								id="build-extension"
+							></p>
+						</div>
+					</div>
+
+					<div class="status-block status-block--wide">
+						<div class="shots-head">
+							<p class="detail__label">Screenshots</p>
+						</div>
+						<p
+							class="empty empty--small"
+							id="shots-empty"
+						>
+							No screenshots yet. Open a session, then press Screenshot.
+						</p>
+						<div
+							class="shots"
+							id="shots"
+						></div>
+					</div>
+				</div>
+
+				<div
+					class="notice notice--error"
+					id="session-error"
+					hidden
+				>
+					<p class="notice__title">Session error</p>
+					<p
+						class="notice__body"
+						id="session-error-text"
+					></p>
+				</div>
+			</div>
+		</section>
+
+		<footer class="footer">
+			<p>
+				Run
+				<code>npm run lab</code>
+				to start this panel. Saved states come from
+				<code>npm run sites:capture</code>
+				— a private, signed-in browser session in the
+				<code>e2e/sites</code>
+				capture format. Fixture states need no network at all. This panel serves loopback only (
+				<code>127.0.0.1</code>
+				) and is never exposed to your network.
+			</p>
+		</footer>
+
+		<template id="state-card-template">
+			<button
+				class="state-card"
+				type="button"
+				aria-pressed="false"
+				data-action="select-state"
+			>
+				<span
+					class="state-card__thumb"
+					data-field="thumb-wrap"
+					hidden
+				>
+					<img
+						class="state-card__image"
+						data-field="thumb"
+						alt=""
+					/>
+				</span>
+				<span class="state-card__top">
+					<span
+						class="state-card__name"
+						data-field="name"
+					></span>
+					<span
+						class="chip chip--kind"
+						data-field="kind"
+						data-kind="fixture"
+					></span>
+				</span>
+				<span
+					class="state-card__url mono"
+					data-field="url"
+				></span>
+				<span class="state-card__meta">
+					<span
+						class="meta-item"
+						data-field="badges"
+					></span>
+					<span
+						class="meta-item"
+						data-field="viewport"
+					></span>
+					<span
+						class="meta-item meta-item--interactive"
+						data-field="interactive"
+					></span>
+				</span>
+				<span
+					class="state-card__limitations"
+					data-field="limitations"
+					hidden
+				></span>
+			</button>
+		</template>
+
+		<script
+			src="/panel.js"
+			defer
+		></script>
+	</body>
+</html>
