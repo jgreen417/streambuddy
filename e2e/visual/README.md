@@ -1,6 +1,6 @@
 # Visual checks
 
-Checks the rating badges, the credits prompt, the episode chips, the player's skip notices and speed pill
+Checks the rating badges, the credits prompt, the episode chips, the player's skip notices and time pill
 (`overlay.visual.ts`, which bundles `src/playback/overlay.ts` on its own), the toolbar popup and the settings pages without
 opening a streaming site or a real browser. CI runs them on every pull request (`.github/workflows/visual.yml`).
 
@@ -17,7 +17,7 @@ opening a streaming site or a real browser. CI runs them on every pull request (
 3. Measures every badge against the placement spec (`geometry.ts`): 3px from the artwork's right edge and from its top
    (Netflix) or bottom (Prime, Max), 3px above Prime's channel logo, inside the artwork, and corners concentric with
    the artwork's.
-4. Checks what each overlay and page should do: the credits pill and card, the skip notices and speed pill, the
+4. Checks what each overlay and page should do: the credits pill and card, the skip notices and time pill menu, the
    popup's tabs, every settings page opening, the card inspector's links and the episode chips' alignment.
 
 No screenshots are compared: pixel comparisons broke on font and timing noise far more often than they caught a real

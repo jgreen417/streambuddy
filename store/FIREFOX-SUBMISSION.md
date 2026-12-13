@@ -22,7 +22,7 @@ Nothing in the adapters or the engine is Chrome-only. They use the `browser` glo
 - `element.checkVisibility({ opacityProperty, visibilityProperty })` needs Firefox 122+; the 140 minimum covers it.
 - Content scripts change `video.currentTime`, `playbackRate` and `muted` through Firefox's Xray wrappers, which allow those properties. This needs a live check on each site.
 - Netflix ads fast-forward at 8×. Firefox mutes audio above 4× but still plays the video. The engine mutes during ads anyway, but Netflix's player may handle the rate differently in Firefox.
-- The overlay (skip notices, speed pill) adds a `<style>` inside a shadow root. Netflix and Max send strict CSP headers, so check that the pills are styled and not plain text.
+- The overlay (skip notices, time pill) adds a `<style>` inside a shadow root. Netflix and Max send strict CSP headers, so check that the pills are styled and not plain text.
 - `storage.sync` (settings, per-show rules) works in Firefox only because the add-on has a fixed ID. It syncs through the user's Mozilla account.
 - The background script runs as a persistent MV2 background page; `persistent: false` from the config is dropped by the build. This is fine on Firefox and keeps the in-memory Letterboxd caches alive.
 

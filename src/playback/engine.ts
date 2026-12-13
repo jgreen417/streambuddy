@@ -1,7 +1,7 @@
 import { PlayerOverlay, formatClock, formatRate, formatSaved, type NoticeAction } from "./overlay"
-import { isExcepted, loadRules, onRulesChanged, saveRules, withException } from "./rules"
+import { isExcepted, loadRules, onRulesChanged, saveRules, showKey, withException } from "./rules"
 import { SKIP_LABELS, type PlaybackSettings, type SiteAdapter, type SkipKind, type SkipRules } from "./types"
-import { addSavedSeconds, formatDuration, type SavedLog } from "@/utils/stats"
+import { addSavedSeconds, type SavedLog } from "@/utils/stats"
 import { filmOver } from "@/utils/film-over"
 
 const TICK_MS = 250
@@ -13,6 +13,15 @@ const SPEED_PRESETS = [0.75, 1, 1.25, 1.5, 1.75, 2]
 const SPEED_STEP = 0.25
 const SPEED_MIN = 0.25
 const SPEED_MAX = 4
+// how long the time pill stays after the pointer last moved: at most, where it follows the player's own top bar (which
+// usually goes first); and on players with no top bar to follow, as before
+const CONTROLS_LINGER_MS = 4000
+const POINTER_LINGER_MS = 2500
+// a notice the viewer has already seen for this show is shorter, and offers only Undo: still long enough to reach
+// Undo after noticing a skip you didn't want (about 3s to notice, reach for the mouse and point, by the Keystroke-Level
+// Model; hovering the notice holds it)
+const NOTICE_MS = 6000
+const REPEAT_NOTICE_MS = 4000
 const FAST_FORWARD_RATE = 8
 // how far past a listed ad break the jump over it lands
 const AD_BREAK_PAST = 0.5
@@ -35,7 +44,8 @@ export class PlaybackEngine {
 	private premiere = false
 	// speed the viewer wants; null until loaded from storage
 	private rate: number | null = null
-	private renderedRate: number | null = null
+	// streamBuddy is holding the speed (the time pill's menu offers it), as of the last tick
+	private speedManaged = false
 	// ad being fast-forwarded: what to restore afterwards
 	private adRestore: { muted: boolean } | null = null
 	private adAnnounced = false
@@ -58,6 +68,10 @@ export class PlaybackEngine {
 	private lastRemaining = Infinity
 	private timeLabel = ""
 	private topBarAnchor: HTMLElement | null = null
+	private lastPointer = 0
+	private followFrame = 0
+	// "intro|the bear": skip notices already shown in this tab, so the next one for the show can be shorter
+	private announced = new Set<string>()
 
 	constructor(
 		private site: SiteAdapter,
@@ -80,8 +94,8 @@ export class PlaybackEngine {
 		document.addEventListener(
 			"pointermove",
 			() => {
-				this.overlay.flashSpeed()
-				this.overlay.flashTime()
+				this.lastPointer = Date.now()
+				this.followControls()
 			},
 			{ passive: true },
 		)
@@ -90,6 +104,7 @@ export class PlaybackEngine {
 	}
 	stop() {
 		clearInterval(this.timer)
+		cancelAnimationFrame(this.followFrame)
 		this.overlay.removeTime()
 		this.overlay.detach()
 	}
@@ -113,6 +128,7 @@ export class PlaybackEngine {
 		if (!this.adRestore) this.handleSkips(video, settings)
 		this.handleSpeed(settings)
 		this.updateTime(video)
+		this.followControls()
 	}
 
 	private enterVideo(video: HTMLVideoElement) {
@@ -130,7 +146,7 @@ export class PlaybackEngine {
 		this.video = null
 		this.timeLabel = ""
 		this.firstSeen.clear()
-		this.overlay.removeSpeed()
+		this.speedManaged = false
 		this.overlay.removeTime()
 		this.overlay.detach()
 	}
@@ -233,9 +249,11 @@ export class PlaybackEngine {
 		}
 		const canSeek = !this.site.seekBlocked
 		if (kind === "credits") {
-			// announce now: the next episode replaces the player, so a notice after it would have nowhere to go
+			// announce now: the next episode replaces the player, so a notice after it would have nowhere to go. Only the
+			// first time for a show: after that the next episode starting says it, and "Keep credits" was offered.
 			if (remaining > 1 && remaining < 30 * 60) this.recordSaved(kind, remaining)
-			if (settings.notices) this.announceSkip(kind, show ? [this.notForShow(kind, show)] : [])
+			if (settings.notices && this.firstNotice(kind, show))
+				this.announceSkip(kind, show ? [this.notForShow(kind, show)] : [])
 			return
 		}
 		// the jump lands a moment after the click; measure it then (a page-read clock catches up a little later)
@@ -244,6 +262,7 @@ export class PlaybackEngine {
 				const saved = this.video === video ? clock().currentTime - before : 0
 				if (saved > MIN_SAVED && saved < 30 * 60) this.recordSaved(kind, saved)
 				if (!settings.notices) return
+				const first = this.firstNotice(kind, show)
 				const actions = []
 				if (canSeek && this.video === video)
 					actions.push({
@@ -253,19 +272,26 @@ export class PlaybackEngine {
 							video.currentTime = before
 						},
 					})
-				if (show)
+				if (show && first)
 					actions.push(
 						this.notForShow(kind, show, () => {
 							if (canSeek && this.video === video) video.currentTime = before
 						}),
 					)
-				this.announceSkip(kind, actions)
+				this.announceSkip(kind, actions, first ? NOTICE_MS : REPEAT_NOTICE_MS)
 			},
 			this.site.skipLandsMs ?? (this.site.clock ? 2500 : 700),
 		)
 	}
-	private announceSkip(kind: SkipKind, actions: NoticeAction[]) {
-		this.overlay.showNotice(`Skipped ${SKIP_LABELS[kind]}`, actions)
+	private announceSkip(kind: SkipKind, actions: NoticeAction[], duration = NOTICE_MS) {
+		this.overlay.showNotice(`Skipped ${SKIP_LABELS[kind]}`, actions, duration)
+	}
+	// true the first time this kind of skip is announced for the show in this tab
+	private firstNotice(kind: SkipKind | "ad", show: string | null) {
+		const key = `${kind}|${show ? showKey(show) : ""}`
+		if (this.announced.has(key)) return false
+		this.announced.add(key)
+		return true
 	}
 	private notForShow(kind: Exclude<SkipKind, "stillWatching">, show: string, undo?: () => void): NoticeAction {
 		return {
@@ -288,8 +314,33 @@ export class PlaybackEngine {
 		this.overlay.alignTo(this.topBarAnchor)
 	}
 
+	// checked every frame while the pill is up during playback or the pointer has just moved, so it arrives and leaves
+	// with the player's controls rather than on the next tick
+	private followControls() {
+		if (this.followFrame) return
+		this.followFrame = requestAnimationFrame(() => {
+			this.followFrame = 0
+			const video = this.video
+			if (!video) return
+			if (!this.topBarAnchor?.isConnected) this.topBarAnchor = this.site.topBarAnchor?.() ?? null
+			const show = this.controlsShowing(video)
+			this.overlay.showTime(show)
+			if (show && !video.paused) this.followControls()
+		})
+	}
+	// The time pill comes and goes with the player's own controls: where the site has a top bar to follow, while that's
+	// on screen (and never past a few seconds without the pointer moving, unless paused); elsewhere, while paused or for
+	// a few seconds after the pointer moves.
+	private controlsShowing(video: HTMLVideoElement) {
+		const since = Date.now() - this.lastPointer
+		if (!this.site.topBarAnchor) return video.paused || since < POINTER_LINGER_MS
+		const recent = since < CONTROLS_LINGER_MS
+		const anchor = this.topBarAnchor
+		return !!anchor && isShown(anchor) && (recent || video.paused)
+	}
+
 	// #region bedtime
-	// The time pill only appears with the player's own controls (pointer movement). Its menu is the sleep timer.
+	// The time pill's menu holds the speed presets, where streamBuddy handles the speed, and the sleep timer.
 	private updateTime(video: HTMLVideoElement) {
 		const clock = this.site.clock?.() ?? video
 		// during a fast-forwarded ad the rate (and on some sites the clock) is the ad's, not the title's
@@ -301,23 +352,29 @@ export class PlaybackEngine {
 			return
 		}
 		const remaining = Math.max(0, clock.duration - clock.currentTime) / (video.playbackRate || 1)
-		const sleep = this.sleepAt ? ` · sleep ${formatClock(this.sleepAt)}` : ""
-		const label = `Ends ${formatClock(Date.now() + remaining * 1000)} · ${formatDuration(remaining)} left${sleep}`
+		// the player shows how long is left; what it doesn't say is the time on the clock when it ends
+		const parts = [`Ends ${formatClock(Date.now() + remaining * 1000)}`]
+		if (this.speedManaged && this.rate !== null && this.rate !== 1) parts.push(`${formatRate(this.rate)}×`)
+		if (this.sleepAt) parts.push(`sleep ${formatClock(this.sleepAt)}`)
+		const label = parts.join(" · ")
 		if (label === this.timeLabel) return
 		this.timeLabel = label
-		this.overlay.renderTime(label, () => this.showTimeMenu())
+		this.overlay.renderTime(parts, this.speedManaged ? "Speed and sleep timer" : "Sleep timer", () =>
+			this.showTimeMenu(),
+		)
 	}
 	private showTimeMenu() {
 		const isEpisode = this.site.episodeNumber() !== null
 		this.overlay.openTimeMenu(
 			{
 				isEpisode,
-				endsAt: this.timeLabel,
+				speed: this.speedManaged && this.rate !== null ? { rate: this.rate, presets: SPEED_PRESETS } : undefined,
 				sleepAt: this.sleepAt ? formatClock(this.sleepAt) : undefined,
 				sleepMinutes: this.sleepMinutes ?? undefined,
 				stopAtEnd: this.stopAtEnd,
 			},
 			{
+				setSpeed: (rate) => this.chooseRate(rate),
 				setSleep: (minutes) => {
 					this.sleepMinutes = minutes
 					this.sleepAt = Date.now() + minutes * 60_000
@@ -410,7 +467,12 @@ export class PlaybackEngine {
 			const ad = this.site.adVideo?.() ?? video
 			ad.currentTime += remaining
 			this.recordSaved("ad", remaining)
-			if (settings.notices) this.overlay.showNotice("Skipped ad")
+			if (settings.notices)
+				this.overlay.showNotice(
+					"Skipped ad",
+					[],
+					this.firstNotice("ad", this.site.showTitle()) ? NOTICE_MS : REPEAT_NOTICE_MS,
+				)
 			return
 		}
 		if (!this.adRestore) {
@@ -447,15 +509,11 @@ export class PlaybackEngine {
 		return filmOver(this.site.clock?.() ?? this.video)
 	}
 	private handleSpeed(settings: PlaybackSettings) {
-		if (!settings.speedControl || this.rate === null || this.site.hasNativeSpeedControl?.() || this.filmOver()) {
-			this.overlay.removeSpeed()
-			return
-		}
-		if (this.overlay.hasSpeed() && this.renderedRate === this.rate) return
-		// the pill coming back after the film was over: the next film picks up the saved speed
-		if (!this.overlay.hasSpeed()) this.applyRate()
-		this.renderedRate = this.rate
-		this.overlay.renderSpeed(this.rate, SPEED_PRESETS, (rate) => this.chooseRate(rate))
+		const managed =
+			settings.speedControl && this.rate !== null && !this.site.hasNativeSpeedControl?.() && !this.filmOver()
+		// speed handling coming back after the film was over: the next film picks up the saved speed
+		if (managed && !this.speedManaged) this.applyRate()
+		this.speedManaged = managed
 	}
 	private applyRate() {
 		if (!this.video || this.adRestore || this.rate === null || !this.settings().speedControl || this.filmOver()) return
@@ -480,18 +538,12 @@ export class PlaybackEngine {
 		}
 		this.chooseRate(video.playbackRate, false)
 	}
-	private chooseRate(rate: number, apply = true) {
+	// a speed picked from the keyboard is said once; one picked in the menu shows in the time pill
+	private chooseRate(rate: number, apply = true, announce = false) {
 		this.rate = Math.min(SPEED_MAX, Math.max(SPEED_MIN, Math.round(rate * 100) / 100))
 		saveRate(this.site.service, this.rate)
 		if (apply) this.applyRate()
-		if (this.site.hasNativeSpeedControl?.()) {
-			// no pill to show the change on, so say it once
-			if (apply) this.overlay.showNotice(`Speed ${formatRate(this.rate)}×`, [], 1500)
-			return
-		}
-		this.renderedRate = this.rate
-		this.overlay.renderSpeed(this.rate, SPEED_PRESETS, (value) => this.chooseRate(value))
-		this.overlay.flashSpeed()
+		if (announce) this.overlay.showNotice(`Speed ${formatRate(this.rate)}×`, [], 1500)
 	}
 	private onKey(event: KeyboardEvent) {
 		if (!this.video || !this.settings().speedControl || this.rate === null || this.filmOver()) return
@@ -504,7 +556,7 @@ export class PlaybackEngine {
 		if (!step) return
 		event.preventDefault()
 		event.stopPropagation()
-		this.chooseRate(this.rate + step)
+		this.chooseRate(this.rate + step, true, true)
 	}
 	// #endregion
 
