@@ -10,12 +10,14 @@ const STYLE = `
 .layer { position: absolute; inset: 0; pointer-events: none; z-index: 2147483000;
 	font: 500 14px/1.35 var(--sb-font-page);
 	color: var(--sb-text); -webkit-font-smoothing: antialiased; }
-.pill { pointer-events: auto; display: flex; align-items: center; gap: 10px;
-	background: var(--sb-glass-dark); border: 1px solid var(--sb-line-raised);
-	box-shadow: var(--sb-shadow-float); border-radius: var(--sb-radius-pill);
-	backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.pill { pointer-events: auto; display: flex; align-items: center; gap: 1px; padding: 3px;
+	background: var(--sb-glass-dark); border: 1px solid var(--sb-line-rim);
+	box-shadow: var(--sb-shadow-pill); border-radius: var(--sb-radius-pill);
+	backdrop-filter: var(--sb-blur-pill); -webkit-backdrop-filter: var(--sb-blur-pill);
+	text-shadow: var(--sb-shadow-video-text); --sb-text-soft: var(--sb-pill-text-soft); }
+.pill:hover, .pill:focus-within { background: var(--sb-glass-pill-hover); }
 .notice { position: absolute; left: 32px; bottom: 120px; max-width: min(560px, calc(100% - 64px));
-	padding: 6px 8px 6px 18px; gap: 4px; opacity: 0; transform: translateY(8px);
+	padding: 4px 7px 4px 14px; opacity: 0; transform: translateY(8px);
 	transition: opacity 0.18s ease, transform 0.18s ease; }
 .notice.show { opacity: 1; transform: none; }
 .notice .text { margin-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -26,9 +28,10 @@ button:focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 2px; 
 button.quiet { padding: 3px 9px; font-size: 12px; background: transparent; color: var(--sb-text);
 	box-shadow: inset 0 0 0 1px var(--sb-line-hover); }
 button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
-/* a notice's actions are words: the main one in white, the quiet one muted */
+/* a notice's actions are words: the main one in white with room either side, the quiet one softer until hover */
 .notice button, .notice button.quiet { padding: 6px 8px; font-size: 13px; background: transparent; box-shadow: none; }
-.notice button.quiet { color: var(--sb-text-muted); font-weight: 500; }
+.notice button:not(.quiet) { margin: 0 5px; padding-inline: 13px; }
+.notice button.quiet { color: var(--sb-text-calm); font-weight: 500; }
 .notice button:hover { color: var(--sb-text); background: var(--sb-hairline); }
 @media (max-width: 480px) {
 	.notice { left: 12px; max-width: calc(100% - 24px); box-sizing: border-box; flex-wrap: wrap; border-radius: var(--sb-radius-xl); padding: 8px; }
@@ -37,24 +40,36 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 /* top centre, level with the player's own top-bar buttons, which keep to the corners */
 .bar { position: absolute; left: 50%; top: var(--top-bar-y, 40px); transform: translate(-50%, -50%);
 	display: flex; align-items: stretch; gap: 8px; }
-.speed { padding: 4px; gap: 2px; opacity: 0; transition: opacity 0.2s ease; }
+.speed { position: relative; opacity: 0; transition: opacity 0.2s ease; }
 .speed.show, .speed:hover, .speed:focus-within { opacity: 1; }
-.speed .value { min-width: 52px; text-align: center; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.speed .value { min-width: 42px; text-align: center; background: transparent; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.speed .value:focus-visible { background: var(--sb-surface-raised); }
+/* The open presets are their own pill, grown leftward from the resting pill's right edge. The resting pill keeps its
+   place in the bar, so the sleep pill beside it never moves. The resting pill gives up its glass while open: its
+   backdrop-filter would otherwise stop the presets' blur from reaching the video. */
 .speed .presets { display: none; gap: 2px; }
-.speed.open .presets { display: flex; }
-.speed.open .value, .speed:not(.open) .dismiss { display: none; }
-.speed .dismiss { text-align: center; width: 30px; padding: 0; font-size: 18px; color: var(--sb-text-soft); background: transparent; }
+.speed.open { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.speed.open .value { visibility: hidden; }
+.speed.open .presets { display: flex; position: absolute; inset: -1px -1px -1px auto; }
+.speed .presets .dismiss { text-align: center; width: 30px; padding: 0; font-size: 18px; color: var(--sb-text-soft); }
 .speed .presets button { padding: 6px 10px; background: transparent; font-variant-numeric: tabular-nums; }
 .speed button:hover { background: var(--sb-surface-raised); }
 .speed .presets button[aria-pressed="true"] { background: var(--sb-selected); color: var(--sb-text); box-shadow: inset 0 0 0 1px var(--sb-line-hover); }
 @media (max-width: 560px) {
 	.bar { flex-direction: column; align-items: center; top: 12px; transform: translateX(-50%); }
+	.speed.open .value { display: none; }
+	.speed.open .presets { position: static; }
 	.speed .presets button { padding: 7px clamp(4px, 2vw, 10px); }
 }
-/* shown with the player's controls, like the speed pill */
-.time { position: relative; padding: 4px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+/* shown with the player's controls, like the speed pill. Its glass is on ::before rather than the pill itself, since a
+   backdrop-filter on the pill would keep the sleep menu inside it from blurring the video. */
+.time { position: relative; isolation: isolate; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.time.pill, .time.pill:hover, .time.pill:focus-within { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.time::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: var(--sb-glass-dark);
+	-webkit-backdrop-filter: var(--sb-blur-pill); backdrop-filter: var(--sb-blur-pill); }
+.time:hover::before, .time:focus-within::before { background: var(--sb-glass-pill-hover); }
 .time.show, .time.open, .time:hover, .time:focus-within { opacity: 1; pointer-events: auto; }
-.time .value { display: flex; align-items: center; gap: 8px; background: transparent; font-weight: 500;
+.time .value { display: flex; align-items: center; gap: 8px; padding-inline: 8px; background: transparent; font-weight: 500;
 	font-variant-numeric: tabular-nums; }
 .time .value b { font-weight: 700; }
 .time .icon { display: flex; }
@@ -63,17 +78,18 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .time .chevron svg { width: 14px; height: 14px; }
 .time.open .chevron { transform: rotate(180deg); }
 .time-menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); min-width: 240px;
-	padding: 8px; display: flex; flex-direction: column; gap: 2px; background: var(--sb-glass-dark);
-	border: 1px solid var(--sb-line-raised); border-radius: var(--sb-radius-lg); box-shadow: var(--sb-shadow-float);
-	backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.time-menu .head { padding: 4px 12px 0; font-weight: 700; }
-.time-menu .ends { padding: 0 12px 6px; color: var(--sb-text-muted); font-size: 12px; }
+	padding: 8px; display: flex; flex-direction: column; gap: 2px; background: var(--sb-glass-menu);
+	border: 1px solid var(--sb-line-raised); border-radius: var(--sb-radius-lg); box-shadow: var(--sb-shadow-glass-edge);
+	text-shadow: var(--sb-shadow-video-text); --sb-text-soft: var(--sb-pill-text-soft);
+	backdrop-filter: blur(16px) saturate(1.1); -webkit-backdrop-filter: blur(16px) saturate(1.1); }
+.time-menu .head { padding: 4px 12px 0; margin-bottom: 6px; font-weight: 700; }
 .time-menu .status { display: flex; align-items: center; justify-content: space-between; gap: 8px;
 	padding: 2px 2px 6px 12px; font-size: 13px; }
-.time-menu .opt { display: flex; justify-content: space-between; background: transparent;
+.time-menu .opt { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; background: transparent;
 	border-radius: var(--sb-radius-md); font-weight: 500; }
 .time-menu .opt:hover { background: var(--sb-line-hover); }
-.time-menu .check { color: var(--sb-accent); }
+.time-menu .at { color: var(--sb-text-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.time-menu .check { margin-left: 6px; color: var(--sb-accent); }
 .time-menu .rule { height: 1px; margin: 4px 8px; background: var(--sb-line-raised); }
 @media (prefers-reduced-motion: reduce) { .notice, .speed, .time, .time .chevron { transition: none; } }
 `
@@ -81,7 +97,8 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 export type NoticeAction = { label: string; quiet?: boolean; run: () => void }
 export type TimeMenuState = {
 	isEpisode: boolean
-	endsAt: string
+	// when the title ends, as a timestamp
+	endsAt: number
 	sleepAt?: string
 	sleepMinutes?: number
 	stopAtEnd: boolean
@@ -90,6 +107,23 @@ export type TimeMenuActions = {
 	setSleep: (minutes: number) => void
 	setEnd: () => void
 	cancel: () => void
+}
+
+// One row of the sleep menu: what it says, what picking it does, and the clock time playback would stop.
+export type SleepChoice = { kind: "minutes"; minutes: number } | { kind: "end" }
+export type SleepOption = { label: string; choice: SleepChoice; stopsAt: number }
+const SLEEP_MINUTES = [15, 30, 45, 60]
+export function sleepOptions(now: number, endsAt: number, isEpisode: boolean): SleepOption[] {
+	return [
+		...SLEEP_MINUTES.map(
+			(minutes): SleepOption => ({
+				label: `${minutes} minutes`,
+				choice: { kind: "minutes", minutes },
+				stopsAt: now + minutes * 60_000,
+			}),
+		),
+		{ label: `End of the ${isEpisode ? "episode" : "film"}`, choice: { kind: "end" }, stopsAt: endsAt },
+	]
 }
 
 export class PlayerOverlay {
@@ -227,7 +261,7 @@ export class PlayerOverlay {
 			focusPreset()
 		})
 		const list = document.createElement("div")
-		list.className = "presets"
+		list.className = "presets pill"
 		for (const preset of presets) {
 			const button = document.createElement("button")
 			button.type = "button"
@@ -257,7 +291,8 @@ export class PlayerOverlay {
 				list.querySelector("button") ??
 				dismiss
 			).focus()
-		this.speed.replaceChildren(value, list, dismiss)
+		list.append(dismiss)
+		this.speed.replaceChildren(value, list)
 		if (hadFocus) {
 			if (this.speed.classList.contains("open")) focusPreset()
 			else value.focus()
@@ -352,10 +387,6 @@ export class PlayerOverlay {
 		head.className = "head"
 		head.textContent = "Sleep timer"
 		menu.append(head)
-		const ends = document.createElement("div")
-		ends.className = "ends"
-		ends.textContent = state.endsAt
-		menu.append(ends)
 		if (state.sleepAt || state.stopAtEnd) {
 			const status = document.createElement("div")
 			status.className = "status"
@@ -378,43 +409,36 @@ export class PlayerOverlay {
 			status.append(text, cancel)
 			menu.append(status)
 		}
-		for (const minutes of [15, 30, 45, 60]) {
-			const option = document.createElement("button")
-			option.type = "button"
-			option.className = "opt"
-			option.append(`${minutes} minutes`)
-			if (state.sleepMinutes === minutes) {
+		for (const option of sleepOptions(Date.now(), state.endsAt, state.isEpisode)) {
+			const { choice } = option
+			if (choice.kind === "end") {
+				const rule = document.createElement("div")
+				rule.className = "rule"
+				menu.append(rule)
+			}
+			const button = document.createElement("button")
+			button.type = "button"
+			button.className = "opt"
+			const label = document.createElement("span")
+			label.append(option.label)
+			if (choice.kind === "end" ? state.stopAtEnd : state.sleepMinutes === choice.minutes) {
 				const check = document.createElement("span")
 				check.className = "check"
 				check.textContent = "✓"
-				option.append(check)
+				label.append(check)
 			}
-			option.addEventListener("click", (event) => {
+			const at = document.createElement("span")
+			at.className = "at"
+			at.textContent = formatClock(option.stopsAt)
+			button.append(label, at)
+			button.addEventListener("click", (event) => {
 				event.stopPropagation()
 				this.closeTimeMenu()
-				actions.setSleep(minutes)
+				if (choice.kind === "end") actions.setEnd()
+				else actions.setSleep(choice.minutes)
 			})
-			menu.append(option)
+			menu.append(button)
 		}
-		const rule = document.createElement("div")
-		rule.className = "rule"
-		menu.append(rule)
-		const end = document.createElement("button")
-		end.type = "button"
-		end.className = "opt"
-		end.append(`End of the ${state.isEpisode ? "episode" : "film"}`)
-		if (state.stopAtEnd) {
-			const check = document.createElement("span")
-			check.className = "check"
-			check.textContent = "✓"
-			end.append(check)
-		}
-		end.addEventListener("click", (event) => {
-			event.stopPropagation()
-			this.closeTimeMenu()
-			actions.setEnd()
-		})
-		menu.append(end)
 		this.time.append(menu)
 		this.timeMenu = menu
 		this.time.classList.add("open")

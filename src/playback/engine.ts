@@ -8,7 +8,7 @@ const TICK_MS = 250
 // a jump shorter than this is the video playing on while a skip lands, not a skip
 const MIN_SAVED = 5
 // the notice's button that stops a show's skips of that kind
-const KEEP_LABELS = { intro: "Keep intros", recap: "Keep recaps", credits: "Keep credits" }
+const STOP_SKIPPING = "Stop skipping"
 const SPEED_PRESETS = [0.75, 1, 1.25, 1.5, 1.75, 2]
 const SPEED_STEP = 0.25
 const SPEED_MIN = 0.25
@@ -57,6 +57,8 @@ export class PlaybackEngine {
 	// seconds left in the title at the last tick, to tell autoplay moving on from the viewer picking another title
 	private lastRemaining = Infinity
 	private timeLabel = ""
+	// when the title ends, as of the last tick
+	private endsAt = 0
 	private topBarAnchor: HTMLElement | null = null
 
 	constructor(
@@ -269,7 +271,7 @@ export class PlaybackEngine {
 	}
 	private notForShow(kind: Exclude<SkipKind, "stillWatching">, show: string, undo?: () => void): NoticeAction {
 		return {
-			label: KEEP_LABELS[kind],
+			label: STOP_SKIPPING,
 			quiet: true,
 			run: () => {
 				this.suppressed.add(kind)
@@ -302,7 +304,8 @@ export class PlaybackEngine {
 		}
 		const remaining = Math.max(0, clock.duration - clock.currentTime) / (video.playbackRate || 1)
 		const sleep = this.sleepAt ? ` · sleep ${formatClock(this.sleepAt)}` : ""
-		const label = `Ends ${formatClock(Date.now() + remaining * 1000)} · ${formatDuration(remaining)} left${sleep}`
+		this.endsAt = Date.now() + remaining * 1000
+		const label = `Ends ${formatClock(this.endsAt)} · ${formatDuration(remaining)} left${sleep}`
 		if (label === this.timeLabel) return
 		this.timeLabel = label
 		this.overlay.renderTime(label, () => this.showTimeMenu())
@@ -312,7 +315,7 @@ export class PlaybackEngine {
 		this.overlay.openTimeMenu(
 			{
 				isEpisode,
-				endsAt: this.timeLabel,
+				endsAt: this.endsAt,
 				sleepAt: this.sleepAt ? formatClock(this.sleepAt) : undefined,
 				sleepMinutes: this.sleepMinutes ?? undefined,
 				stopAtEnd: this.stopAtEnd,

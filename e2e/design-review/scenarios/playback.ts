@@ -25,9 +25,9 @@ type NoticeState = { text: string; actions: readonly OverlayAction[] }
 const NOTICES = {
 	skipIntro: {
 		text: "Skipped intro",
-		actions: [{ label: "Undo" }, { label: "Keep intros", quiet: true }],
+		actions: [{ label: "Undo" }, { label: "Stop skipping", quiet: true }],
 	},
-	skipCredits: { text: "Skipped credits", actions: [{ label: "Keep credits", quiet: true }] },
+	skipCredits: { text: "Skipped credits", actions: [{ label: "Stop skipping", quiet: true }] },
 	paused: { text: "Paused after 3 episodes in a row", actions: [{ label: "Keep watching" }] },
 } satisfies Record<string, NoticeState>
 
@@ -188,7 +188,10 @@ function speedScenario(options: {
 			await assertSpeedReady(page, options.open)
 		},
 		async captureTarget(): Promise<CaptureTarget> {
-			return elementRegion(".speed", 16)
+			// open presets may grow out of the pill's resting box, so the capture covers both
+			return options.open
+				? { kind: "element-union", selectors: [".speed", ".speed .presets"], margins: 16 }
+				: elementRegion(".speed", 16)
 		},
 		async verify({ page }) {
 			return verifySpeed(page, options.open)
@@ -199,13 +202,13 @@ function speedScenario(options: {
 export const PLAYBACK_SCENARIOS: ScenarioDefinition[] = [
 	noticeScenario({
 		id: "playback.notice.skip-intro",
-		description: "Player overlay: the skip-intro notice with its Undo and quiet Keep intros actions.",
+		description: "Player overlay: the skip-intro notice with its Undo and quiet Stop skipping actions.",
 		tags: ["overlay", "notice", "skip-intro"],
 		state: NOTICES.skipIntro,
 	}),
 	noticeScenario({
 		id: "playback.notice.skip-credits",
-		description: "Player overlay: the skip-credits notice with its quiet Keep credits action.",
+		description: "Player overlay: the skip-credits notice with its quiet Stop skipping action.",
 		tags: ["overlay", "notice", "skip-credits"],
 		state: NOTICES.skipCredits,
 	}),

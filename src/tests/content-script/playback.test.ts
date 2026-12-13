@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PlaybackEngine } from "../../playback/engine"
+import { formatClock, sleepOptions } from "../../playback/overlay"
 import { isExcepted, showKey, withException, withoutException } from "../../playback/rules"
 import { parseClock, parseEpisodeNumber, parseSeason } from "../../playback/sites/dom"
 import type { PlaybackSettings, SiteAdapter, SkipKind } from "../../playback/types"
@@ -167,6 +168,34 @@ describe("playback engine", () => {
 		expect(timeText()).toContain("Ends")
 		expect(timeText()).toContain("left")
 	})
+	it("lists each sleep option with the clock time it would stop", () => {
+		const now = new Date(2026, 0, 1, 20, 31).getTime()
+		vi.setSystemTime(now)
+		const { tick } = setup()
+		tick()
+		timeButton().click()
+		const minute = 60_000
+		// 2,900 s left in the title
+		const end = now + 48 * minute + 20_000
+		expect(
+			Array.from(shadow()!.querySelectorAll(".time-menu .opt")).map((row) =>
+				Array.from(row.children).map((cell) => cell.textContent),
+			),
+		).toEqual([
+			["15 minutes", formatClock(now + 15 * minute)],
+			["30 minutes", formatClock(now + 30 * minute)],
+			["45 minutes", formatClock(now + 45 * minute)],
+			["60 minutes", formatClock(now + 60 * minute)],
+			["End of the episode", formatClock(end)],
+		])
+		expect(sleepOptions(now, end, false).map(({ label, stopsAt }) => [label, (stopsAt - now) / 1000])).toEqual([
+			["15 minutes", 900],
+			["30 minutes", 1800],
+			["45 minutes", 2700],
+			["60 minutes", 3600],
+			["End of the film", 2900],
+		])
+	})
 	it("pauses when the sleep timer runs out", () => {
 		const { video, tick } = setup()
 		tick()
@@ -263,12 +292,18 @@ describe("playback engine", () => {
 		tick()
 		expect(video.currentTime).toBe(185)
 	})
-	it("leaves a show's intro alone after “Keep intros”", async () => {
+	it("leaves a show's intro alone after “Stop skipping”", async () => {
 		const { video, tick, addButton } = setup()
 		addButton("intro", 185)
 		tick()
 		vi.advanceTimersByTime(800)
-		noticeButton("Keep intros")!.click()
+		expect(
+			Array.from(shadow()!.querySelectorAll(".notice button")).map((button) => [button.textContent, button.className]),
+		).toEqual([
+			["Undo", ""],
+			["Stop skipping", "quiet"],
+		])
+		noticeButton("Stop skipping")!.click()
 		expect(video.currentTime).toBe(100)
 		expect(browser.storage.sync.set).toHaveBeenCalledWith({ skipRules: { "the bear": ["intro"] } })
 	})
@@ -281,7 +316,7 @@ describe("playback engine", () => {
 		vi.advanceTimersByTime(800)
 		expect(noticeText()).toContain("Skipped intro")
 		expect(noticeButton("Undo")).toBeUndefined()
-		noticeButton("Keep intros")!.click()
+		noticeButton("Stop skipping")!.click()
 		expect(video.currentTime).toBe(185)
 		expect(browser.storage.sync.set).toHaveBeenCalledWith({ skipRules: { "the bear": ["intro"] } })
 	})
