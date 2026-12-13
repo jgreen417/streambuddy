@@ -36,8 +36,8 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .notice button.quiet { color: var(--sb-text-calm); font-weight: 500; }
 .notice button:hover { color: var(--sb-text); background: var(--sb-hairline); }
 @media (max-width: 480px) {
-	.notice { left: 12px; max-width: calc(100% - 24px); box-sizing: border-box; flex-wrap: wrap; border-radius: var(--sb-radius-xl); padding: 8px; }
-	.notice .text { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; margin: 0 8px; }
+	.notice { left: 12px; max-width: calc(100% - 24px); box-sizing: border-box; flex-wrap: wrap; border-radius: var(--sb-radius-notice); }
+	.notice .text { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
 /* top centre (or just past the site's own title), level with the player's own top-bar buttons */
 .bar { position: absolute; left: var(--top-bar-x, 50%); top: var(--top-bar-y, 40px);

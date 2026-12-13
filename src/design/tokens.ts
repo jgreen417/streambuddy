@@ -226,6 +226,8 @@ export const radius = {
 	lg: "10px",
 	xl: "12px",
 	pill: "999px",
+	// a notice on a phone-width player: a pill on one row, still rounded when its actions wrap
+	notice: "20px",
 	// the credits pill, closed (half its height) and opened into a card
 	credits: "30px",
 	creditsOpen: "22px",
