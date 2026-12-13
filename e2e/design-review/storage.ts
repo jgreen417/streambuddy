@@ -786,6 +786,15 @@ function createStorageImpl(roots: StorageRoots): Storage {
 				png: bytes,
 			})
 		}
+		// The baseline-wide fingerprints claim every capture came from these inputs (compare then treats differences as
+		// noise), so they hold only when no retained capture came from different ones.
+		const promotedKeys = new Set(promoted)
+		const retainsOtherInputs =
+			existing !== null &&
+			existing.captures.some((capture) => !promotedKeys.has(captureKey(capture.scenarioId, capture.viewport))) &&
+			(existing.sourceFingerprint !== manifest.target.sourceFingerprint ||
+				existing.fixturesFingerprint !== manifest.inputs?.fixtures ||
+				existing.driverFingerprint !== manifest.inputs?.driver)
 		const now = nowIso()
 		const baselineManifest: BaselineManifest = {
 			schemaVersion: 1,
@@ -793,9 +802,9 @@ function createStorageImpl(roots: StorageRoots): Storage {
 			createdAt: existing?.createdAt ?? now,
 			updatedAt: now,
 			sourceRunId: options.runId,
-			sourceFingerprint: manifest.target.sourceFingerprint,
-			fixturesFingerprint: manifest.inputs?.fixtures,
-			driverFingerprint: manifest.inputs?.driver,
+			sourceFingerprint: retainsOtherInputs ? undefined : manifest.target.sourceFingerprint,
+			fixturesFingerprint: retainsOtherInputs ? undefined : manifest.inputs?.fixtures,
+			driverFingerprint: retainsOtherInputs ? undefined : manifest.inputs?.driver,
 			environment: existing?.environment ?? validateEnvironmentOrCorrupt(manifest.environment, `run ${options.runId}`),
 			captures: [],
 		}

@@ -389,6 +389,25 @@ describe("promoteBaseline", () => {
 		expect(await previousVersions(root, "main")).toHaveLength(1)
 	})
 
+	it("claims no baseline-wide inputs when it keeps captures taken from other inputs", async () => {
+		const root = freshRoot()
+		const { storage, runId } = await promoteFixture(root)
+		const result = await storage.promoteBaseline({ runId, scope: ["badges"] })
+		expect(result.baseline.sourceFingerprint).toBeUndefined()
+		expect(result.baseline.fixturesFingerprint).toBeUndefined()
+		expect(result.baseline.driverFingerprint).toBeUndefined()
+	})
+
+	it("keeps the run's inputs on a partial promotion over a baseline from the same inputs", async () => {
+		const root = freshRoot()
+		const { storage, runId } = await promoteFixture(root)
+		await storage.promoteBaseline({ runId, all: true })
+		const result = await storage.promoteBaseline({ runId, scope: ["badges"] })
+		expect(result.baseline.sourceFingerprint).toBe("fingerprint-worktree")
+		expect(result.baseline.fixturesFingerprint).toBe("fixtures-fingerprint")
+		expect(result.baseline.driverFingerprint).toBe("driver-fingerprint")
+	})
+
 	it("promotes everything when all: true is explicit", async () => {
 		const root = freshRoot()
 		const { storage, runId } = await promoteFixture(root)
