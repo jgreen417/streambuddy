@@ -2,7 +2,7 @@
 // drawn, and the title page's episode chips. Each scenario opens a real fixture with the extension loaded, waits for
 // the badges the fixture promises, measures them against the visual suite's placement spec, and checks the visible
 // effect of the setting under test.
-import type { Locator, Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import type {
 	BehaviourResult,
 	CaptureTarget,
@@ -13,6 +13,7 @@ import type {
 } from "../model"
 import {
 	BADGE_SELECTOR,
+	badgeByTitle,
 	badgeGeometry,
 	behaviourResult,
 	capturePage,
@@ -70,20 +71,15 @@ async function badgeCountIn(page: Page, selector: string): Promise<number> {
 	return page.locator(`${selector} ${BADGE_SELECTOR}`).count()
 }
 
-/** The badge drawn from one title's rating, by the start of its aria-label (`"Past Lives. Letterboxd …"`). */
-function badgeFor(page: Page, title: string): Locator {
-	return page.locator(`${BADGE_SELECTOR}[aria-label^="${title}"]`).first()
-}
-
 async function badgeTextFor(page: Page, title: string): Promise<string | null> {
-	const badge = badgeFor(page, title)
+	const badge = badgeByTitle(page, title)
 	if ((await badge.count()) === 0) return null
 	return textOf(badge)
 }
 
 /** The computed backdrop blur of one badge, in px. */
 async function badgeBlurPx(page: Page, title: string): Promise<number> {
-	const filter = await badgeFor(page, title).evaluate((badge) =>
+	const filter = await badgeByTitle(page, title).evaluate((badge) =>
 		getComputedStyle(badge).getPropertyValue("backdrop-filter"),
 	)
 	const match = /blur\(([\d.]+)px\)/.exec(filter)
@@ -323,7 +319,7 @@ export const BADGES_SCENARIOS: ScenarioDefinition[] = [
 		settings: { General: { friendsStyle: "dots" } },
 		extraChecks: async (page) => {
 			const text = await badgeTextFor(page, "Past Lives")
-			const dots = await badgeFor(page, "Past Lives").locator("i").count()
+			const dots = await badgeByTitle(page, "Past Lives").locator("i").count()
 			return [
 				expectCheck(
 					"no friends label at the dots look",
@@ -345,7 +341,7 @@ export const BADGES_SCENARIOS: ScenarioDefinition[] = [
 		settings: { General: { friendsStyle: "trio" } },
 		extraChecks: async (page) => {
 			const text = await badgeTextFor(page, "Past Lives")
-			const dots = await badgeFor(page, "Past Lives").locator("i").count()
+			const dots = await badgeByTitle(page, "Past Lives").locator("i").count()
 			return [
 				expectCheck(
 					"no friends label at the trio look",
