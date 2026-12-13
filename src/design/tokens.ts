@@ -12,6 +12,8 @@ const RGB = {
 	white: [255, 255, 255],
 	black: [0, 0, 0],
 	seaGlass: [196, 228, 220],
+	oat: [222, 214, 207],
+	peach: [255, 191, 153],
 } as const satisfies Record<string, readonly [number, number, number]>
 export type Tint = keyof typeof RGB
 
@@ -35,11 +37,18 @@ export const palette = {
 	stone: "#a39b93",
 	pebble: "#b3aaa1",
 	sand: "#cfc6bc",
+	oat: hex("oat"),
+	linen: "#d2c8be",
+	bisque: "#d9d0c8",
+	shell: "#eee6dc",
+	cream: "#f4ece3",
 	cocoa: "#7a716a",
 	tangerine: hex("tangerine"),
 	// the accent: a calmer tangerine, so the logo stays the brightest orange on screen
 	clay: hex("clay"),
 	apricot: "#ffb38f",
+	peach: hex("peach"),
+	peachDeep: "#ef915e",
 	sky: "#8ec5ff",
 	denim: "#2f6fb5",
 	mint: "#7ad9a0",
@@ -70,13 +79,35 @@ export const color = {
 	scrim: alpha("couch", 0.502),
 	// what's selected (the active tab, the picked option): a soft lighter step, never a solid fill
 	selected: alpha("popcorn", 0.12),
-	glassDark: alpha("couch", 0.86),
+	// "Soft" glass: the player pills and the sleep menu
+	glassDark: alpha("couch", 0.71),
 	panel: alpha("couch", 0.91),
 	// smoked glass: the credits card and the hover card, over the video or the artwork (with --sb-blur-panel)
-	glassPanel: alpha("couch", 0.78),
+	glassPanel: alpha("couch", 0.68),
 	lineGlass: alpha("white", 0.1),
 	wellGlass: alpha("white", 0.06),
 	panelSolid: alpha("couch", 0.95),
+	// the sleep menu sits a step darker than its pill, so its options read over a bright scene
+	glassMenu: alpha("couch", 0.79),
+	// a player pill under the pointer or focus
+	glassPillHover: alpha("couchDeep", 0.88),
+	// text over the "Soft" glass panels is a step lighter than on solid surfaces
+	glassTextMuted: palette.linen,
+	glassTextSoft: palette.shell,
+	creditsTextMuted: palette.bisque,
+	pillTextSoft: palette.cream,
+	lineGlassSoft: alpha("white", 0.14),
+	lineRim: alpha("white", 0.26),
+	// quieter secondary words: rating counts, the credits average, the notice's quiet action
+	textCalm: palette.oat,
+	textCount: alpha("oat", 0.8),
+	// a neutral chip behind a score that isn't a rating band (friends' average)
+	scoreWash: alpha("popcorn", 0.08),
+	// the credits card's outlined action, filled on hover
+	peach: palette.peach,
+	peachLine: alpha("peach", 0.67),
+	peachFill: palette.peachDeep,
+	faceRing: alpha("couch", 0.9),
 	// lines
 	hairline: alpha("popcorn", 0.07),
 	lineRaised: alpha("popcorn", 0.12),
@@ -115,9 +146,9 @@ export const color = {
 	textOnError: palette.white,
 	warning: palette.yellow,
 	// the rating badge: smoked glass with popcorn text (with --sb-blur-badge; Liquid Glass swaps these on the badge itself)
-	badgeBg: alpha("couchDeep", 0.74),
+	badgeBg: alpha("couchDeep", 0.64),
 	badgeInk: palette.popcorn,
-	badgeLabel: alpha("popcorn", 0.85),
+	badgeLabel: palette.popcorn,
 	badgeWatchlist: palette.sky,
 	// a score is always dark on its band colour
 	scoreInk: palette.couch,
@@ -154,7 +185,16 @@ export const shadow = {
 	// smoked glass: a faint light edge and a soft shadow lift the badge off any artwork
 	badge: `inset 0 0 0 0.5px ${alpha("white", 0.2)}, inset 0 1px 0 ${alpha("white", 0.12)}, 0 2px 10px ${alpha("black", 0.3)}`,
 	badgeSmall: `inset 0 0 0 0.5px ${alpha("white", 0.2)}, 0 1px 4px ${alpha("black", 0.3)}`,
+	// keeps the badge's labels legible over bright artwork through the lighter glass
+	badgeText: `0 1px 2px ${alpha("black", 0.533)}`,
+	// text on the "Soft" glass: the inspector's, and the stronger one over moving video
+	glassText: `0 1px 2px ${alpha("black", 0.333)}`,
+	videoText: `0 1px 2px ${alpha("black", 0.4)}`,
 	panel: `inset 0 1px 0 ${alpha("white", 0.08)}, 0 20px 50px ${alpha("black", 0.45)}`,
+	// "Soft" glass: a lighter lift, so more of the scene shows around the inspector, the credits card and the sleep menu
+	glassEdge: `inset 0 1px 0 ${alpha("white", 0.086)}, 0 8px 26px ${alpha("black", 0.267)}`,
+	// the player pills: a fine rim and a short shadow, so they sit on the video rather than float over it
+	pill: `0 3px 10px ${alpha("black", 0.133)}`,
 	glass: `${glass.edge}, 0 2px 8px ${alpha("black", 0.25)}`,
 	glassSmall: `${glass.edge}, 0 2px 6px ${alpha("black", 0.25)}`,
 	float: `0 8px 28px ${alpha("black", 0.45)}`,
@@ -206,8 +246,9 @@ export const space = {
 
 // backdrop-filter values for the smoked glass
 export const blur = {
-	badge: "blur(14px) saturate(1.5)",
-	panel: "blur(28px) saturate(1.4)",
+	badge: "blur(12px) saturate(1.28)",
+	panel: "blur(20px) saturate(1.22)",
+	pill: "blur(16px) saturate(1.22)",
 } as const
 
 export const ease = {

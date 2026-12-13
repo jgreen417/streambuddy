@@ -330,6 +330,7 @@ export function renderBadge(data: MovieInfo, { general, look, personal, position
 		textDecoration: "none",
 		background: BADGE_CHIP,
 		boxShadow: shadow.badge,
+		textShadow: shadow.badgeText,
 		backdropFilter: blur.badge,
 		webkitBackdropFilter: blur.badge,
 		borderRadius: "1.1em",
