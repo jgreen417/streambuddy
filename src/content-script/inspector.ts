@@ -265,7 +265,11 @@ export function renderInspector(
 			toggle.type = "button"
 			toggle.setAttribute("aria-controls", FRIENDS_ID)
 			toggle.insertAdjacentHTML("beforeend", CHEVRON)
-			toggle.addEventListener("click", () => setFriendsOpen(root, !friendsOpen(root)))
+			toggle.addEventListener("click", (event) => {
+				setFriendsOpen(root, !friendsOpen(root))
+				// a mouse click mustn't leave focus inside, or the panel stays open after the pointer leaves
+				if (event.detail) toggle.blur()
+			})
 			label = toggle
 		}
 		const row = summary(
@@ -830,12 +834,14 @@ export function attachInspector(
 		const escape = (event: KeyboardEvent) => {
 			if (event.key !== "Escape") return
 			const content = shadow?.querySelector<HTMLElement>(".sb-inspector")
-			if (!shadow?.activeElement || !content) return close()
+			if (!content) return close()
+			const focused = Boolean(shadow?.activeElement)
 			if (friendsOpen(content)) {
 				event.stopPropagation()
 				setFriendsOpen(content, false)
-				content.querySelector<HTMLButtonElement>(".friends .toggle")?.focus()
-			} else dismiss(event)
+				if (focused) content.querySelector<HTMLButtonElement>(".friends .toggle")?.focus()
+			} else if (focused) dismiss(event)
+			else close()
 		}
 		const onScroll = (event: Event) => {
 			if (event.composedPath().some((node) => node === host)) return

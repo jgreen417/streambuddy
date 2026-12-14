@@ -218,7 +218,7 @@ export class CreditsRatingPrompt {
 
 		// the card's contents, which the pill grows to make room for
 		const card = el("div", "sb-review-card")
-		card.id = `sb-review-card-${data.id}`
+		card.id = `sb-review-card-${data.media_type}-${data.id}`
 		const inner = el("div", "sb-review-card-inner")
 		card.append(inner)
 		// the open card takes the pill's place, so its title says what the pill did
@@ -256,7 +256,7 @@ export class CreditsRatingPrompt {
 				else section.append(el("span", "sb-review-more", `${count} rated it`))
 			}
 			if (shown.length) {
-				section.id = `sb-review-friends-${data.id}`
+				section.id = `sb-review-friends-${data.media_type}-${data.id}`
 				inner.append(friendsFold(section, shown, count))
 			}
 		} else {
