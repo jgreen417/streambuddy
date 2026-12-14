@@ -1,5 +1,16 @@
 # Changelog
 
+# streamBuddy 1.3.0
+
+A new look for the hover card, player and credits card.
+
+- The hover card is compact and opens beside the title. Each score sits on one row with its chip on the right, and Friends folds into a single row you can open. The first Escape folds the list, the next closes the card.
+- The player has a speed pill and a sleep pill again. Speed presets open in place, and the sleep menu shows the time each option stops. Both follow the player's own top bar and stay while paused.
+- Skip notices sit above every service's timeline. The first one for a show offers "Stop skipping"; later ones are short with Undo only.
+- The credits card folds your friends' ratings behind their faces, so it's much shorter.
+- Badges, notices and menus use a softer glass with a finer rim, and badges sit a little further in from the artwork's corner.
+- "Request a service" is now "Request a service or feature", in the popup and in settings.
+
 # streamBuddy 1.2.2
 
 A clearer store listing.

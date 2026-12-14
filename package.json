@@ -2,7 +2,7 @@
 	"displayName": "streamBuddy",
 	"description": "Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: friends' scores, episode ratings and intro skipping.",
 	"name": "streambuddy",
-	"version": "1.2.2",
+	"version": "1.3.0",
 	"scripts": {
 		"web-ext": "web-ext run",
 		"firefox": "web-ext run --keep-profile-changes --firefox-profile=test2",
