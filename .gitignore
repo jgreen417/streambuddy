@@ -39,6 +39,12 @@ release/
 
 # local tooling
 preview/
+
+# visual lab: screenshots and scratch profiles, never committed
+dev/.lab/
+
+# design-review pipeline: baselines, runs, build cache, historical worktrees
+e2e/.design-review/
 .claude/
 *.tsbuildinfo
 

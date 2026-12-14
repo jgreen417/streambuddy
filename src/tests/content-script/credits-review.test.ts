@@ -72,12 +72,41 @@ describe("credits review", () => {
 		expect(toggle.getAttribute("aria-expanded")).toBe("true")
 		expect(card().querySelector(".sb-review-heading")!.textContent).toBe("Past Lives")
 		expect(card().querySelector(".sb-review-heading-score")!.textContent).toBe("friends 4.2")
-		// three friends in the card, the rest behind "see all"
-		expect(card().querySelectorAll(".sb-review-friend")).toHaveLength(3)
-		expect(card().querySelector<HTMLAnchorElement>(".sb-review-more")!.href).toBe(
-			"https://letterboxd.com/buddy/friends/film/past-lives/",
-		)
+		// the friends' ratings fold behind "See all 7 friends", their faces still in view
+		const fold = card().querySelector<HTMLButtonElement>(".sb-review-fold")!
+		const section = card().querySelector<HTMLElement>(".sb-review-section")!
+		expect(fold.textContent).toBe("SAPJSee all 7 friends")
+		expect(fold.querySelector('[role="img"]')!.getAttribute("aria-label")).toBe("sam, alex, priya, jo")
+		expect(fold.getAttribute("aria-expanded")).toBe("false")
+		expect(fold.getAttribute("aria-controls")).toBe(section.id)
+		expect(section.hidden).toBe(true)
+		fold.click()
+		expect(fold.textContent).toBe("Hide ratings")
+		expect(fold.getAttribute("aria-expanded")).toBe("true")
+		expect(section.hidden).toBe(false)
+		expect(
+			Array.from(section.querySelectorAll(".sb-review-friend")).map(
+				(row) => row.querySelector(".sb-review-name")!.textContent,
+			),
+		).toEqual(["sam", "alex", "priya", "jo"])
+		// four of seven in the card, the rest on Letterboxd
+		const more = section.querySelector<HTMLAnchorElement>(".sb-review-more")!
+		expect(more.textContent).toBe("See all 7 friends")
+		expect(more.href).toBe("https://letterboxd.com/buddy/friends/film/past-lives/")
+		fold.click()
+		expect(fold.textContent).toBe("SAPJSee all 7 friends")
+		expect(section.hidden).toBe(true)
 		expect(card().querySelector<HTMLAnchorElement>("a.sb-review-primary")!.href).toBe(film.rating_url)
+	})
+	it("names the real friend count and leaves out the Letterboxd link when every friend is listed", () => {
+		document.body.innerHTML = ""
+		new CreditsRatingPrompt().tick(video(), { ...film, friends_count: 4 }, true, signedIn)
+		document.querySelector<HTMLButtonElement>(".sb-review-toggle")!.click()
+		const fold = card().querySelector<HTMLButtonElement>(".sb-review-fold")!
+		expect(fold.textContent).toBe("SAPJSee all 4 friends")
+		fold.click()
+		expect(card().querySelectorAll(".sb-review-friend")).toHaveLength(4)
+		expect(card().querySelector(".sb-review-more")).toBeNull()
 	})
 	it("offers to log a film that's already in your diary again", () => {
 		document.body.innerHTML = ""

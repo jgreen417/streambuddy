@@ -7,7 +7,7 @@ import { primeLogoBox } from "./art"
 //   carousel row, above the tallest logo in that row, so the row's badges share one line
 // - it stays inside the artwork
 // - its corners are concentric with the artwork's: badge radius = artwork radius - CORNER_GAP
-export const CORNER_GAP = 3
+export const CORNER_GAP = 6
 const TOLERANCE = 0.6
 
 export type Measurement = {

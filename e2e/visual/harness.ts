@@ -31,6 +31,8 @@ export type OpenOptions = {
 	headless?: boolean
 	// the browser a recording was made in, so the site's own code takes the same path (see e2e/sites/record.ts)
 	browser?: { locale?: string; timezoneId?: string; userAgent?: string }
+	// another unpacked build to load (design-review builds historical revisions); defaults to the visual suite's build
+	extensionDir?: string
 }
 
 const PAGES: { host: RegExp; path: RegExp; file: string }[] = [
@@ -249,7 +251,10 @@ export async function launch(options: OpenOptions) {
 		locale: "en-US",
 		timezoneId: "UTC",
 		...options.browser,
-		args: [`--disable-extensions-except=${EXTENSION_DIR}`, `--load-extension=${EXTENSION_DIR}`],
+		args: [
+			`--disable-extensions-except=${options.extensionDir ?? EXTENSION_DIR}`,
+			`--load-extension=${options.extensionDir ?? EXTENSION_DIR}`,
+		],
 	})
 	// only the web; the extension's own files load as usual
 	if (options.route) await options.route(context)

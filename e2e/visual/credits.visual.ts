@@ -43,15 +43,17 @@ test("after-credits pill: expanded", async ({ open }) => {
 	await expect(card).toBeVisible()
 	await expect(card.locator(".sb-review-heading")).toHaveText("Aftersun")
 	await expect(card.locator(".sb-review-heading-score")).toHaveText("friends 4.0")
-	await expect(card.locator(".sb-review-friend")).toHaveCount(3)
 	await expect(card.getByRole("link", { name: "Rate on Letterboxd" })).toHaveAttribute(
 		"href",
 		"https://letterboxd.com/film/aftersun/",
 	)
-	await expect(card.getByRole("link", { name: /See all/ })).toHaveAttribute(
-		"href",
-		"https://letterboxd.com/buddy/friends/film/aftersun/",
-	)
+	// friends' ratings fold behind "See all 4 friends"; all four fit in the card, so there's no Letterboxd link
+	const friends = card.locator(".sb-review-friend")
+	await expect(friends.first()).toBeHidden()
+	await card.getByRole("button", { name: /See all 4 friends/ }).click()
+	await expect(friends).toHaveCount(4)
+	await expect(friends.first()).toBeVisible()
+	await expect(card.getByRole("link", { name: /See all/ })).toHaveCount(0)
 	await clearOfControls(page)
 })
 
@@ -77,23 +79,32 @@ for (const width of [375, 1440, 3440]) {
 		await root.getByRole("button", { name: "Show details" }).click()
 		await expect(root.locator(".sb-review-heading")).toHaveText("Crazy, Stupid, Love.")
 		const shell = root.locator(".sb-review-shell")
-		// clipped content still has a box inside the shell, so its scroll width catches what the boxes below can't
-		expect(await shell.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
-		const edges = (await shell.boundingBox())!
-		for (const part of [
-			".sb-review-heading",
-			".sb-review-collapse",
-			".sb-review-more",
-			".sb-review-stars",
-			".sb-review-heading-score",
-			".sb-review-primary",
-		]) {
-			for (const item of await root.locator(part).all()) {
-				const box = (await item.boundingBox())!
-				expect(box.x, part).toBeGreaterThanOrEqual(edges.x)
-				expect(box.x + box.width, part).toBeLessThanOrEqual(edges.x + edges.width)
+		const fits = async () => {
+			// clipped content still has a box inside the shell, so its scroll width catches what the boxes below can't
+			expect(await shell.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+			const edges = (await shell.boundingBox())!
+			for (const part of [
+				".sb-review-heading",
+				".sb-review-collapse",
+				".sb-review-fold",
+				".sb-review-more",
+				".sb-review-stars",
+				".sb-review-heading-score",
+				".sb-review-primary",
+			]) {
+				for (const item of await root.locator(part).all()) {
+					if (!(await item.isVisible())) continue
+					const box = (await item.boundingBox())!
+					expect(box.x, part).toBeGreaterThanOrEqual(edges.x)
+					expect(box.x + box.width, part).toBeLessThanOrEqual(edges.x + edges.width)
+				}
 			}
 		}
+		// friends folded behind their faces, then listed
+		await fits()
+		await root.locator(".sb-review-fold").click()
+		await expect(root.locator(".sb-review-friend").first()).toBeVisible()
+		await fits()
 	})
 }
 

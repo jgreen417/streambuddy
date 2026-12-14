@@ -34,6 +34,10 @@ const SERVICE_PROVIDER: Record<StreamingService, RegExp> = {
 	Tubi: /^Tubi\b/i,
 }
 
+// friends listed under the Friends row; "See all" links to the rest on Letterboxd
+const FRIENDS_SHOWN = 3
+const FRIENDS_ID = "sb-inspector-friends"
+
 const providerCache = new Map<string, Promise<Availability | null>>()
 // opened once, "Where to watch" stays open on later cards until the page reloads
 let whereOpen = false
@@ -130,108 +134,43 @@ function face(name: string) {
 }
 export const providerService = (name: string) =>
 	/ Channel$/i.test(name) ? undefined : streamingServices.find((service) => SERVICE_PROVIDER[service].test(name))
-function head() {
+const CHEVRON = `<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+function head(...extra: HTMLElement[]) {
 	const bar = el("div", "head")
 	const close = el("button", "close", "×")
 	close.setAttribute("aria-label", "Close")
-	bar.append(close)
+	bar.append(...extra, close)
 	return bar
 }
+// The friends list's open state lives on its toggle's aria-expanded; the list's hidden attribute follows it.
+export function setFriendsOpen(root: ParentNode, open: boolean) {
+	const toggle = root.querySelector<HTMLButtonElement>(".friends .toggle")
+	const people = root.querySelector<HTMLElement>(".people")
+	if (!toggle || !people) return
+	toggle.setAttribute("aria-expanded", String(open))
+	people.hidden = !open
+}
+const friendsOpen = (root: ParentNode) =>
+	root.querySelector(".friends .toggle")?.getAttribute("aria-expanded") === "true"
 
-// The popover's content, without the hover/positioning shell, so it can be rendered again when availability arrives.
-export function renderInspector(
+function updateAvailability(
+	root: HTMLElement,
 	data: MovieInfo,
-	personal: PersonalStatus,
 	service: StreamingService,
-	showFriends: boolean,
 	availability: Availability | null | undefined,
 	showWhere: boolean,
-): HTMLElement {
-	const root = el("div", "sb-inspector")
-	root.setAttribute("role", "dialog")
-	root.setAttribute("aria-label", `${data.title} details`)
-
-	root.append(head())
-
-	root.append(el("h2", "title", data.title))
-	const year = data.release_date?.slice(0, 4)
-	const type = data.media_type === "tv" ? "Series" : data.media_type === "movie" ? "Film" : ""
-	root.append(el("div", "meta", [year, type].filter(Boolean).join(" · ")))
-
-	const rating = data.source === "tmdb" ? data.score : data.rating
-	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
-	const score = el("div", "score")
-	const big = el("span", "big", rating ? rating.toFixed(1) : "—")
-	if (rating)
-		big.style.background =
-			votes < 50 && data.source === "tmdb" ? color.badgeUnrated : getScoreColor(data.source, rating)
-	const copy = el("div", "copy")
-	copy.append(el("b", "", RATING_SOURCES[data.source].scoreLabel))
-	copy.append(
-		el(
-			"span",
-			"",
-			rating ? `${rating.toFixed(1)} / ${RATING_SOURCES[data.source].max} · ${count(votes)} ratings` : "No rating yet",
-		),
-	)
-	score.append(big, copy)
-	if (showFriends && data.friends_rating) {
-		const friends = el("div", "friends")
-		const faces = el("span", "faces")
-		for (const friend of (data.friends ?? []).slice(0, 3)) faces.append(face(friend.name))
-		friends.append(faces, el("b", "", data.friends_rating.toFixed(1)))
-		score.append(friends)
-	}
-	root.append(score)
-
-	if (personal.watched !== undefined || personal.watchlist) {
-		const mine = el("div", "personal")
-		if (personal.watched !== undefined) {
-			mine.append(el("span", "dot"))
-			mine.append(personal.watched ? `You rated it ${personal.watched.toFixed(1)}` : "In your diary")
-			if (personal.watched) mine.append(stars(personal.watched))
-		} else {
-			mine.append(el("span", "dot watch"), "On your watchlist")
-		}
-		root.append(mine)
-	}
-
-	if (showFriends && data.friends_rating) {
-		const label = el("div", "label")
-		label.append(el("span", "", "Your friends"))
-		const slug = getLetterboxdSlug(data.rating_url)
-		const username = letterboxdUsername()
-		if (slug && username) {
-			const link = el("a", "see-all", `See all ${data.friends_count ?? data.friends?.length ?? 0} →`)
-			link.href = `https://letterboxd.com/${username}/friends/film/${slug}/`
-			link.target = "_blank"
-			link.rel = "noopener noreferrer"
-			label.append(link)
-		}
-		root.append(label)
-		for (const friend of (data.friends ?? []).slice(0, 3)) {
-			const row = el("div", "friend")
-			row.append(face(friend.name), el("span", "name", friend.name), stars(friend.rating))
-			root.append(row)
-		}
-	}
-
-	root.append(el("div", "rule"))
-	const where = el("button", "label where-toggle")
-	where.type = "button"
-	where.setAttribute("aria-expanded", String(showWhere))
-	where.append(el("span", "", `Where to watch in ${region()}`))
-	where.insertAdjacentHTML(
-		"beforeend",
-		`<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-	)
-	root.append(where)
+) {
+	const section = root.querySelector<HTMLElement>(".availability")!
+	root.querySelector(".where-toggle")!.setAttribute("aria-expanded", String(showWhere))
+	section.replaceChildren()
 	if (showWhere) {
-		// one line: where else it streams, each a search on that service (or TMDb's page)
 		const providers = el("p", "providers")
 		if (availability === undefined) providers.append("Checking availability…")
-		else if (availability === null) providers.append("Couldn’t check where else it’s streaming.")
-		else {
+		else if (availability === null) {
+			const retry = el("button", "retry", "Try again")
+			retry.type = "button"
+			providers.append("Couldn’t load services. ", retry)
+		} else {
 			const shown = new Set<StreamingService>([service])
 			// rows come best offer first, so a service's plan variants after its first row add nothing
 			const others = availability.rows
@@ -243,24 +182,149 @@ export function renderInspector(
 					return true
 				})
 				.slice(0, 5)
-			if (!others.length) providers.append("Not on another service in your region.")
-			else providers.append("Also on ")
-			others.forEach((row, i) => {
+			if (!others.length) providers.append("No other services listed for this region.")
+
+			others.forEach((row) => {
 				const provider = providerService(row.name)
 				const url = (provider && searchOn(provider, data.title)) || availability.link
 				const name = url
 					? Object.assign(el("a", "name", row.name), { href: url, target: "_blank", rel: "noopener noreferrer" })
 					: el("span", "name", row.name)
-				providers.append(i ? " · " : "", name, ` (${KIND_LABEL[row.kind].toLowerCase()})`)
+				const offer = el("span", "offer")
+				offer.append(name, el("span", "kind", KIND_LABEL[row.kind]))
+				providers.append(offer)
 			})
 		}
-		root.append(providers)
+		section.append(providers)
 		if (availability) {
 			const attrib = el("div", "attrib")
 			attrib.append("Availability by JustWatch")
-			root.append(attrib)
+			section.append(attrib)
 		}
 	}
+}
+
+export function renderInspector(
+	data: MovieInfo,
+	personal: PersonalStatus,
+	service: StreamingService,
+	showFriends: boolean,
+	availability: Availability | null | undefined,
+	showWhere: boolean,
+): HTMLElement {
+	const root = el("div", "sb-inspector")
+	root.setAttribute("role", "dialog")
+	root.setAttribute("aria-label", `${data.title} details`)
+	root.tabIndex = -1
+
+	const fix = el("button", "fix", "•••")
+	fix.type = "button"
+	fix.setAttribute("aria-label", "Not this title?")
+	root.append(head(fix))
+
+	root.append(el("h2", "title", data.title))
+	const year = data.release_date?.slice(0, 4)
+	const type = data.media_type === "tv" ? "Series" : data.media_type === "movie" ? "Film" : ""
+	root.append(el("div", "meta", [year, type].filter(Boolean).join(" · ")))
+
+	const rating = data.source === "tmdb" ? data.score : data.rating
+	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
+	const score = el("div", "score")
+	const source = RATING_SOURCES[data.source]
+	// one row per score: what it is, how many rated it, and the score in a chip, so the chips share a right edge
+	const chip = (value: number | undefined, max: number, background?: string) => {
+		const number = el("b", "big", value ? value.toFixed(1) : "—")
+		if (background) number.style.background = background
+		if (value) number.append(el("small", "", `/${max}`))
+		return number
+	}
+	const summary = (label: HTMLElement, detail: string, number: HTMLElement) => {
+		const group = el("div", "summary")
+		group.append(label, el("span", "count", detail), number)
+		return group
+	}
+	score.append(
+		summary(
+			el("b", "", source.name),
+			rating ? `${count(votes)} ${votes === 1 ? "rating" : "ratings"}` : "No rating yet",
+			chip(
+				rating,
+				source.max,
+				!rating || (votes < 50 && data.source === "tmdb") ? color.badgeUnrated : getScoreColor(data.source, rating),
+			),
+		),
+	)
+	root.append(score)
+
+	if (showFriends && data.friends_rating) {
+		const total = data.friends_count ?? data.friends?.length ?? 0
+		const shown = (data.friends ?? []).slice(0, FRIENDS_SHOWN)
+		let label: HTMLElement = el("b", "", "Friends")
+		if (shown.length) {
+			const toggle = el("button", "toggle", "Friends")
+			toggle.type = "button"
+			toggle.setAttribute("aria-controls", FRIENDS_ID)
+			toggle.insertAdjacentHTML("beforeend", CHEVRON)
+			toggle.addEventListener("click", (event) => {
+				setFriendsOpen(root, !friendsOpen(root))
+				// a mouse click mustn't leave focus inside, or the panel stays open after the pointer leaves
+				if (event.detail) toggle.blur()
+			})
+			label = toggle
+		}
+		const row = summary(
+			label,
+			total ? `${total} ${total === 1 ? "rating" : "ratings"}` : "Average",
+			chip(data.friends_rating, 5),
+		)
+		row.classList.add("friends")
+		score.append(row)
+
+		if (shown.length) {
+			const people = el("div", "people")
+			people.id = FRIENDS_ID
+			for (const friend of shown) {
+				const line = el("div", "friend")
+				line.append(face(friend.name), el("span", "name", friend.name), stars(friend.rating))
+				people.append(line)
+			}
+			const slug = getLetterboxdSlug(data.rating_url)
+			const username = letterboxdUsername()
+			if (slug && username) {
+				const more = el("div", "friend more")
+				const rest = total - shown.length
+				const circle = el("span", "face", rest > 0 ? `+${rest}` : "")
+				circle.setAttribute("aria-hidden", "true")
+				const link = el("a", "see-all", `See all ${total} ${total === 1 ? "friend" : "friends"} →`)
+				link.href = `https://letterboxd.com/${username}/friends/film/${slug}/`
+				link.target = "_blank"
+				link.rel = "noopener noreferrer"
+				more.append(circle, link)
+				people.append(more)
+			}
+			root.append(people)
+			setFriendsOpen(root, false)
+		}
+	}
+
+	if (personal.watched !== undefined || personal.watchlist) {
+		const mine = el("div", "personal")
+		mine.append(el("b", "", "You"))
+		if (personal.watched) mine.append(stars(personal.watched), chip(personal.watched, 5))
+		else mine.append(el("span", "status", personal.watched === 0 ? "In your diary" : "On your watchlist"))
+		root.append(mine)
+	}
+
+	root.append(el("div", "rule"))
+	const where = el("button", "where-toggle")
+	where.type = "button"
+	where.append(el("span", "", `Where to watch in ${region()}`))
+	where.insertAdjacentHTML("beforeend", CHEVRON)
+	root.append(where)
+	const section = el("div", "availability")
+	section.setAttribute("aria-live", "polite")
+	root.append(section)
+	updateAvailability(root, data, service, availability, showWhere)
 
 	const actions = el("div", "actions")
 	const onSource = ["https://letterboxd.com/film/", "https://www.imdb.com/title/"].some((page) =>
@@ -277,11 +341,8 @@ export function renderInspector(
 		open.target = "_blank"
 		open.rel = "noopener noreferrer"
 		actions.append(open)
+		root.append(actions)
 	}
-	const fix = el("button", "btn secondary fix", "Not this title?")
-	fix.type = "button"
-	actions.append(fix)
-	root.append(actions)
 	return root
 }
 
@@ -294,7 +355,6 @@ export type FixResult = {
 // TMDb ids are per media type: film 1399 and series 1399 are different titles
 export const resultKey = (result: { id?: number; media_type?: string }) => `${result.media_type}/${result.id}`
 export type FixState = {
-	query: string
 	results: FixResult[]
 	selected?: string
 	current: string
@@ -309,20 +369,19 @@ export type FixActions = {
 }
 
 // The correction view: search TMDb, pick the right title, save it for this card title.
-export function renderFix(cardTitle: string, state: FixState, actions: FixActions): HTMLElement {
+function renderFix(cardTitle: string, actions: FixActions) {
 	const root = el("div", "sb-inspector")
 	root.setAttribute("role", "dialog")
 	root.setAttribute("aria-label", "Fix the title match")
 	root.append(head())
 	root.append(el("h2", "title", "Which title is this?"))
-	root.append(
-		el("p", "note", `The card says “${cardTitle}”. Search TMDb; the fix applies wherever that title appears.`),
-	)
+	root.append(el("p", "note", "Search TMDb and choose the matching film or series."))
 	const form = el("form", "search")
 	const input = document.createElement("input")
 	input.type = "search"
-	input.value = state.query
+	input.value = cardTitle
 	input.placeholder = "Search TMDb"
+	input.required = true
 	input.setAttribute("aria-label", "Search TMDb")
 	const submit = el("button", "btn secondary", "Search")
 	submit.type = "submit"
@@ -334,31 +393,9 @@ export function renderFix(cardTitle: string, state: FixState, actions: FixAction
 	root.append(form)
 
 	const results = el("div", "results")
-	if (state.searching) results.append(el("div", "providers-state", "Searching…"))
-	else if (state.error) results.append(el("div", "providers-state", state.error))
-	else if (!state.results.length)
-		results.append(el("div", "providers-state", "No matches yet. Search by the title as it appears on the card."))
-	else
-		for (const result of state.results) {
-			const key = resultKey(result)
-			const selected = state.selected === key
-			const row = el("button", `result${selected ? " on" : ""}`)
-			row.type = "button"
-			row.setAttribute("aria-label", `${result.title}${result.year ? ` (${result.year})` : ""}`)
-			row.setAttribute("aria-pressed", String(selected))
-			const mini = el("span", "mini", result.title.slice(0, 1).toUpperCase())
-			const copy = el("span", "rt")
-			copy.append(el("b", "", result.title))
-			copy.append(
-				el("span", "", [result.year, result.media_type === "tv" ? "Series" : "Film"].filter(Boolean).join(" · ")),
-			)
-			const pick = el("span", "pick", key === state.current ? "Current" : selected ? "Selected" : "Choose")
-			row.append(mini, copy, pick)
-			row.addEventListener("click", () => actions.pick(key))
-			results.append(row)
-		}
+	results.setAttribute("aria-live", "polite")
 	root.append(results)
-	root.append(el("p", "foot", "Stored on this device. The override applies wherever this card title appears."))
+	root.append(el("p", "foot", `Applies to all “${cardTitle}” cards on this device.`))
 
 	const buttons = el("div", "actions")
 	const cancel = el("button", "btn secondary", "Cancel")
@@ -366,75 +403,123 @@ export function renderFix(cardTitle: string, state: FixState, actions: FixAction
 	cancel.addEventListener("click", actions.cancel)
 	const apply = el("button", "btn primary", "Use this title")
 	apply.type = "button"
-	apply.disabled = !state.selected || state.selected === state.current
+	apply.disabled = true
 	apply.addEventListener("click", actions.apply)
 	buttons.append(cancel, apply)
 	root.append(buttons)
-	return root
+	const update = (state: FixState) => {
+		results.replaceChildren()
+		if (state.searching) results.append(el("div", "providers-state", "Searching…"))
+		else if (state.error) results.append(el("div", "providers-state", state.error))
+		else if (!state.results.length)
+			results.append(el("div", "providers-state", "No matches. Try a shorter title or another spelling."))
+		else
+			for (const result of state.results) {
+				const key = resultKey(result)
+				const selected = state.selected === key
+				const row = el("button", `result${selected ? " on" : ""}`)
+				row.type = "button"
+				row.setAttribute("aria-pressed", String(selected))
+				const mini = el("span", "mini", selected ? "✓" : "")
+				mini.setAttribute("aria-hidden", "true")
+				const copy = el("span", "rt")
+				copy.append(el("b", "", result.title))
+				copy.append(
+					el("span", "", [result.year, result.media_type === "tv" ? "Series" : "Film"].filter(Boolean).join(" · ")),
+				)
+				const pick = el("span", "pick", key === state.current ? "Current" : selected ? "Selected" : "Choose")
+				row.append(mini, copy, pick)
+				row.addEventListener("click", () => actions.pick(key))
+				results.append(row)
+			}
+
+		apply.disabled = !state.selected || state.selected === state.current
+	}
+	return { root, input, update }
 }
 
 const STYLE = `
 * { box-sizing: border-box; }
-.sb-inspector { position: relative; width: 100%; max-height: min(640px, calc(100vh - 24px)); overflow-y: auto; padding: 16px; border: 1px solid var(--sb-line-glass); border-radius: 22px; background: var(--sb-glass-panel); -webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-panel); color: var(--sb-text); font: 500 13px/1.35 var(--sb-font-page); scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent; }
-.sb-inspector .head { position: absolute; top: 12px; right: 12px; }
-.sb-inspector .head + * { padding-right: 32px; }
-.sb-inspector .close { all: unset; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--sb-text-muted); font-size: 20px; cursor: pointer; }
-.sb-inspector .close:hover { background: var(--sb-well-glass); color: var(--sb-text); }
-.sb-inspector .title { margin: 10px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.08; letter-spacing: -.025em; }
+.sb-inspector { position: relative; width: 100%; max-height: min(640px, calc(100vh - 24px)); overflow-y: auto; padding: 16px; border: 1px solid var(--sb-line-glass); border-radius: 22px; background: var(--sb-glass-panel); -webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-glass-edge); color: var(--sb-text); font: 500 13px/1.35 var(--sb-font-page); scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent;
+	--sb-text-muted: var(--sb-glass-text-muted); --sb-text-soft: var(--sb-glass-text-soft); --sb-line-glass: var(--sb-line-glass-soft); }
+.sb-inspector:focus { outline: none; }
+.sb-inspector :is(.title, .meta, .count, .friend, .personal, .where-toggle) { text-shadow: var(--sb-shadow-glass-text); }
+.sb-inspector .head { position: absolute; top: 14px; right: 4px; display: flex; align-items: center; }
+.sb-inspector .head + * { padding-right: 50px; }
+.sb-inspector .head button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sb-text-muted); font: inherit; font-size: 17px; line-height: 1; cursor: pointer; transition: background-color 120ms, color 120ms; }
+.sb-inspector .head button:hover { background: var(--sb-surface-raised); color: var(--sb-text); }
+.sb-inspector .head .fix { color: var(--sb-text); font-family: Arial, sans-serif; font-size: 13px; letter-spacing: -.5px; }
+.sb-inspector .title { overflow-wrap: anywhere; margin: 2px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.08; letter-spacing: -.025em; }
 .sb-inspector .meta { color: var(--sb-text-muted); font-size: 12px; }
-.sb-inspector .score { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-.sb-inspector .big { padding: 5px 9px; border-radius: 9px; background: var(--sb-badge-unrated); color: var(--sb-text-on-accent); font-size: 17px; font-weight: 800; letter-spacing: -.03em; }
-.sb-inspector .copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.sb-inspector .copy b { font-size: 13px; font-weight: 700; }
-.sb-inspector .copy span { color: var(--sb-text-muted); font-size: 11px; }
-.sb-inspector .friends { margin-left: auto; display: flex; align-items: center; gap: 7px; }
-.sb-inspector .friends b { color: var(--sb-accent); font-size: 15px; font-weight: 800; }
-.sb-inspector .faces { display: inline-flex; }
-.sb-inspector .face { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--sb-bg); color: var(--sb-text-on-accent); font-size: 10px; font-weight: 800; }
-.sb-inspector .faces .face + .face { margin-left: -8px; }
-.sb-inspector .personal { display: flex; align-items: center; gap: 7px; margin-top: 9px; color: var(--sb-text-soft); font-size: 12px; }
-.sb-inspector .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sb-info); flex: none; }
-.sb-inspector .dot.watch { background: var(--sb-badge-watchlist); }
-.sb-inspector .personal .stars { margin-left: auto; }
-.sb-inspector .label { display: flex; align-items: center; margin: 14px 0 7px; color: var(--sb-text); font-size: 12px; font-weight: 600; }
-.sb-inspector .where-toggle { width: 100%; margin-bottom: 0; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
-.sb-inspector .where-toggle:hover { color: var(--sb-text); }
-.sb-inspector .where-toggle .chevron { width: 14px; height: 14px; margin-left: auto; transition: transform .2s; }
-.sb-inspector .where-toggle[aria-expanded="true"] { margin-bottom: 7px; }
-.sb-inspector .where-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
-.sb-inspector .see-all { margin-left: auto; color: var(--sb-text-muted); font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; text-decoration: none; }
-.sb-inspector .see-all:hover { color: var(--sb-text); }
-.sb-inspector .friend { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 13px; }
-.sb-inspector .friend .face { width: 26px; height: 26px; border: 0; font-size: 11px; }
-.sb-inspector .friend .name { color: var(--sb-text); }
+.sb-inspector .score { display: grid; margin-top: 9px; font-variant-numeric: tabular-nums; }
+.sb-inspector .summary, .sb-inspector .personal { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 9px; align-items: center; min-height: 37px; font-size: 13px; }
+.sb-inspector .summary > b:first-child, .sb-inspector .personal > b:first-child { font-weight: 700; }
+.sb-inspector .count { color: var(--sb-text-count); font-size: 12px; font-weight: 400; }
+.sb-inspector .big { grid-column: 3; display: inline-flex; align-items: baseline; justify-content: center; padding: 4px 0; border-radius: 8px; background: var(--sb-accent-wash); color: var(--sb-accent); font-size: 16px; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+.sb-inspector .summary:first-child .big { color: var(--sb-score-ink); }
+.sb-inspector .big small { display: inline-block; width: 12px; font-size: 10px; font-weight: 600; }
+.sb-inspector .friends .big { background: var(--sb-score-wash); color: var(--sb-text); }
+.sb-inspector .personal .big { background: color-mix(in srgb, var(--sb-info) 12%, transparent); color: var(--sb-info); }
+.sb-inspector .personal .big small { font-weight: 500; opacity: .8; }
+/* the whole Friends row toggles the list, with one focus ring around the row */
+.sb-inspector .friends { position: relative; margin: 3px -6px; padding-inline: 6px; border-radius: 10px; }
+.sb-inspector .friends:has(.toggle:hover) { background: var(--sb-hover); }
+.sb-inspector .friends:has(.toggle:focus-visible) { outline: 2px solid var(--sb-focus); outline-offset: -1px; }
+.sb-inspector .toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.sb-inspector .toggle::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.sb-inspector .toggle:hover { color: var(--sb-focus); }
+.sb-inspector .toggle:focus-visible { outline: none; }
+.sb-inspector .toggle .chevron { width: 13px; height: 13px; }
+.sb-inspector .toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.sb-inspector .people { display: flex; flex-direction: column; margin: 2px 0 4px; }
+.sb-inspector .people[hidden] { display: none; }
+.sb-inspector .face { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; color: var(--sb-text-on-accent); font-size: 11px; font-weight: 800; }
+.sb-inspector .friend { display: flex; align-items: center; gap: 9px; padding: 2px 0; font-size: 13px; }
+.sb-inspector .friend .name { overflow-wrap: anywhere; color: var(--sb-text); }
+.sb-inspector .more .face { background: var(--sb-surface-hover); color: var(--sb-text); font-weight: 700; }
+.sb-inspector .see-all { color: var(--sb-text); text-decoration: none; }
+.sb-inspector .personal { color: var(--sb-text-soft); }
+.sb-inspector .personal .stars { margin-right: -1px; }
 .sb-inspector .stars { margin-left: auto; color: var(--sb-accent); letter-spacing: .08em; font-size: 12px; white-space: nowrap; }
 .sb-inspector .stars s { color: var(--sb-star-empty); text-decoration: none; }
 .sb-inspector .half { font-style: normal; color: transparent; background: linear-gradient(90deg, var(--sb-accent) 50%, var(--sb-star-empty) 50%); -webkit-background-clip: text; background-clip: text; }
-.sb-inspector .rule { height: 1px; margin: 12px 0; background: var(--sb-line-glass); }
+.sb-inspector .where-toggle { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 30px; margin: 7px 0 0; padding: 0; border: 0; background: none; color: var(--sb-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.sb-inspector .where-toggle:hover { color: var(--sb-focus); }
+.sb-inspector .where-toggle .chevron { width: 13px; height: 13px; transition: transform .2s; }
+.sb-inspector .where-toggle[aria-expanded="true"] { margin-bottom: 7px; }
+.sb-inspector .where-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.sb-inspector .rule { height: 1px; margin: 9px 0; background: var(--sb-line-glass); }
 .sb-inspector .providers { margin: 0; color: var(--sb-text-muted); font-size: 12px; line-height: 1.5; }
-.sb-inspector .providers .name { color: var(--sb-text); font-weight: 600; }
+.sb-inspector .offer { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; }
+.sb-inspector .kind { margin-left: auto; color: var(--sb-text-soft); white-space: nowrap; }
+.sb-inspector .retry { background: none; border: 0; padding: 5px; color: var(--sb-accent); font: inherit; font-weight: 700; cursor: pointer; }
+.sb-inspector .providers .name { overflow-wrap: anywhere; color: var(--sb-text); font-weight: 600; }
 .sb-inspector .providers a.name { text-decoration: underline; text-decoration-color: var(--sb-line-active); text-underline-offset: 2px; }
 .sb-inspector .providers a.name:hover { text-decoration-color: currentColor; }
 .sb-inspector .providers-state { padding: 9px 10px; color: var(--sb-text-muted); font-size: 11px; }
-.sb-inspector .attrib { margin: 6px 0 0; color: var(--sb-text-muted); font-size: 9px; }
-.sb-inspector .actions { display: flex; gap: 8px; margin-top: 13px; }
+.sb-inspector .attrib { margin: 6px 0 0; color: var(--sb-text-muted); font-size: 10px; }
+.sb-inspector .actions { display: flex; gap: 8px; margin-top: 9px; }
 .sb-inspector .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 13px; border-radius: 11px; font-size: 12px; font-weight: 700; text-decoration: none; }
-.sb-inspector .btn.primary { flex: 1; background: var(--sb-accent); color: var(--sb-text-on-accent); }
-.sb-inspector .btn.primary:hover { background: var(--sb-accent); filter: brightness(1.06); }
+/* a glass link rather than a solid button, so the scores stay the brightest thing in the panel */
+.sb-inspector .btn.primary { flex: 1; min-height: 34px; border: 1px solid var(--sb-line-hover); background: var(--sb-hover); color: var(--sb-text); font-weight: 600; }
+.sb-inspector .btn.primary:hover { background: var(--sb-surface-hover); }
+.sb-inspector a.btn.primary::after { content: "↗"; margin-left: 6px; }
 .sb-inspector .note { margin: 8px 0 10px; color: var(--sb-text-muted); font-size: 12px; line-height: 1.45; }
 .sb-inspector .search { display: flex; gap: 6px; }
 .sb-inspector .search input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--sb-line-field); border-radius: 9px; background: var(--sb-field); color: var(--sb-text); font: inherit; }
 .sb-inspector .search .btn { min-height: 36px; padding: 0 12px; }
 .sb-inspector .results { margin-top: 2px; }
 .sb-inspector .result { display: flex; width: 100%; align-items: center; gap: 9px; padding: 8px; margin-top: 6px; border: 1px solid transparent; border-radius: var(--sb-radius-lg); background: transparent; color: var(--sb-text); text-align: left; cursor: pointer; }
+.sb-inspector :focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 .sb-inspector .result:hover { background: var(--sb-surface); }
 .sb-inspector .result.on { border-color: var(--sb-accent); background: var(--sb-accent-wash); }
-.sb-inspector .result .mini { display: flex; align-items: center; justify-content: center; width: 28px; height: 40px; border-radius: var(--sb-radius-xs); background: var(--sb-surface-raised); color: var(--sb-text-muted); font-size: 13px; font-weight: 700; flex: none; }
+.sb-inspector .result .mini { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--sb-line-field); border-radius: 50%; background: var(--sb-surface-raised); color: var(--sb-text-muted); font-size: 13px; font-weight: 700; flex: none; }
+.sb-inspector .result.on .mini { background: var(--sb-accent); color: var(--sb-text-on-accent); }
 .sb-inspector .result .rt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sb-inspector .result .rt b { font-size: 13px; font-weight: 600; }
+.sb-inspector .result .rt b { overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
 .sb-inspector .result .rt span { color: var(--sb-text-muted); font-size: 11px; }
 .sb-inspector .result .pick { margin-left: auto; color: var(--sb-accent); font-size: 11px; font-weight: 700; }
-.sb-inspector .foot { margin: 10px 0 0; color: var(--sb-text-muted); font-size: 10px; line-height: 1.4; }
+.sb-inspector .foot { overflow-wrap: anywhere; margin: 10px 0 0; color: var(--sb-text-muted); font-size: 11px; line-height: 1.4; }
 .sb-inspector .btn.secondary { border: 1px solid var(--sb-line-hover); background: transparent; color: var(--sb-text); font-weight: 500; }
 .sb-inspector .btn:disabled { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .sb-inspector * { animation: none !important; transition: none !important; } }
@@ -457,6 +542,14 @@ const near = (element: Element, { clientX: x, clientY: y }: PointerEvent, pad: n
 	return x >= box.left - pad && x <= box.right + pad && y >= box.top - pad && y <= box.bottom + pad
 }
 
+// the card the badge sits on: its positioned container, unless that is a whole row rather than one card
+function cardBox(badge: HTMLElement) {
+	const card = badge.offsetParent?.getBoundingClientRect()
+	return card && card.width && card.width < innerWidth / 2 ? card : badge.getBoundingClientRect()
+}
+
+const PANEL_WIDTH = 328
+const PANEL_GAP = 10
 const HOVER_OPEN_MS = 450
 const HOVER_CLOSE_MS = 220
 // tabbing from one badge to the next shouldn't leave the first one's inspector open
@@ -471,15 +564,17 @@ export function attachInspector(
 	showFriends: boolean,
 	cardTitle: string,
 ) {
+	if (!badge.matches("a[href], button")) badge.tabIndex = 0
+	badge.setAttribute("aria-haspopup", "dialog")
+	badge.setAttribute("aria-expanded", "false")
 	let host: HTMLElement | null = null
 	let shadow: ShadowRoot | null = null
 	let openTimer: ReturnType<typeof setTimeout> | undefined
 	let closeTimer: ReturnType<typeof setTimeout> | undefined
 	let availability: Availability | null | undefined
-	let started = false
+	let loadingProviders = false
 	let cleanup: (() => void)[] = []
-	let mode: "detail" | "fix" = "detail"
-	let fixQuery = cardTitle
+	let fixView: ReturnType<typeof renderFix> | undefined
 	let fixResults: FixResult[] = []
 	let fixSelected: string | undefined
 	// a newer search, or closing, makes an older search's answer stale
@@ -489,16 +584,22 @@ export function attachInspector(
 	let pointerType = ""
 	let refocusing = false
 
+	// beside the card, so the artwork the viewer picked stays in sight; below or above the badge when neither side fits
 	const position = () => {
 		if (!host) return
 		const rect = badge.getBoundingClientRect()
-		const box = host.getBoundingClientRect()
-		const width = Math.min(360, innerWidth - 16)
+		const width = Math.min(PANEL_WIDTH, innerWidth - 16)
 		host.style.width = `${width}px`
-		let left = rect.right - width
-		left = Math.max(8, Math.min(left, innerWidth - width - 8))
-		let top = rect.bottom + 8
-		if (top + box.height > innerHeight - 8 && rect.top - box.height - 8 > 8) top = rect.top - box.height - 8
+		const box = host.getBoundingClientRect()
+		const card = cardBox(badge)
+		let left = card.right + PANEL_GAP
+		if (left + width > innerWidth - 8) left = card.left - PANEL_GAP - width
+		let top = card.top
+		if (left < 8) {
+			left = Math.max(8, Math.min(rect.right - width, innerWidth - width - 8))
+			top = rect.bottom + 8
+			if (top + box.height > innerHeight - 8 && rect.top - box.height - 8 > 8) top = rect.top - box.height - 8
+		}
 		// A panel taller than the space below and above still stays on screen; the CSS caps it at the viewport.
 		top = Math.max(8, Math.min(top, innerHeight - box.height - 8))
 		host.style.left = `${Math.round(left)}px`
@@ -508,7 +609,6 @@ export function attachInspector(
 		const wanted = query.trim()
 		if (!wanted) return
 		const run = ++searchRun
-		fixQuery = wanted
 		fixResults = []
 		fixSelected = undefined
 		fixSearching = true
@@ -544,7 +644,7 @@ export function attachInspector(
 		fixResults = results
 		fixError = error
 		fixSearching = false
-		if (host) paint()
+		if (host && fixView) paint()
 	}
 	const applyFix = async () => {
 		const picked = fixResults.find((result) => resultKey(result) === fixSelected)
@@ -564,74 +664,74 @@ export function attachInspector(
 		}
 	}
 	// asked for only once "Where to watch" is open
+	const refreshProviders = () => {
+		const content = shadow?.querySelector<HTMLElement>(".sb-inspector")
+		if (!content || fixView) return
+		updateAvailability(content, data, service, availability, whereOpen)
+	}
 	const loadAvailability = () => {
-		if (started) return
-		started = true
+		if (loadingProviders || availability) return
+		loadingProviders = true
+		availability = undefined
 		void loadProviders(data).then((next) => {
+			loadingProviders = false
 			availability = next
-			if (host) {
-				paint()
-				requestAnimationFrame(position)
-			}
+			if (whereOpen) refreshProviders()
 		})
 	}
 	const paint = () => {
 		if (!shadow) return
-		const toggleFocused = !!shadow.activeElement?.classList.contains("where-toggle")
-		shadow.querySelector(".sb-inspector")?.remove()
-		const content =
-			mode === "fix"
-				? renderFix(
-						cardTitle,
-						{
-							query: fixQuery,
-							results: fixResults,
-							selected: fixSelected,
-							current: resultKey(data),
-							searching: fixSearching,
-							error: fixError,
-						},
-						{
-							search: (query) => void runSearch(query),
-							pick: (key) => {
-								fixSelected = key
-								paint()
-							},
-							apply: () => void applyFix(),
-							cancel: () => {
-								mode = "detail"
-								paint()
-							},
-						},
-					)
-				: renderInspector(data, personal, service, showFriends, availability, whereOpen)
-		content.querySelector<HTMLButtonElement>(".close")?.addEventListener("click", (event) => {
-			event.stopPropagation()
-			close()
-		})
-		if (mode === "detail") {
-			const toggle = content.querySelector<HTMLButtonElement>(".where-toggle")
-			toggle?.addEventListener("click", (event) => {
-				whereOpen = !whereOpen
-				if (whereOpen) loadAvailability()
-				paint()
-				// focus left by a mouse click would keep the card from closing when the pointer leaves
-				if (event.detail) shadow?.querySelector<HTMLButtonElement>(".where-toggle")?.blur()
+		if (fixView) {
+			fixView.update({
+				results: fixResults,
+				selected: fixSelected,
+				current: resultKey(data),
+				searching: fixSearching,
+				error: fixError,
 			})
+			return
 		}
-		if (mode === "detail")
-			content.querySelector<HTMLButtonElement>(".fix")?.addEventListener("click", () => {
-				mode = "fix"
-				fixQuery = cardTitle
-				fixResults = []
-				fixSelected = undefined
-				fixError = ""
-				paint()
-				void runSearch(cardTitle)
+
+		shadow.querySelector(".sb-inspector")?.remove()
+		const content = renderInspector(data, personal, service, showFriends, availability, whereOpen)
+		content.querySelector(".close")?.addEventListener("click", dismiss)
+		const toggle = content.querySelector<HTMLButtonElement>(".where-toggle")!
+		content.querySelector(".availability")!.addEventListener("click", (event) => {
+			if (!(event.target instanceof Element && event.target.matches(".retry"))) return
+			toggle.focus({ preventScroll: true })
+			loadAvailability()
+			refreshProviders()
+		})
+		toggle.addEventListener("click", (event) => {
+			whereOpen = !whereOpen
+			if (whereOpen) loadAvailability()
+			refreshProviders()
+			// focus left by a mouse click would keep the card from closing when the pointer leaves
+			if (event.detail) toggle.blur()
+		})
+		content.querySelector(".fix")?.addEventListener("click", () => {
+			fixView = renderFix(cardTitle, {
+				search: (query) => void runSearch(query),
+				pick: (key) => {
+					fixSelected = key
+					paint()
+					shadow?.querySelector<HTMLButtonElement>(".result.on")?.focus({ preventScroll: true })
+				},
+				apply: () => void applyFix(),
+				cancel: () => {
+					searchRun++
+					fixView = undefined
+					paint()
+					shadow?.querySelector<HTMLButtonElement>(".fix")?.focus({ preventScroll: true })
+				},
 			})
+			fixView.root.querySelector(".close")?.addEventListener("click", dismiss)
+			content.replaceWith(fixView.root)
+			void runSearch(cardTitle)
+			fixView.input.focus({ preventScroll: true })
+			fixView.input.select()
+		})
 		shadow.append(content)
-		if (toggleFocused) content.querySelector<HTMLButtonElement>(".where-toggle")?.focus()
-		requestAnimationFrame(position)
 	}
 	const close = () => {
 		clearTimeout(openTimer)
@@ -639,11 +739,11 @@ export function attachInspector(
 		closeTimer = undefined
 		cleanup.forEach((fn) => fn())
 		cleanup = []
+		badge.setAttribute("aria-expanded", "false")
 		host?.remove()
 		host = null
 		shadow = null
-		mode = "detail"
-		fixQuery = cardTitle
+		fixView = undefined
 		fixResults = []
 		fixSelected = undefined
 		fixSearching = false
@@ -656,6 +756,16 @@ export function attachInspector(
 			delete badge.dataset.inspectorTitle
 		}
 	}
+	const restoreFocus = () => {
+		refocusing = true
+		badge.focus({ preventScroll: true })
+		refocusing = false
+	}
+	const dismiss = (event: Event) => {
+		event.stopPropagation()
+		close()
+		restoreFocus()
+	}
 	const open = () => {
 		if (host || !badge.isConnected) return
 		clearTimeout(openTimer)
@@ -666,7 +776,7 @@ export function attachInspector(
 		host.setAttribute("data-sb-inspector", "")
 		Object.assign(host.style, {
 			position: "fixed",
-			width: "360px",
+			width: `${PANEL_WIDTH}px`,
 			zIndex: "2147483400",
 			pointerEvents: "auto",
 		})
@@ -674,8 +784,29 @@ export function attachInspector(
 		const style = document.createElement("style")
 		style.textContent = `:host { all: initial; ${cssDeclarations()} } ${STYLE}`
 		shadow.append(style)
+		// The dialog lives at the end of body. Resume the native tab order at its badge.
+		host.addEventListener("keydown", (event) => {
+			if (event.key !== "Tab" || !shadow) return
+			const controls = shadow.querySelectorAll("button:enabled, input:enabled, a[href]")
+			const atStart = shadow.activeElement === controls[0] || shadow.activeElement?.matches(".sb-inspector")
+			if (event.shiftKey && atStart) {
+				event.preventDefault()
+				restoreFocus()
+			} else if (!event.shiftKey && shadow.activeElement === controls[controls.length - 1]) {
+				close()
+				restoreFocus()
+			}
+		})
+		const leave = (event: FocusEvent) => {
+			if (event.target !== badge && event.target !== host) return close()
+			// Focus can enter during the grace period after the pointer moved away.
+			clearTimeout(closeTimer)
+			closeTimer = undefined
+		}
+		document.addEventListener("focusin", leave, true)
 		paint()
 		document.body.append(host)
+		badge.setAttribute("aria-expanded", "true")
 		const title = badge.getAttribute("title")
 		if (title) {
 			badge.dataset.inspectorTitle = title
@@ -699,41 +830,62 @@ export function attachInspector(
 			if (path.includes(host) || path.includes(badge)) return
 			close()
 		}
+		// with focus inside, the first Escape folds an open friends list and the next closes the panel
 		const escape = (event: KeyboardEvent) => {
 			if (event.key !== "Escape") return
-			const hadFocus = host?.matches(":focus-within")
-			close()
-			if (!hadFocus) return
-			refocusing = true
-			badge.focus()
-			refocusing = false
+			const content = shadow?.querySelector<HTMLElement>(".sb-inspector")
+			if (!content) return close()
+			const focused = Boolean(shadow?.activeElement)
+			if (friendsOpen(content)) {
+				event.stopPropagation()
+				setFriendsOpen(content, false)
+				if (focused) content.querySelector<HTMLButtonElement>(".friends .toggle")?.focus()
+			} else if (focused) dismiss(event)
+			else close()
 		}
-		const onScroll = () => close()
+		const onScroll = (event: Event) => {
+			if (event.composedPath().some((node) => node === host)) return
+			close()
+		}
 		const onResize = () => position()
 		const observer = new MutationObserver(() => {
 			if (!badge.isConnected) close()
 		})
+		// Anything that changes the panel's size (the friends list, where to watch, the fix view) re-fits it on screen.
+		// Positioning on the next frame keeps a width change from re-entering the observer.
+		const resized = new ResizeObserver(() => requestAnimationFrame(position))
 		document.addEventListener("pointermove", away, true)
 		document.addEventListener("pointerdown", outside, true)
 		document.addEventListener("keydown", escape)
 		globalThis.addEventListener("scroll", onScroll, true)
 		globalThis.addEventListener("resize", onResize)
 		observer.observe(document.body, { childList: true, subtree: true })
+		resized.observe(host)
 		cleanup = [
+			() => document.removeEventListener("focusin", leave, true),
 			() => document.removeEventListener("pointermove", away, true),
 			() => document.removeEventListener("pointerdown", outside, true),
 			() => document.removeEventListener("keydown", escape),
 			() => globalThis.removeEventListener("scroll", onScroll, true),
 			() => globalThis.removeEventListener("resize", onResize),
 			() => observer.disconnect(),
+			() => resized.disconnect(),
 		]
 
-		if (whereOpen) loadAvailability()
+		if (whereOpen) {
+			loadAvailability()
+			refreshProviders()
+		}
 	}
 
-	badge.addEventListener("pointerenter", () => {
+	badge.addEventListener("pointerenter", (event) => {
+		if (event.pointerType === "touch") return
 		clearTimeout(openTimer)
-		openTimer = setTimeout(open, HOVER_OPEN_MS)
+		openTimer = setTimeout(() => {
+			// Hovering another score must not erase an active correction.
+			if (document.activeElement?.hasAttribute("data-sb-inspector")) return
+			open()
+		}, HOVER_OPEN_MS)
 	})
 	badge.addEventListener("pointerleave", () => clearTimeout(openTimer))
 	badge.addEventListener("focus", () => {
@@ -752,5 +904,6 @@ export function attachInspector(
 		if (pointerType !== "touch") return
 		event.preventDefault()
 		open()
+		shadow?.querySelector<HTMLElement>(".sb-inspector")?.focus({ preventScroll: true })
 	})
 }

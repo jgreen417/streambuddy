@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PlaybackEngine } from "../../playback/engine"
+import { formatClock, sleepOptions } from "../../playback/overlay"
 import { isExcepted, showKey, withException, withoutException } from "../../playback/rules"
 import { parseClock, parseEpisodeNumber, parseSeason } from "../../playback/sites/dom"
 import type { PlaybackSettings, SiteAdapter, SkipKind } from "../../playback/types"
@@ -122,6 +123,15 @@ const noticeText = () =>
 const shadow = () => document.querySelector("[data-streambuddy]")?.shadowRoot
 const timeText = () => shadow()?.querySelector(".time")?.textContent ?? ""
 const timeButton = () => shadow()!.querySelector<HTMLButtonElement>(".time .value")!
+const speedValue = () => shadow()!.querySelector<HTMLButtonElement>(".speed .value")!
+const speedButtons = () =>
+	Array.from(shadow()!.querySelectorAll<HTMLButtonElement>(".speed .presets button")).map(
+		(button) => button.textContent,
+	)
+const speedButton = (label: string) =>
+	Array.from(shadow()!.querySelectorAll<HTMLButtonElement>(".speed .presets button")).find(
+		(button) => button.textContent === label,
+	)
 const menuButton = (label: string) =>
 	Array.from(shadow()!.querySelectorAll<HTMLButtonElement>(".time-menu button")).find((button) =>
 		button.textContent?.includes(label),
@@ -161,30 +171,54 @@ describe("playback engine", () => {
 		expect(video.currentTime).toBe(100)
 	})
 
-	it("shows when the title ends, and the speed once it isn't 1×", async () => {
+	it("shows when the title ends, with no speed in the time pill", async () => {
+		const { tick, engine } = setup()
+		await engine.start()
+		tick()
+		expect(timeText()).toMatch(/^Ends \d{1,2}:\d\d( [ap]m)?$/i)
+		timeButton().click()
+		expect(shadow()!.querySelector(".time-menu")!.getAttribute("aria-label")).toBe("Sleep timer")
+		expect(menuButton("1.5×")).toBeUndefined()
+		expect(shadow()!.querySelectorAll(".time-menu .opt")).toHaveLength(5)
+		engine.stop()
+	})
+	it("picks a speed from the speed pill's presets", async () => {
 		const { tick, video, engine } = setup()
 		await engine.start()
 		tick()
-		expect(timeText()).toMatch(/^Ends \S+/)
-		expect(timeText()).not.toContain("×")
-		timeButton().click()
-		menuButton("1.5×")!.click()
+		expect(speedValue().textContent).toBe("1×")
+		speedValue().click()
+		expect(shadow()!.querySelector(".speed.open")).not.toBeNull()
+		expect(speedButtons()).toEqual(["0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×", "×"])
+		expect(shadow()!.activeElement?.textContent).toBe("1×")
+		speedButton("1.5×")!.click()
 		expect(video.playbackRate).toBe(1.5)
-		tick()
-		expect(timeText()).toContain("1.5×")
+		expect(speedValue().textContent).toBe("1.5×")
+		expect(speedButton("1.5×")!.getAttribute("aria-pressed")).toBe("true")
+		expect(timeText()).not.toContain("×")
 		engine.stop()
 	})
-	it("leaves the speed out of the menu where the player has its own", async () => {
+	it("closes the speed presets on Escape and returns focus to the speed", async () => {
+		const { tick, engine } = setup()
+		await engine.start()
+		tick()
+		speedValue().click()
+		shadow()!.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+		expect(shadow()!.querySelector(".speed.open")).toBeNull()
+		expect(shadow()!.activeElement).toBe(speedValue())
+		expect(speedValue().getAttribute("aria-expanded")).toBe("false")
+		engine.stop()
+	})
+	it("leaves out the speed pill where the player has its own speed menu", async () => {
 		const { tick, site, engine } = setup()
 		site.hasNativeSpeedControl = () => true
 		await engine.start()
 		tick()
-		timeButton().click()
-		expect(menuButton("1.5×")).toBeUndefined()
-		expect(menuButton("15 minutes")).toBeDefined()
+		expect(shadow()!.querySelector(".speed")).toBeNull()
+		expect(timeText()).toContain("Ends")
 		engine.stop()
 	})
-	it("shows the time pill only while the player's own top bar is on screen", async () => {
+	it("shows the speed and time pills only while the player's own top bar is on screen", async () => {
 		const { tick, site, engine, video } = setup()
 		const back = document.createElement("button")
 		site.topBarAnchor = () => (back.isConnected ? back : null)
@@ -192,7 +226,9 @@ describe("playback engine", () => {
 		// the pill follows the controls on the next frame
 		const pillShown = () => {
 			vi.advanceTimersByTime(20)
-			return !!shadow()?.querySelector(".time.show")
+			const shown = !!shadow()?.querySelector(".time.show")
+			expect(!!shadow()?.querySelector(".speed.show")).toBe(shown)
+			return shown
 		}
 		document.dispatchEvent(new Event("pointermove"))
 		tick()
@@ -216,12 +252,14 @@ describe("playback engine", () => {
 		expect(pillShown()).toBe(true)
 		engine.stop()
 	})
-	it("keeps the time pill up while paused where there's no top bar to follow", async () => {
+	it("keeps the speed and time pills up while paused where there's no top bar to follow", async () => {
 		const { tick, engine, video } = setup()
 		await engine.start()
 		const pillShown = () => {
 			vi.advanceTimersByTime(20)
-			return !!shadow()?.querySelector(".time.show")
+			const shown = !!shadow()?.querySelector(".time.show")
+			expect(!!shadow()?.querySelector(".speed.show")).toBe(shown)
+			return shown
 		}
 		document.dispatchEvent(new Event("pointermove"))
 		tick()
@@ -233,6 +271,34 @@ describe("playback engine", () => {
 		tick()
 		expect(pillShown()).toBe(true)
 		engine.stop()
+	})
+	it("lists each sleep option with the clock time it would stop", () => {
+		const now = new Date(2026, 0, 1, 20, 31).getTime()
+		vi.setSystemTime(now)
+		const { tick } = setup()
+		tick()
+		timeButton().click()
+		const minute = 60_000
+		// 2,900 s left in the title
+		const end = now + 48 * minute + 20_000
+		expect(
+			Array.from(shadow()!.querySelectorAll(".time-menu .opt")).map((row) =>
+				Array.from(row.children).map((cell) => cell.textContent),
+			),
+		).toEqual([
+			["15 minutes", formatClock(now + 15 * minute)],
+			["30 minutes", formatClock(now + 30 * minute)],
+			["45 minutes", formatClock(now + 45 * minute)],
+			["60 minutes", formatClock(now + 60 * minute)],
+			["End of the episode", formatClock(end)],
+		])
+		expect(sleepOptions(now, end, false).map(({ label, stopsAt }) => [label, (stopsAt - now) / 1000])).toEqual([
+			["15 minutes", 900],
+			["30 minutes", 1800],
+			["45 minutes", 2700],
+			["60 minutes", 3600],
+			["End of the film", 2900],
+		])
 	})
 	it("pauses when the sleep timer runs out", () => {
 		const { video, tick } = setup()
@@ -330,12 +396,18 @@ describe("playback engine", () => {
 		tick()
 		expect(video.currentTime).toBe(185)
 	})
-	it("leaves a show's intro alone after “Keep intros”", async () => {
+	it("leaves a show's intro alone after “Stop skipping”", async () => {
 		const { video, tick, addButton } = setup()
 		addButton("intro", 185)
 		tick()
 		vi.advanceTimersByTime(800)
-		noticeButton("Keep intros")!.click()
+		expect(
+			Array.from(shadow()!.querySelectorAll(".notice button")).map((button) => [button.textContent, button.className]),
+		).toEqual([
+			["Undo", ""],
+			["Stop skipping", "quiet"],
+		])
+		noticeButton("Stop skipping")!.click()
 		expect(video.currentTime).toBe(100)
 		expect(browser.storage.sync.set).toHaveBeenCalledWith({ skipRules: { "the bear": ["intro"] } })
 	})
@@ -348,7 +420,7 @@ describe("playback engine", () => {
 		vi.advanceTimersByTime(800)
 		expect(noticeText()).toContain("Skipped intro")
 		expect(noticeButton("Undo")).toBeUndefined()
-		noticeButton("Keep intros")!.click()
+		noticeButton("Stop skipping")!.click()
 		expect(video.currentTime).toBe(185)
 		expect(browser.storage.sync.set).toHaveBeenCalledWith({ skipRules: { "the bear": ["intro"] } })
 	})
@@ -358,7 +430,7 @@ describe("playback engine", () => {
 		addButton("intro", 185)
 		tick()
 		vi.advanceTimersByTime(800)
-		expect(noticeButton("Keep intros")).toBeDefined()
+		expect(noticeButton("Stop skipping")).toBeDefined()
 		state.episode = "ep2"
 		video.currentTime = 100
 		addButton("intro", 185)
@@ -366,7 +438,7 @@ describe("playback engine", () => {
 		vi.advanceTimersByTime(800)
 		expect(noticeText()).toContain("Skipped intro")
 		expect(noticeButton("Undo")).toBeDefined()
-		expect(noticeButton("Keep intros")).toBeUndefined()
+		expect(noticeButton("Stop skipping")).toBeUndefined()
 		// another show gets the full notice
 		state.episode = "ep9"
 		state.show = "Severance"
@@ -374,7 +446,7 @@ describe("playback engine", () => {
 		addButton("intro", 185)
 		tick()
 		vi.advanceTimersByTime(800)
-		expect(noticeButton("Keep intros")).toBeDefined()
+		expect(noticeButton("Stop skipping")).toBeDefined()
 	})
 
 	it("announces a credits skip only the first time for a show", () => {
