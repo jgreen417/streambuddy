@@ -262,7 +262,14 @@ async function main(): Promise<void> {
 				const captures: Buffer[] = []
 				for (let repetition = 0; repetition < 3; repetition++)
 					captures.push(
-						(await captureOne({ scenario, viewport: target.viewport, extensionDir: build.extensionDir, sourceRoot: () => componentSourceRoot(build) })).capture.png,
+						(
+							await captureOne({
+								scenario,
+								viewport: target.viewport,
+								extensionDir: build.extensionDir,
+								sourceRoot: () => componentSourceRoot(build),
+							})
+						).capture.png,
 					)
 				const first = await comparePngs(captures[0], captures[1])
 				const second = await comparePngs(captures[1], captures[2])
@@ -283,7 +290,12 @@ async function main(): Promise<void> {
 		await check("deliberate defects are detected: padding, colour, missing content, invalid placement", async () => {
 			const build = await ensureExtensionBuild({ ref: "HEAD", mode: "worktree", log: log.debug })
 			const scenario = allScenarios().find((entry) => entry.id === MILESTONE)!
-			const capture = await captureOne({ scenario, viewport: "desktop", extensionDir: build.extensionDir, sourceRoot: () => componentSourceRoot(build) })
+			const capture = await captureOne({
+				scenario,
+				viewport: "desktop",
+				extensionDir: build.extensionDir,
+				sourceRoot: () => componentSourceRoot(build),
+			})
 			const detected: string[] = []
 			for (const defect of await defectBuffers(capture.capture)) {
 				const diff = await comparePngs(defect.before, defect.after)

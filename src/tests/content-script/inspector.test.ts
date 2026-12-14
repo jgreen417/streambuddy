@@ -217,7 +217,10 @@ it("cancels a pending pointer dismissal when Tab enters the inspector", () => {
 	}
 })
 
-const rowText = (row: Element | null | undefined) => Array.from(row?.children ?? []).map((cell) => cell.textContent).join(" ")
+const rowText = (row: Element | null | undefined) =>
+	Array.from(row?.children ?? [])
+		.map((cell) => cell.textContent)
+		.join(" ")
 
 it("opens the friends list from the Friends row and keeps Friends and You on screen", () => {
 	const { badge, panel } = openFilm({ watched: 4.5, watchlist: false })

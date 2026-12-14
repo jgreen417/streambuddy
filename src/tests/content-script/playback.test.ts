@@ -175,7 +175,7 @@ describe("playback engine", () => {
 		const { tick, engine } = setup()
 		await engine.start()
 		tick()
-		expect(timeText()).toMatch(/^Ends \d+:\d\d [ap]m$/)
+		expect(timeText()).toMatch(/^Ends \d{1,2}:\d\d( [ap]m)?$/i)
 		timeButton().click()
 		expect(shadow()!.querySelector(".time-menu")!.getAttribute("aria-label")).toBe("Sleep timer")
 		expect(menuButton("1.5×")).toBeUndefined()

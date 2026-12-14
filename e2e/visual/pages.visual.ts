@@ -102,10 +102,11 @@ test("card inspector", async ({ open }) => {
 	await expect(inspector.getByRole("searchbox")).toBeFocused()
 	await expect(inspector.getByRole("button", { name: /Past Lives/ })).toBeVisible({ timeout: 8_000 })
 	await inspector.getByRole("button", { name: "Cancel" }).click()
-	const fix = inspector.getByRole("button", { name: "Not this title?" })
-	await expect(fix).toBeFocused()
-	// Even though the inspector is appended to body, Tab must resume beside the original badge.
-	await fix.press("Tab")
+	await expect(inspector.getByRole("button", { name: "Not this title?" })).toBeFocused()
+	// Even though the inspector is appended to body, Tab from its last control must resume beside the original badge.
+	const last = inspector.locator("button:enabled, input:enabled, a[href]").last()
+	await last.focus()
+	await last.press("Tab")
 	await expect(inspector).toHaveCount(0)
 	await expect(page.locator('[data-shot="standard"] a[aria-label="Dune: Part Two"]')).toBeFocused()
 	await page.keyboard.press("Tab")

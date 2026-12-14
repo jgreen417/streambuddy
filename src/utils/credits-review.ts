@@ -247,7 +247,11 @@ export class CreditsRatingPrompt {
 			if (friendsCount > shown.length) {
 				if (slug)
 					section.append(
-						link("sb-review-more", `https://letterboxd.com/${viewer.username}/friends/film/${slug}/`, `See all ${count}`),
+						link(
+							"sb-review-more",
+							`https://letterboxd.com/${viewer.username}/friends/film/${slug}/`,
+							`See all ${count}`,
+						),
 					)
 				else section.append(el("span", "sb-review-more", `${count} rated it`))
 			}

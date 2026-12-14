@@ -85,7 +85,9 @@ describe("credits review", () => {
 		expect(fold.getAttribute("aria-expanded")).toBe("true")
 		expect(section.hidden).toBe(false)
 		expect(
-			Array.from(section.querySelectorAll(".sb-review-friend")).map((row) => row.querySelector(".sb-review-name")!.textContent),
+			Array.from(section.querySelectorAll(".sb-review-friend")).map(
+				(row) => row.querySelector(".sb-review-name")!.textContent,
+			),
 		).toEqual(["sam", "alex", "priya", "jo"])
 		// four of seven in the card, the rest on Letterboxd
 		const more = section.querySelector<HTMLAnchorElement>(".sb-review-more")!
