@@ -85,6 +85,9 @@ function classifyFile(file: string): RuleResult {
 	const extension = path.posix.extname(file).toLowerCase()
 
 	if (file.length === 0) return { name: "empty", scopes: [], services: [], allServices: false }
+	// define.config.mjs bundles the changelog into the settings page and the popup's "New in" note
+	if (file === "CHANGELOG.md")
+		return { name: "settings", scopes: ["settings", "popup"], services: ["chrome"], allServices: false }
 	if (isUnder(file, "docs/")) return { name: "docs", scopes: [], services: [], allServices: false }
 	if (extension === ".md" && !isUnder(file, "src/") && !isUnder(file, "e2e/")) {
 		return { name: "docs", scopes: [], services: [], allServices: false }

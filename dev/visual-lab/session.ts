@@ -5,7 +5,7 @@
 // The browser machinery itself is the existing visual harness and saved-page replay: this module only decides which
 // route, seeds and viewport a state needs, and drives the page. It is not a second harness.
 import type { BrowserContext, Page } from "@playwright/test"
-import { readFile } from "node:fs/promises"
+import { readFile, rm } from "node:fs/promises"
 import path from "node:path"
 import { routeRecording } from "../../e2e/sites/record"
 import { loadCapture, routeCapture, type Capture } from "../../e2e/sites/replay"
@@ -44,6 +44,19 @@ type OpenRun = {
 	page: Page
 	/** True when the site's own code runs from the state's recording rather than a frozen copy. */
 	interactive: boolean
+}
+
+// a launch whose first page fails to load is closed here, since the session only learns of it once this returns
+async function firstPage(context: BrowserContext, profileDir: string, url: string): Promise<Page> {
+	try {
+		const page = await context.newPage()
+		await page.goto(url)
+		return page
+	} catch (error) {
+		await context.close().catch(() => {})
+		await rm(profileDir, { recursive: true, force: true }).catch(() => {})
+		throw error
+	}
 }
 
 async function readJson<T>(file: string): Promise<T | undefined> {
@@ -109,8 +122,7 @@ export class DevSession implements SessionApi {
 			headless: this.headless,
 		}
 		const { context, profileDir } = await launch(options)
-		const page = await context.newPage()
-		await page.goto(state.url)
+		const page = await firstPage(context, profileDir, state.url)
 		return { context, profileDir, page, interactive: false }
 	}
 
@@ -132,8 +144,11 @@ export class DevSession implements SessionApi {
 				: undefined,
 		}
 		const { context, profileDir } = await launch(options)
-		const page = await context.newPage()
-		await page.goto(interactive ? (capture.live?.url ?? capture.meta.url) : capture.meta.url)
+		const page = await firstPage(
+			context,
+			profileDir,
+			interactive ? (capture.live?.url ?? capture.meta.url) : capture.meta.url,
+		)
 		return { context, profileDir, page, interactive }
 	}
 
@@ -186,7 +201,6 @@ export class DevSession implements SessionApi {
 		this.latest = { phase: "idle", badges: 0 }
 		if (!run) return
 		await run.context.close().catch(() => {})
-		const { rm } = await import("node:fs/promises")
 		await rm(run.profileDir, { recursive: true, force: true }).catch(() => {})
 	}
 

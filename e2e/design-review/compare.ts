@@ -185,15 +185,15 @@ function captureEntry(capture: CaptureResult, relative: string): CaptureManifest
 
 /**
  * The policy that turns one comparison's inputs into a review status and an exit-code-worthy regression flag.
- * A regression is something the target side introduced: a behaviour/placement check that passed on the base and fails
- * on the target. A failure both sides share is a pre-existing product finding (reported in the geometry/semantic
- * columns) and is not a regression.
+ * A regression is something the target side introduced: more failing behaviour/placement checks on the target than on
+ * the base. Failures both sides share are pre-existing product findings (reported in the geometry/semantic columns) and
+ * are not regressions. Counts rather than messages, since a shared failure's message can carry different measurements.
  */
 export function classifyComparison(input: {
-	baseBehaviourOk: boolean
-	afterBehaviourOk: boolean
-	baseGeometryOk: boolean
-	afterGeometryOk: boolean
+	baseBehaviourProblems: number
+	afterBehaviourProblems: number
+	baseGeometryProblems: number
+	afterGeometryProblems: number
 	changed: boolean
 	noiseOnly: boolean
 }): {
@@ -202,8 +202,8 @@ export function classifyComparison(input: {
 	semanticRegression: boolean
 	geometryRegression: boolean
 } {
-	const semanticRegression = input.baseBehaviourOk && !input.afterBehaviourOk
-	const geometryRegression = input.baseGeometryOk && !input.afterGeometryOk
+	const semanticRegression = input.afterBehaviourProblems > input.baseBehaviourProblems
+	const geometryRegression = input.afterGeometryProblems > input.baseGeometryProblems
 	const regression = semanticRegression || geometryRegression
 	return {
 		semanticRegression,
@@ -542,17 +542,16 @@ export async function runCompare(request: CompareRequest, log: LogSink): Promise
 		await atomicWrite(path.join(paths.diff, diffName), diff.diff)
 		const semanticProblems = [...(after.capture.behaviour?.problems ?? [])]
 		const geometryProblems = [...(after.capture.geometry?.problems ?? [])]
-		const baseBehaviourOk = before.capture.behaviour?.ok ?? true
-		const afterBehaviourOk = after.capture.behaviour?.ok ?? true
-		const baseGeometryOk = (before.capture.geometry?.problems.length ?? 0) === 0
-		const afterGeometryOk = (after.capture.geometry?.problems.length ?? 0) === 0
+		// a failed check with no message still counts as one problem
+		const behaviourProblems = (behaviour?: { ok: boolean; problems: string[] }) =>
+			behaviour && !behaviour.ok ? Math.max(1, behaviour.problems.length) : 0
 		const changed = diff.differentPixels > 0
 		const noiseOnly = sameSourceBaseline && changed
 		const outcome = classifyComparison({
-			baseBehaviourOk,
-			afterBehaviourOk,
-			baseGeometryOk,
-			afterGeometryOk,
+			baseBehaviourProblems: behaviourProblems(before.capture.behaviour),
+			afterBehaviourProblems: behaviourProblems(after.capture.behaviour),
+			baseGeometryProblems: before.capture.geometry?.problems.length ?? 0,
+			afterGeometryProblems: after.capture.geometry?.problems.length ?? 0,
 			changed,
 			noiseOnly,
 		})
@@ -578,7 +577,7 @@ export async function runCompare(request: CompareRequest, log: LogSink): Promise
 			totalPixels: diff.totalPixels,
 			ratio: diff.ratio,
 			bounds: diff.bounds,
-			semanticStatus: after.capture.behaviour ? (afterBehaviourOk ? "pass" : "fail") : "skipped",
+			semanticStatus: after.capture.behaviour ? (after.capture.behaviour.ok ? "pass" : "fail") : "skipped",
 			geometryStatus: after.capture.geometry ? (geometryProblems.length ? "fail" : "pass") : "skipped",
 			before: before.entry.png,
 			after: after.entry.png,
