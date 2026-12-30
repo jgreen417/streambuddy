@@ -4,7 +4,7 @@ import { test, expect, loaded, settle } from "./harness"
 // The beta on a site streamBuddy has no adapter for (fixtures/beta.html, served at mubi.com): the card that offers
 // it, and the badges once it's on
 const URL = "https://mubi.com/en/films"
-const BADGES = 6
+const BADGES = 7
 const prompt = (page: Page) => page.locator("#sb-beta-prompt")
 
 test("a beta site offers the beta and draws nothing else until it's on", async ({ open }) => {

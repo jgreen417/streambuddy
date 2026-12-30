@@ -165,6 +165,8 @@ export const betaSite: RatingsSite = {
 	titleCards: () => [findCards()],
 	seenMarker: (card) => card,
 	cleanTitle: (card) => cardTitle(card)?.title,
+	// artwork often arrives before its label: look again on the next pass
+	titlePending: () => true,
 	titleYear: (card) => cardTitle(card)?.year,
 	exactTitles: true,
 	mediaType: (card) => mediaTypeFromHref(cards.get(card)?.link.getAttribute("href")),

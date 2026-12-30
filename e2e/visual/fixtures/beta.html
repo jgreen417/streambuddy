@@ -160,6 +160,18 @@
 						src="https://art.test/art/ba.svg?w=160&amp;h=240&amp;hue=330"
 					/>
 				</div>
+				<!-- artwork that gets its name only after the first scan -->
+				<a
+					class="poster"
+					href="/movie/aftersun"
+				>
+					<img
+						id="late"
+						data-sb-art
+						alt=""
+						src="https://art.test/art/af.svg?w=160&amp;h=240&amp;hue=200"
+					/>
+				</a>
 			</div>
 		</section>
 		<section>
@@ -175,5 +187,13 @@
 				<span>Is this the film of the decade?</span>
 			</a>
 		</section>
+		<script>
+			// once the first badges are drawn, so the first scan has already passed it by
+			const named = setInterval(() => {
+				if (!document.querySelector(".sb-card-rating")) return
+				clearInterval(named)
+				document.getElementById("late").setAttribute("alt", "Aftersun")
+			}, 100)
+		</script>
 	</body>
 </html>

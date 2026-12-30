@@ -281,7 +281,9 @@ async function addRating() {
 					? entry.id === override.id && entry.media_type === override.media_type
 					: !media_type || entry.media_type == media_type) &&
 				// a Letterboxd/IMDb rating counts even when TMDb has no votes; unrated titles are retried after a week
-				(entry.rating || entry.score || getDiffInDays(entry.date, new Date()) <= 7)
+				(entry.rating || entry.score || getDiffInDays(entry.date, new Date()) <= 7) &&
+				// a remake sharing the title: look up the card's own year rather than reuse the other one
+				(override || sameYear(card, entry))
 			) {
 				useDBCache(entry, title, card, media_type)
 			}
@@ -295,6 +297,13 @@ async function addRating() {
 	}
 	if (updateDBCache) scheduleCacheSave()
 }
+// a card that names its year (the beta's) and a match from years apart are different titles; a year or two off is
+// the same title released at different times in different places
+function sameYear(card: HTMLElement, data: MovieInfo) {
+	const cardYear = Number(site?.titleYear?.(card))
+	const year = Number(data.release_date?.slice(0, 4))
+	return !cardYear || !year || Math.abs(cardYear - year) <= 2
+}
 async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string) {
 	if (!card.isConnected || !site) return
 	// a lookup that finishes after ratings were switched off; released so switching back on rates the card
@@ -304,10 +313,7 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 	}
 	// a near miss on a site whose labels can be anything is more likely another title than this one; a title the
 	// viewer corrected is theirs to vouch for
-	const cardYear = Number(site.titleYear?.(card))
-	const year = Number(data.release_date?.slice(0, 4))
-	const otherYear = !!cardYear && !!year && Math.abs(cardYear - year) > 2
-	if (site.exactTitles && !overrideFor(title) && (!sameTitle(data.title, title) || otherYear)) {
+	if (site.exactTitles && !overrideFor(title) && (!sameTitle(data.title, title) || !sameYear(card, data))) {
 		debugLog("not the card's title:", title, data.title)
 		checkedCards.mark(card, checkedKey(title), Number.POSITIVE_INFINITY)
 		return
