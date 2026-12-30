@@ -32,6 +32,11 @@ function sharesMostWords(item: TMDBTitled, wanted: string) {
 		return common >= 2 && common / shorter >= 0.6 && common / query.size >= 0.4
 	})
 }
+// the same title, give or take punctuation, case, accents and a leading "The"
+export function sameTitle(a: string | undefined, b: string | undefined) {
+	const bare = (title: string | undefined) => normalizeTitle(title).replace(/^the /, "")
+	return !!bare(a) && bare(a) === bare(b)
+}
 const REMAKE_OVERRIDE_RATIO = 3
 const reach = (item: TMDBTitled) => ((item.vote_count ?? 0) + 1) * (item.popularity ?? 0)
 export function pickBestMatch<T extends TMDBTitled>(results: T[] | undefined, query: string): T {

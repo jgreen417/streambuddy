@@ -47,6 +47,7 @@ function watchSettings() {
 			settings.value.Disney?.showRating,
 			settings.value.Crunchyroll?.showRating,
 			settings.value.Tubi?.showRating,
+			settings.value.Beta?.showRating,
 		],
 		() => refreshRowPresentation(),
 	)

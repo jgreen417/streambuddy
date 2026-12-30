@@ -28,7 +28,10 @@ const selection = computed({
 		else headerScope.value = value
 	},
 })
-const targets = computed(() => (selection.value ? [selection.value] : [...streamingServices]))
+// "All services" takes the beta sites along, so switching ratings or speed off everywhere reaches them too
+const targets = computed<StreamingService[]>(() =>
+	selection.value ? [selection.value] : [...streamingServices, "Beta"],
+)
 const scopeName = computed(() => (selection.value ? SERVICES[selection.value].name : "All services"))
 const has = (key: string) =>
 	targets.value.some((service) => typeof (settings.value[service] as Record<string, unknown>)[key] === "boolean")
