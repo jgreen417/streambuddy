@@ -28,11 +28,16 @@ async function startBeta() {
 	let hide: (() => void) | undefined
 	// only offered on a page with posters to rate, not a sign-in wall or a "not available in your region" page, and
 	// judged by the size of its images alone, so nothing on the page is read before the viewer says yes
+	// for half a minute after each page the site moves to without a reload (a sign-in page, then the posters)
 	let checks = 0
+	let page = location.href
 	const offer = setInterval(() => {
-		if (isOn() || settings.value.Beta.dismissed.includes(site.name) || ++checks > MAX_CHECKS)
-			return clearInterval(offer)
-		if (!hasArtwork(MIN_POSTERS)) return
+		if (isOn() || settings.value.Beta.dismissed.includes(site.name)) return clearInterval(offer)
+		if (location.href !== page) {
+			page = location.href
+			checks = 0
+		}
+		if (++checks > MAX_CHECKS || !hasArtwork(MIN_POSTERS)) return
 		clearInterval(offer)
 		hide = showBetaPrompt(site, (on) => {
 			const key = on ? "on" : "dismissed"

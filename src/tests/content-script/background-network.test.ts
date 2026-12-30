@@ -53,3 +53,27 @@ it.each(["timeout", "broken body", "malformed JSON"])(
 		}
 	},
 )
+
+it("doesn't ask Rotten Tomatoes for a lookup still queued when the setting is switched off", async () => {
+	Object.assign(browser.runtime, { onInstalled: { addListener: vi.fn() }, setUninstallURL: vi.fn() })
+	Object.assign(browser, {
+		alarms: { create: vi.fn(), onAlarm: { addListener: vi.fn() } },
+		tabs: { create: vi.fn() },
+		permissions: { contains: vi.fn(async () => true) },
+	})
+	let enabled = true
+	vi.spyOn(browser.storage.sync, "get").mockImplementation(async () => ({
+		settings: { General: { rottenTomatoes: enabled } },
+	}))
+	const answers: ((response: Response) => void)[] = []
+	globalThis.fetch = vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve)))
+	await import("@/background/index")
+	const ask = (title: string) =>
+		handlers.get("rottenTomatoes")!({ data: { title, year: 2020, mediaType: "movie" } } as never)
+	const lookups = ["A", "B", "C", "D", "E"].map(ask)
+	await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(4))
+	enabled = false
+	for (const answer of answers.splice(0)) answer(new Response("", { status: 404 }))
+	expect(await lookups[4]).toBeNull()
+	expect(globalThis.fetch).toHaveBeenCalledTimes(4)
+})
