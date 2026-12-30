@@ -536,6 +536,9 @@ function renderFix(cardTitle: string, actions: FixActions) {
 
 const STYLE = `
 * { box-sizing: border-box; }
+:host([data-sb-grow]) { animation: sb-grow 200ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes sb-grow { from { clip-path: var(--sb-grow-from); } to { clip-path: inset(0 round 22px); } }
+@media (prefers-reduced-motion: reduce) { :host([data-sb-grow]) { animation: none; } }
 .sb-inspector { position: relative; width: 100%; max-height: min(640px, calc(100vh - 24px)); overflow-y: auto; padding: 16px; border: 1px solid var(--sb-line-glass); border-radius: 22px; background: var(--sb-glass-panel); -webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-glass-edge); color: var(--sb-text); font: 500 13px/1.35 var(--sb-font-page); scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent;
 	--sb-text-muted: var(--sb-glass-text-muted); --sb-text-soft: var(--sb-glass-text-soft); --sb-line-glass: var(--sb-line-glass-soft); }
 .sb-inspector:focus { outline: none; }
@@ -649,7 +652,6 @@ function cardBox(badge: HTMLElement) {
 }
 
 const PANEL_WIDTH = 328
-const PANEL_GAP = 10
 const HOVER_OPEN_MS = 450
 const HOVER_CLOSE_MS = 220
 // tabbing from one badge to the next shouldn't leave the first one's inspector open
@@ -685,26 +687,38 @@ export function attachInspector(
 	let pointerType = ""
 	let refocusing = false
 
-	// beside the card, so the artwork the viewer picked stays in sight; below or above the badge when neither side fits
+	// grows out of its badge: the panel's corner sits on the badge's, opening away from the card's edge the badge is on,
+	// and the other way when that side of the window has no room
 	const position = () => {
 		if (!host) return
 		const rect = badge.getBoundingClientRect()
+		const card = cardBox(badge)
 		const width = Math.min(PANEL_WIDTH, innerWidth - 16)
 		host.style.width = `${width}px`
-		const box = host.getBoundingClientRect()
-		const card = cardBox(badge)
-		let left = card.right + PANEL_GAP
-		if (left + width > innerWidth - 8) left = card.left - PANEL_GAP - width
-		let top = card.top
-		if (left < 8) {
-			left = Math.max(8, Math.min(rect.right - width, innerWidth - width - 8))
-			top = rect.bottom + 8
-			if (top + box.height > innerHeight - 8 && rect.top - box.height - 8 > 8) top = rect.top - box.height - 8
-		}
+		const { height } = host.getBoundingClientRect()
+		const fitsBelow = rect.top + height <= innerHeight - 8
+		const fitsAbove = rect.bottom - height >= 8
+		const nearBottom = rect.top - card.top > card.bottom - rect.bottom
+		const up = nearBottom ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove
+		const left = Math.max(8, Math.min(rect.right - width, innerWidth - width - 8))
 		// A panel taller than the space below and above still stays on screen; the CSS caps it at the viewport.
-		top = Math.max(8, Math.min(top, innerHeight - box.height - 8))
+		const top = Math.max(8, Math.min(up ? rect.bottom - height : rect.top, innerHeight - height - 8))
 		host.style.left = `${Math.round(left)}px`
 		host.style.top = `${Math.round(top)}px`
+		return { rect, left, top, width, height }
+	}
+	// opens from the badge's own outline to the full panel
+	const grow = () => {
+		const placed = position()
+		if (!placed || !host) return
+		const { rect, left, top, width, height } = placed
+		const x = rect.left - left
+		const y = rect.top - top
+		host.style.setProperty(
+			"--sb-grow-from",
+			`inset(${y}px ${width - x - rect.width}px ${height - y - rect.height}px ${x}px round ${rect.height / 2}px)`,
+		)
+		host.setAttribute("data-sb-grow", "")
 	}
 	const runSearch = async (query: string) => {
 		const wanted = query.trim()
@@ -841,6 +855,7 @@ export function attachInspector(
 		cleanup.forEach((fn) => fn())
 		cleanup = []
 		badge.setAttribute("aria-expanded", "false")
+		badge.style.opacity = "1"
 		host?.remove()
 		host = null
 		shadow = null
@@ -920,7 +935,9 @@ export function attachInspector(
 			badge.dataset.inspectorTitle = title
 			badge.removeAttribute("title")
 		}
-		requestAnimationFrame(position)
+		// the panel takes the badge's place, so the badge doesn't show through its glass
+		badge.style.opacity = "0"
+		requestAnimationFrame(grow)
 
 		// Closes by distance, not pointerleave: Netflix and Prime grow a hover card over the one under the pointer, which
 		// would count as leaving the badge while the pointer hasn't moved.
