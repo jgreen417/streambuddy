@@ -64,7 +64,7 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 
 **Screenshots** (1280×800, upload in this order, replacing the current ones). Rendered from the extension in the visual-check harness over saved service pages, with real Letterboxd, IMDb and Rotten Tomatoes scores; the files are kept outside the repo:
 1. `1-ratings.png`: "Letterboxd and IMDb ratings on every title", Netflix rows with the score badge and friends' ratings
-2. `2-hover-card.png`: "Hover for every score, including Rotten Tomatoes", the hover card on Netflix
+2. `2-hover-card.png`: "Hover for every score", the hover card on Netflix
 3. `3-episodes.png`: "Scores for every episode", a Netflix season with IMDb episode ratings
 4. `4-skip-speed.png`: "Skip intros and ads, and set your own speed", the player controls, skip notice and popup
 5. `5-services.png`: "Works on Prime Video, HBO Max, Tubi and more"
