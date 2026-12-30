@@ -2,12 +2,11 @@
 import { sendMessage } from "webext-bridge/content-script"
 import { debugLog } from "@/utils/log"
 import { getExternalRating, prefetchLetterboxd, searchTitle } from "@/utils/lookup"
-import { usesSource } from "@/utils/rating-sources"
+import { scoreOrder, type RatingSources } from "@/utils/rating-sources"
 import type { FriendRating, RatingSource } from "@/utils/ratings"
 import { settings } from "@/stores/settings"
 import { locale, ratingSources } from "./settings"
 import { overrideFor } from "./overrides"
-import type { RatingSources } from "@/stores/storeTypes"
 
 export type MovieInfo = {
 	id: number
@@ -19,8 +18,10 @@ export type MovieInfo = {
 	poster_path: string | null
 	date: string
 	db: string
-	// where the badge's number comes from; TMDb is only used when neither Letterboxd nor IMDb has a rating
+	// where the badge's number comes from; TMDb is only used when no site in the order has a rating
 	source: RatingSource
+	// the score stands in for the chosen site's, so the badge names where it's from
+	fallback?: boolean
 	rating?: number
 	rating_count?: number
 	rating_url?: string
@@ -29,14 +30,14 @@ export type MovieInfo = {
 	friends?: FriendRating[]
 	retryAfter?: number
 	cacheVersion?: number
-	// the rating-source setting this was looked up under (missing on older entries, which used both)
+	// the poster-score settings this was looked up under (ratingSourcesKey)
 	sources?: RatingSources
 }
 // bump when lookups change (and the seeded cacheVersion in e2e/visual/ratings.ts) so older entries (wrong matches, fallbacks saved during an outage) are refetched once
-const CACHE_VERSION = 3
+const CACHE_VERSION = 4
 // cached under the current lookup rules and the current choice of sources
 export const isCacheCurrent = (entry: MovieInfo | undefined) =>
-	!entry?.retryAfter && entry?.cacheVersion === CACHE_VERSION && (entry.sources ?? "both") === ratingSources()
+	!entry?.retryAfter && entry?.cacheVersion === CACHE_VERSION && entry.sources === ratingSources()
 
 // the cache dates entries by day (UTC)
 export const today = () => new Date().toISOString().split("T")[0]
@@ -127,18 +128,25 @@ async function compileMovie(
 	sources: RatingSources,
 	friends: boolean,
 ): Promise<MovieInfo> {
-	const external = await getExternalRating(match.id, mediaType, title, sources, friends)
+	const release = match.release_date || match.first_air_date || ""
+	const name = match.title || match.original_title || match.name || match.original_name || title
+	const external = await getExternalRating(
+		{ tmdbId: match.id, mediaType, title, name, year: Number(release.slice(0, 4)) || null },
+		sources,
+		friends,
+	)
 	return {
 		id: match.id,
 		media_type: mediaType,
 		score: match.vote_average,
 		vote_count: match.vote_count,
-		release_date: match.release_date || match.first_air_date || "",
-		title: match.title || match.original_title || match.name || match.original_name || title,
+		release_date: release,
+		title: name,
 		poster_path: match.poster_path ?? null,
 		date: today(),
 		db: "tmdb",
 		source: external.rating?.source ?? "tmdb",
+		fallback: external.fallback || undefined,
 		rating: external.rating?.rating,
 		rating_count: external.rating?.rating_count,
 		rating_url: external.rating?.url,
@@ -190,7 +198,7 @@ export async function lookupMovieInfo(
 		}
 		return compiledData
 	}
-	if (media_type !== "tv" && usesSource(sources, "letterboxd")) prefetchLetterboxd(title, friends)
+	if (media_type !== "tv" && scoreOrder(sources, "movie")[0] === "letterboxd") prefetchLetterboxd(title, friends)
 	// no match, or TMDb unreachable: show nothing and leave the title uncached so the next visit retries
 	const movie = await searchTitle(title, media_type, year, locale())
 	if (!movie) return null

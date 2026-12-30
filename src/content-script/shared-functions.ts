@@ -54,7 +54,7 @@ function watchSettings() {
 	// badges read these when they're drawn, so redraw the ones on screen; settled first, as the glass slider fires per step
 	watch(
 		() => [
-			settings.value.General.ratingSources,
+			ratingSources(),
 			settings.value.General.friendsRatings,
 			settings.value.General.friendsStyle,
 			settings.value.General.badgeStyle,

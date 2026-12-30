@@ -6,7 +6,7 @@ import { primeLogoBox } from "./art"
 // - on Prime it sits CORNER_GAP px above the channel logo baked into the artwork instead of the bottom edge; in a
 //   carousel row, above the tallest logo in that row, so the row's badges share one line
 // - it stays inside the artwork
-// - its corners are concentric with the artwork's: badge radius = artwork radius - CORNER_GAP
+// - it is a capsule
 export const CORNER_GAP = 6
 const TOLERANCE = 0.6
 
@@ -16,7 +16,6 @@ export type Measurement = {
 	gapRight: number
 	gapEdge: number
 	inside: boolean
-	artRadius: number
 	badgeRadius: number
 }
 
@@ -47,7 +46,6 @@ export async function measure(page: Page) {
 				card: label.replaceAll(/[⁦-⁩]/g, ""),
 				corner: (art.dataset.sbCorner ?? "bottom") as "top" | "bottom",
 				art: rect(art),
-				artRadius: radius(art),
 				badge: badge ? rect(badge) : null,
 				badgeRadius: badge ? radius(badge) : 0,
 				src: biggestSrc(art),
@@ -79,7 +77,6 @@ export async function measure(page: Page) {
 				badge.top >= art.top - 0.5 &&
 				badge.right <= art.right + 0.5 &&
 				badge.bottom <= art.bottom + 0.5,
-			artRadius: item.artRadius,
 			badgeRadius: item.badgeRadius,
 		}
 	})
@@ -102,11 +99,7 @@ export function specProblems(measurements: Awaited<ReturnType<typeof measure>>) 
 				`${m.card}: ${m.gapEdge}px from the ${m.corner === "top" ? "top" : "bottom (or logo)"}, want ${CORNER_GAP}px`,
 			)
 		if (!m.inside) problems.push(`${m.card}: badge spills off the artwork`)
-		const wantRadius = Math.max(m.artRadius - CORNER_GAP, 2)
-		if (Math.abs(m.badgeRadius - wantRadius) > TOLERANCE)
-			problems.push(
-				`${m.card}: badge corner ${m.badgeRadius}px, want ${wantRadius}px (artwork ${m.artRadius}px less the gap)`,
-			)
+		if (m.badgeRadius < 99) problems.push(`${m.card}: badge corner ${m.badgeRadius}px, want a capsule`)
 	}
 	return problems
 }

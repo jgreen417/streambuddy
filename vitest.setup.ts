@@ -17,6 +17,13 @@ vi.mock("webextension-polyfill", () => {
 			sendMessage: vi.fn(),
 			getURL: vi.fn((path: string) => `moz-extension://mock/${path}`),
 		},
+		permissions: {
+			contains: vi.fn(async () => false),
+			request: vi.fn(async () => false),
+			remove: vi.fn(async () => true),
+			onAdded: { addListener: vi.fn() },
+			onRemoved: { addListener: vi.fn() },
+		},
 		commands: {
 			getAll: vi.fn(async () => []),
 			onCommand: { addListener: vi.fn() },

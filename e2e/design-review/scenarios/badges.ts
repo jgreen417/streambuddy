@@ -440,7 +440,7 @@ export const BADGES_SCENARIOS: ScenarioDefinition[] = [
 		site: NETFLIX,
 		target: elementRegion('[data-shot="standard"]', 12),
 		dependencies: [...NETFLIX_LOOK_DEPS, RATING_SOURCES_SOURCE],
-		settings: { General: { ratingSources: "imdb" } },
+		settings: { General: { filmScore: "imdb" } },
 		extraChecks: async (page) => {
 			const texts = await badgeTexts(page)
 			const imdb = texts.filter((text) => text.includes("IMDb")).length

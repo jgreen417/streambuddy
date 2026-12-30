@@ -1,7 +1,7 @@
 // The messages the content scripts and the popup send to the background, with what each one answers. Both ends are
 // type-checked against this, so a changed payload or reply is a compile error instead of a silent undefined.
 import type { ProtocolWithReturn } from "webext-bridge"
-import type { ExternalRating, ImdbEpisodeRating, LetterboxdFilm, LetterboxdProfile } from "./ratings"
+import type { ExternalRating, ImdbEpisodeRating, ImdbScores, LetterboxdFilm, LetterboxdProfile } from "./ratings"
 
 // a temporary failure the caller must not cache
 export type LookupError = { error: string }
@@ -17,7 +17,13 @@ declare module "webext-bridge" {
 		>
 		// a show's page, which only limited series have
 		letterboxdSeries: ProtocolWithReturn<{ imdbId: string; friends: boolean }, LetterboxdFilm | null | LookupError>
-		imdbRating: ProtocolWithReturn<{ imdbId: string }, ExternalRating | null | LookupError>
+		// IMDb's rating and Metacritic's Metascore
+		imdbScores: ProtocolWithReturn<{ imdbId: string }, ImdbScores | LookupError>
+		// null: no match, or Rotten Tomatoes is off (it needs its own site permission)
+		rottenTomatoes: ProtocolWithReturn<
+			{ title: string; year: number | null; mediaType: string },
+			ExternalRating | null | LookupError
+		>
 		imdbEpisodes: ProtocolWithReturn<{ imdbId: string; season: number }, ImdbEpisodeRating[] | LookupError>
 		openAccountSetup: ProtocolWithReturn<Record<string, never>, void>
 		// the hide/show ratings shortcut was pressed on the tab; shortcut is how the browser writes the keys, if any

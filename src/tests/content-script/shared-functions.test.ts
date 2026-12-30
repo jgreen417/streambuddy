@@ -173,7 +173,7 @@ describe("pickBestMatch", () => {
 
 describe("rating source policy", () => {
 	it("labels a lookup with the sources it started under, even if the setting changes mid-lookup", async () => {
-		settings.value.General.ratingSources = "both"
+		settings.value.General.filmScore = "letterboxd"
 		let finishLetterboxd: (value: unknown) => void = () => {}
 		vi.mocked(sendMessage).mockImplementation((async (name: string) => {
 			if (name === "fetch")
@@ -188,13 +188,13 @@ describe("rating source policy", () => {
 		await vi.waitFor(() =>
 			expect(sendMessage).toHaveBeenCalledWith("letterboxdRating", expect.anything(), "background"),
 		)
-		settings.value.General.ratingSources = "imdb"
+		settings.value.General.filmScore = "imdb"
 		finishLetterboxd({ source: "letterboxd", rating: 4.1, rating_count: 10, url: "https://letterboxd.com/film/dune/" })
 		const info = await lookup
 		expect(info?.source).toBe("letterboxd")
-		expect(info?.sources).toBe("both")
+		expect(info?.sources).toBe("letterboxd|imdb|mini|")
 		expect(isCacheCurrent(info!)).toBe(false)
-		settings.value.General.ratingSources = "both"
+		settings.value.General.filmScore = "letterboxd"
 	})
 })
 
@@ -232,7 +232,7 @@ describe("CheckedCards", () => {
 
 describe("friends lookup recovery", () => {
 	it("keeps the public score temporary when friends failed, then accepts a recovered score", async () => {
-		settings.value.General.ratingSources = "both"
+		settings.value.General.filmScore = "letterboxd"
 		let unavailable = true
 		vi.mocked(sendMessage).mockImplementation((async (name: string) => {
 			if (name === "fetch")

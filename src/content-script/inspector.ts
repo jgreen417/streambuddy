@@ -4,10 +4,13 @@ import { sendMessage } from "webext-bridge/content-script"
 import { searchOn, streamingServices, type StreamingService } from "@/constants/streamingServices"
 import { color, cssDeclarations, friendColors } from "@/design/tokens"
 import { installPageFont } from "@/utils/page-feature-styles"
-import { RATING_SOURCES, getScoreColor } from "@/utils/rating-sources"
+import { RATING_SOURCES, formatScore, getScoreColor, hasScore } from "@/utils/rating-sources"
+import { getAllScores, type AllScores } from "@/utils/lookup"
+import type { ExternalRating, RatingSource } from "@/utils/ratings"
 import { getLetterboxdSlug } from "@/utils/ratings"
 import { deleteCached, type MovieInfo } from "./cache"
 import { saveOverride } from "./overrides"
+import { ratingSources } from "./settings"
 import { letterboxdUsername, type PersonalStatus } from "./profile"
 
 export type ProviderKind = "flatrate" | "free" | "ads" | "rent" | "buy"
@@ -39,6 +42,7 @@ const FRIENDS_SHOWN = 3
 const FRIENDS_ID = "sb-inspector-friends"
 
 const providerCache = new Map<string, Promise<Availability | null>>()
+const scoreCache = new Map<string, Promise<AllScores>>()
 // opened once, "Where to watch" stays open on later cards until the page reloads
 let whereOpen = false
 
@@ -104,6 +108,77 @@ function loadProviders(data: MovieInfo): Promise<Availability | null> {
 		providerCache.set(key, pending)
 	}
 	return pending
+}
+
+// every other site's score for this title, asked for the first time its card opens under the current settings
+function loadScores(data: MovieInfo): Promise<AllScores> {
+	const key = `${data.media_type}|${data.id}|${data.source}|${ratingSources()}`
+	let pending = scoreCache.get(key)
+	if (!pending) {
+		pending = getAllScores(
+			{
+				tmdbId: data.id,
+				mediaType: data.media_type,
+				title: data.title,
+				name: data.title,
+				year: Number(data.release_date?.slice(0, 4)) || null,
+			},
+			data.source,
+		)
+			.catch(() => ({ scores: {}, transient: true }))
+			.then(({ scores, transient }) => {
+				// a site failed for a moment: show what came back, and ask again next time the card opens
+				if (transient) scoreCache.delete(key)
+				return scores
+			})
+		scoreCache.set(key, pending)
+	}
+	return pending
+}
+
+// the row of scores, in this order, after the poster's own
+const SCORE_ORDER: ExternalRating["source"][] = ["letterboxd", "imdb", "rottentomatoes", "metacritic"]
+const SCORE_CAPTION: Record<RatingSource, string> = {
+	letterboxd: "Letterboxd",
+	imdb: "IMDb",
+	rottentomatoes: "Tomatometer",
+	metacritic: "Metacritic",
+	tmdb: "TMDb",
+}
+const SCORE_UNIT: Record<RatingSource, string> = {
+	letterboxd: "/5",
+	imdb: "/10",
+	rottentomatoes: "%",
+	metacritic: "",
+	tmdb: "/10",
+}
+
+// Every site's score in one row: the poster's in its colour, the rest in plain ink so the row stays calm
+function scoreStrip(data: MovieInfo, scores?: AllScores) {
+	const rating = data.source === "tmdb" ? data.score : data.rating
+	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
+	const strip = el("div", "scores")
+	const cell = (source: RatingSource, value: number | undefined, votes: number, lead: boolean) => {
+		const item = el("div", "cell")
+		const known = hasScore(source, value)
+		const number = el("div", "value", known ? formatScore(source, value).replace("%", "") : "—")
+		if (known && SCORE_UNIT[source]) number.append(el("small", "", SCORE_UNIT[source]))
+		if (lead && known)
+			number.style.color = votes < 50 && source === "tmdb" ? color.badgeUnrated : getScoreColor(source, value)
+		item.append(number, el("div", "caption", SCORE_CAPTION[source]))
+		const noun = source === "letterboxd" || source === "imdb" || source === "tmdb" ? "ratings" : "reviews"
+		item.title = known
+			? `${RATING_SOURCES[source].scoreLabel} ${formatScore(source, value)}${votes ? ` · ${count(votes)} ${noun}` : ""}`
+			: `No ${RATING_SOURCES[source].name} score yet`
+		return item
+	}
+	strip.append(cell(data.source, rating, votes, true))
+	for (const source of SCORE_ORDER) {
+		const other = scores?.[source]
+		if (source !== data.source && other) strip.append(cell(source, other.rating, other.rating_count, false))
+	}
+	strip.style.setProperty("--cells", String(strip.children.length))
+	return strip
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
@@ -211,6 +286,7 @@ export function renderInspector(
 	showFriends: boolean,
 	availability: Availability | null | undefined,
 	showWhere: boolean,
+	scores?: AllScores,
 ): HTMLElement {
 	const root = el("div", "sb-inspector")
 	root.setAttribute("role", "dialog")
@@ -227,11 +303,8 @@ export function renderInspector(
 	const type = data.media_type === "tv" ? "Series" : data.media_type === "movie" ? "Film" : ""
 	root.append(el("div", "meta", [year, type].filter(Boolean).join(" · ")))
 
-	const rating = data.source === "tmdb" ? data.score : data.rating
-	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
 	const score = el("div", "score")
-	const source = RATING_SOURCES[data.source]
-	// one row per score: what it is, how many rated it, and the score in a chip, so the chips share a right edge
+	// one chip per score, so the chips share a right edge
 	const chip = (value: number | undefined, max: number, background?: string) => {
 		const number = el("b", "big", value ? value.toFixed(1) : "—")
 		if (background) number.style.background = background
@@ -243,17 +316,7 @@ export function renderInspector(
 		group.append(label, el("span", "count", detail), number)
 		return group
 	}
-	score.append(
-		summary(
-			el("b", "", source.name),
-			rating ? `${count(votes)} ${votes === 1 ? "rating" : "ratings"}` : "No rating yet",
-			chip(
-				rating,
-				source.max,
-				!rating || (votes < 50 && data.source === "tmdb") ? color.badgeUnrated : getScoreColor(data.source, rating),
-			),
-		),
-	)
+	root.append(scoreStrip(data, scores))
 	root.append(score)
 
 	if (showFriends && data.friends_rating) {
@@ -327,9 +390,12 @@ export function renderInspector(
 	updateAvailability(root, data, service, availability, showWhere)
 
 	const actions = el("div", "actions")
-	const onSource = ["https://letterboxd.com/film/", "https://www.imdb.com/title/"].some((page) =>
-		data.rating_url?.startsWith(page),
-	)
+	const onSource = [
+		"https://letterboxd.com/film/",
+		"https://www.imdb.com/title/",
+		"https://www.rottentomatoes.com/",
+		"https://www.metacritic.com/",
+	].some((page) => data.rating_url?.startsWith(page))
 	const filmUrl = onSource
 		? data.rating_url
 		: data.media_type && data.id
@@ -452,11 +518,15 @@ const STYLE = `
 .sb-inspector .title { overflow-wrap: anywhere; margin: 2px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.08; letter-spacing: -.025em; }
 .sb-inspector .meta { color: var(--sb-text-muted); font-size: 12px; }
 .sb-inspector .score { display: grid; margin-top: 9px; font-variant-numeric: tabular-nums; }
+.sb-inspector .scores { display: grid; grid-template-columns: repeat(var(--cells, 1), minmax(0, 1fr)); margin: 16px 0 10px; }
+.sb-inspector .scores .cell { text-align: center; min-width: 0; }
+.sb-inspector .scores .value { font-size: 19px; font-weight: 800; line-height: 1.1; color: var(--sb-text); font-variant-numeric: tabular-nums; }
+.sb-inspector .scores .value small { font-size: 0.55em; font-weight: 700; opacity: 0.55; margin-left: 1px; }
+.sb-inspector .scores .caption { font-size: 10.5px; color: var(--sb-text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-inspector .summary, .sb-inspector .personal { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 9px; align-items: center; min-height: 37px; font-size: 13px; }
 .sb-inspector .summary > b:first-child, .sb-inspector .personal > b:first-child { font-weight: 700; }
 .sb-inspector .count { color: var(--sb-text-count); font-size: 12px; font-weight: 400; }
 .sb-inspector .big { grid-column: 3; display: inline-flex; align-items: baseline; justify-content: center; padding: 4px 0; border-radius: 8px; background: var(--sb-accent-wash); color: var(--sb-accent); font-size: 16px; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
-.sb-inspector .summary:first-child .big { color: var(--sb-score-ink); }
 .sb-inspector .big small { display: inline-block; width: 12px; font-size: 10px; font-weight: 600; }
 .sb-inspector .friends .big { background: var(--sb-score-wash); color: var(--sb-text); }
 .sb-inspector .personal .big { background: color-mix(in srgb, var(--sb-info) 12%, transparent); color: var(--sb-info); }
@@ -573,6 +643,7 @@ export function attachInspector(
 	let closeTimer: ReturnType<typeof setTimeout> | undefined
 	let availability: Availability | null | undefined
 	let loadingProviders = false
+	let scores: AllScores | undefined
 	let cleanup: (() => void)[] = []
 	let fixView: ReturnType<typeof renderFix> | undefined
 	let fixResults: FixResult[] = []
@@ -693,7 +764,7 @@ export function attachInspector(
 		}
 
 		shadow.querySelector(".sb-inspector")?.remove()
-		const content = renderInspector(data, personal, service, showFriends, availability, whereOpen)
+		const content = renderInspector(data, personal, service, showFriends, availability, whereOpen, scores)
 		content.querySelector(".close")?.addEventListener("click", dismiss)
 		const toggle = content.querySelector<HTMLButtonElement>(".where-toggle")!
 		content.querySelector(".availability")!.addEventListener("click", (event) => {
@@ -806,6 +877,13 @@ export function attachInspector(
 		document.addEventListener("focusin", leave, true)
 		paint()
 		document.body.append(host)
+		void loadScores(data).then((next) => {
+			if (next === scores) return
+			scores = next
+			// only the row changes, so a control the keyboard is on keeps its focus
+			const row = shadow?.querySelector(".scores")
+			if (row && !fixView && Object.keys(next).length) row.replaceWith(scoreStrip(data, next))
+		})
 		badge.setAttribute("aria-expanded", "true")
 		const title = badge.getAttribute("title")
 		if (title) {

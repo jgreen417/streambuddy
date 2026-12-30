@@ -19,7 +19,7 @@ const LOOKS: { name: string; settings: Record<string, unknown>; video?: Record<s
 	{ name: "friends-dots", settings: { friendsStyle: "dots" } },
 	{ name: "friends-trio", settings: { friendsStyle: "trio" } },
 	{ name: "friends-hidden", settings: { friendsRatings: false } },
-	{ name: "imdb-only", settings: { ratingSources: "imdb" } },
+	{ name: "imdb-only", settings: { filmScore: "imdb" } },
 	{ name: "dim-low", settings: { dimBelowBand: 3 }, video: { dimLowRatings: true } },
 ]
 for (const look of LOOKS) {

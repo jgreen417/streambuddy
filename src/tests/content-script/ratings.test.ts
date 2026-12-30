@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
-	fetchImdbRating,
+	fetchImdbScores,
 	fetchLetterboxdRating,
 	getLetterboxdSlug,
 	guessLetterboxdSlug,
@@ -9,9 +9,17 @@ import {
 	parseFriendRows,
 	parseLetterboxdHtml,
 	parseProfileGrid,
+	parseRottenTomatoesSearch,
 	TransientLookupError,
 } from "../../utils/ratings"
-import { getScoreColor, SCORE_COLORS } from "../../utils/rating-sources"
+import {
+	getScoreColor,
+	hasScore,
+	isFallback,
+	ratingSourcesKey,
+	SCORE_COLORS,
+	scoreOrder,
+} from "../../utils/rating-sources"
 
 const wrap = (json: string) => `<html><head><script type="application/ld+json">
 /* <![CDATA[ */
@@ -101,7 +109,7 @@ describe("temporary failures", () => {
 		respond(429)
 		await expect(fetchLetterboxdRating(550)).rejects.toBeInstanceOf(TransientLookupError)
 		respond(403)
-		await expect(fetchImdbRating("tt0903747")).rejects.toBeInstanceOf(TransientLookupError)
+		await expect(fetchImdbScores("tt0903747")).rejects.toBeInstanceOf(TransientLookupError)
 	})
 
 	it("treats a 404 as no rating", async () => {
@@ -182,5 +190,73 @@ describe("parseLetterboxdTmdbId", () => {
 			type: "movie",
 		})
 		expect(parseLetterboxdTmdbId("<body>")).toBeNull()
+	})
+})
+
+describe("Rotten Tomatoes search", () => {
+	const page = `<search-page-result type="movie"><ul>
+<search-page-media-row release-year="2023" tomatometer-score="95"><a href="https://www.rottentomatoes.com/m/past_lives" class="unset" data-qa="info-name" slot="title">Past Lives</a></search-page-media-row>
+<search-page-media-row release-year="1998" tomatometer-score="40"><a href="https://www.rottentomatoes.com/m/past_lives_1998" class="unset" data-qa="info-name" slot="title">Past Lives</a></search-page-media-row>
+</ul></search-page-result>
+<search-page-result type="tvSeries"><ul>
+<search-page-media-row startyear="2022" tomatometerscore="93"><a href="https://www.rottentomatoes.com/tv/the_bear" class="unset" data-qa="info-name" slot="title">The Bear</a></search-page-media-row>
+</ul></search-page-result>`
+
+	it("takes the Tomatometer of the row with the same title and year", () => {
+		expect(parseRottenTomatoesSearch(page, "Past Lives", 2023, "movie")).toEqual({
+			source: "rottentomatoes",
+			rating: 95,
+			rating_count: 0,
+			url: "https://www.rottentomatoes.com/m/past_lives",
+		})
+		expect(parseRottenTomatoesSearch(page, "Past Lives", 2010, "movie")).toBeNull()
+	})
+
+	it("matches titles with apostrophes and prefers the exact year among remakes", () => {
+		const rows = `<search-page-result type="movie">
+<search-page-media-row release-year="1994" tomatometer-score="70"><a href="https://www.rottentomatoes.com/m/a" slot="title">Schindler&#39;s List</a></search-page-media-row>
+<search-page-media-row release-year="1993" tomatometer-score="98"><a href="https://www.rottentomatoes.com/m/b" slot="title">Schindler&#39;s List</a></search-page-media-row>
+</search-page-result>`
+		expect(parseRottenTomatoesSearch(rows, "Schindler's List", 1993, "movie")?.rating).toBe(98)
+		expect(parseRottenTomatoesSearch(rows, "シンドラーのリスト", 1993, "movie")).toBeNull()
+	})
+
+	it("keeps a 0% Tomatometer as a real score", () => {
+		const zero = page.replace('tomatometer-score="95"', 'tomatometer-score="0"')
+		const rating = parseRottenTomatoesSearch(zero, "Past Lives", 2023, "movie")!
+		expect(rating.rating).toBe(0)
+		expect(hasScore("rottentomatoes", rating.rating)).toBe(true)
+		expect(hasScore("letterboxd", 0)).toBe(false)
+	})
+
+	it("reads series rows, which spell their attributes without hyphens", () => {
+		expect(parseRottenTomatoesSearch(page, "The Bear", 2022, "tv")?.rating).toBe(93)
+		expect(parseRottenTomatoesSearch(page, "Past Lives", 2023, "tv")).toBeNull()
+	})
+})
+
+describe("score order", () => {
+	const key = (filmScore: string, seriesScore: string, mini = true, rt = false) =>
+		ratingSourcesKey({ filmScore, seriesScore, miniseriesLetterboxd: mini, rottenTomatoes: rt } as never)
+
+	it("fills a missing film score from Letterboxd, then IMDb", () => {
+		expect(scoreOrder(key("metacritic", "imdb"), "movie")).toEqual(["metacritic", "letterboxd", "imdb"])
+		expect(scoreOrder(key("letterboxd", "imdb"), "movie")).toEqual(["letterboxd", "imdb"])
+	})
+
+	it("tries Letterboxd first for miniseries only when the tick is on", () => {
+		expect(scoreOrder(key("letterboxd", "imdb"), "tv", true)).toEqual(["letterboxd", "imdb"])
+		expect(scoreOrder(key("letterboxd", "imdb"), "tv", false)).toEqual(["imdb"])
+		expect(scoreOrder(key("letterboxd", "imdb", false), "tv", true)).toEqual(["imdb"])
+	})
+
+	it("skips Rotten Tomatoes until it is switched on", () => {
+		expect(scoreOrder(key("rottentomatoes", "imdb"), "movie")).toEqual(["letterboxd", "imdb"])
+		expect(scoreOrder(key("rottentomatoes", "imdb", true, true), "movie")[0]).toBe("rottentomatoes")
+	})
+
+	it("names the source only when a fallback filled in", () => {
+		expect(isFallback(key("letterboxd", "imdb"), "movie", "imdb")).toBe(true)
+		expect(isFallback(key("letterboxd", "imdb"), "movie", "letterboxd")).toBe(false)
 	})
 })

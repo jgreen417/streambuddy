@@ -1,14 +1,13 @@
-// How a title gets its rating, from the content script's side: TMDb finds the title, then Letterboxd (films) or IMDb
-// (TV, and films Letterboxd has no rating for yet) supply the score. The fetches run in the background (see
+// How a title gets its rating, from the content script's side: TMDb finds the title, then the sites in scoreOrder
+// (rating-sources.ts) are asked in turn until one has a score. The fetches run in the background (see
 // background/index.ts), which holds the API key and isn't blocked by CORS.
 import { sendMessage } from "webext-bridge/content-script"
 import { logLookupFailure } from "./log"
 import { pickBestMatch } from "./tmdb"
 import { isLastEpisode, type PlayingEpisode } from "./series-finale"
-import { usesSource } from "./rating-sources"
-import type { ExternalRating, ImdbEpisodeRating, LetterboxdFilm } from "./ratings"
+import { hasScore, isFallback, scoreOrder, type RatingSources } from "./rating-sources"
+import type { ExternalRating, ImdbEpisodeRating, ImdbScores, LetterboxdFilm } from "./ratings"
 import type { LookupError } from "./messages"
-import type { RatingSources } from "@/stores/storeTypes"
 
 export type TMDBMovie = {
 	adult: boolean
@@ -37,7 +36,10 @@ type TMDBResponse = {
 	total_results: number
 }
 type TvDetails = {
+	name?: string
 	seasons?: Array<{ season_number?: number; episode_count?: number }>
+	// "Miniseries" for a limited series, as TMDb's contributors tag it
+	type?: string
 	external_ids?: { imdb_id?: string | null }
 }
 
@@ -77,36 +79,118 @@ async function imdbIdFor(mediaType: string, tmdbId: number): Promise<string | nu
 	if (isLookupError(ids)) return ids
 	return ids?.imdb_id || null
 }
+type TitleIds = { imdbId: string | null; miniseries: boolean; englishTitle: string | null }
+// a title's IMDb id, its English title (Rotten Tomatoes is searched in English), and for a show whether TMDb calls
+// it a miniseries, in one request
+async function titleIds(mediaType: string, tmdbId: number): Promise<TitleIds | LookupError> {
+	const details = await tmdb<TvDetails & { title?: string }>(
+		`${mediaType === "tv" ? "tv" : "movie"}/${tmdbId}?append_to_response=external_ids&language=en-US`,
+	)
+	if (isLookupError(details)) return details
+	return {
+		imdbId: details?.external_ids?.imdb_id || null,
+		miniseries: mediaType === "tv" && details?.type === "Miniseries",
+		englishTitle: details?.title || details?.name || null,
+	}
+}
 
-// Films: Letterboxd. TV, and films Letterboxd has no rating for yet: IMDb. The rating-source setting can drop either.
+// title: as the card wrote it (the Letterboxd guess is keyed by it); name: TMDb's, which other sites are searched by
+export type TitleRef = { tmdbId: number; mediaType: string; title: string; name: string; year: number | null }
+// one score from one site, or null; a LookupError means the site failed for a moment
+async function scoreFrom(
+	source: ExternalRating["source"],
+	ref: TitleRef,
+	ids: () => Promise<TitleIds | LookupError>,
+	imdb: () => Promise<ImdbScores | LookupError | null>,
+	friends: boolean,
+): Promise<ExternalRating | null | LookupError> {
+	if (source === "letterboxd") {
+		// Letterboxd's /tmdb/{id} only understands movie ids, a TV id would resolve to an unrelated film
+		if (ref.mediaType === "movie")
+			return sendMessage("letterboxdRating", { tmdbId: ref.tmdbId, friends, title: ref.title }, "background")
+		const found = await ids()
+		if (isLookupError(found)) return found
+		return found.imdbId ? sendMessage("letterboxdSeries", { imdbId: found.imdbId, friends }, "background") : null
+	}
+	if (source === "rottentomatoes") {
+		const found = await ids()
+		if (isLookupError(found)) return found
+		const title = found.englishTitle ?? ref.name
+		return sendMessage("rottenTomatoes", { title, year: ref.year, mediaType: ref.mediaType }, "background")
+	}
+	const scores = await imdb()
+	if (!scores || isLookupError(scores)) return scores
+	return source === "imdb" ? scores.imdb : scores.metacritic
+}
+const once = <T>(load: () => Promise<T>) => {
+	let pending: Promise<T> | undefined
+	return () => (pending ??= load())
+}
+
 // transient: a provider failed for a moment, so the result mustn't be cached
 export async function getExternalRating(
-	tmdbId: number,
-	mediaType: string,
-	title: string,
+	ref: TitleRef,
 	sources: RatingSources,
 	friends: boolean,
-): Promise<{ rating: ExternalRating | null; transient: boolean }> {
+): Promise<{ rating: ExternalRating | null; fallback: boolean; transient: boolean }> {
 	let transient = false
+	const { tmdbId, mediaType } = ref
+	if (mediaType !== "movie" && mediaType !== "tv") return { rating: null, fallback: true, transient }
 	try {
-		// Letterboxd's /tmdb/{id} only understands movie ids, a TV id would resolve to an unrelated film
-		if (mediaType === "movie" && usesSource(sources, "letterboxd")) {
-			const letterboxd = await sendMessage("letterboxdRating", { tmdbId, friends, title }, "background")
-			if (isLookupError(letterboxd)) transient = true
-			else if (letterboxd?.rating) return { rating: letterboxd, transient: !!letterboxd.friends_unavailable }
+		const ids = once(() => titleIds(mediaType, tmdbId))
+		const imdb = once(async () => {
+			const found = await ids()
+			if (isLookupError(found)) return found
+			return found.imdbId ? sendMessage("imdbScores", { imdbId: found.imdbId }, "background") : null
+		})
+		// only a show TMDb calls a miniseries is looked up on Letterboxd
+		const found = mediaType === "tv" ? await ids() : null
+		if (found && isLookupError(found)) return { rating: null, fallback: true, transient: true }
+		for (const source of scoreOrder(sources, mediaType, !!found?.miniseries)) {
+			const rating = await scoreFrom(source, ref, ids, imdb, friends)
+			if (isLookupError(rating)) transient = true
+			else if (rating && hasScore(source, rating.rating)) {
+				const partial = source === "letterboxd" && !!(rating as LetterboxdFilm).friends_unavailable
+				return { rating, fallback: isFallback(sources, mediaType, source), transient: transient || partial }
+			}
 		}
-		if (!usesSource(sources, "imdb") || (mediaType !== "movie" && mediaType !== "tv"))
-			return { rating: null, transient }
-		const imdbId = await imdbIdFor(mediaType, tmdbId)
-		if (isLookupError(imdbId)) return { rating: null, transient: true }
-		if (!imdbId) return { rating: null, transient }
-		const imdb = await sendMessage("imdbRating", { imdbId }, "background")
-		if (isLookupError(imdb)) return { rating: null, transient: true }
-		return { rating: imdb, transient }
+		return { rating: null, fallback: isFallback(sources, mediaType, "tmdb"), transient }
 	} catch (error) {
 		logLookupFailure("getExternalRating failed", error, tmdbId, mediaType)
-		return { rating: null, transient: true }
+		return { rating: null, fallback: true, transient: true }
 	}
+}
+
+// Every score the hover card shows, besides the one already on the poster. Asked for only when the card opens.
+// transient: a site failed for a moment, so the scores may be incomplete and shouldn't be kept
+export type AllScores = Partial<Record<ExternalRating["source"], ExternalRating>>
+export async function getAllScores(
+	ref: TitleRef,
+	known: ExternalRating["source"] | "tmdb",
+): Promise<{ scores: AllScores; transient: boolean }> {
+	if (ref.mediaType !== "movie" && ref.mediaType !== "tv") return { scores: {}, transient: false }
+	const found = await titleIds(ref.mediaType, ref.tmdbId)
+	if (isLookupError(found)) return { scores: {}, transient: true }
+	const [imdb, rt, letterboxd] = await Promise.all([
+		found.imdbId ? sendMessage("imdbScores", { imdbId: found.imdbId }, "background") : null,
+		sendMessage(
+			"rottenTomatoes",
+			{ title: found.englishTitle ?? ref.name, year: ref.year, mediaType: ref.mediaType },
+			"background",
+		),
+		known === "letterboxd"
+			? null
+			: ref.mediaType === "tv" && found.miniseries && found.imdbId
+				? sendMessage("letterboxdSeries", { imdbId: found.imdbId, friends: false }, "background")
+				: ref.mediaType === "movie"
+					? sendMessage("letterboxdRating", { tmdbId: ref.tmdbId, friends: false, title: ref.title }, "background")
+					: null,
+	])
+	const scores: AllScores = {}
+	const imdbScores = imdb && !isLookupError(imdb) ? imdb : null
+	for (const rating of [letterboxd, imdbScores?.imdb, rt, imdbScores?.metacritic])
+		if (rating && !isLookupError(rating) && hasScore(rating.source, rating.rating)) scores[rating.source] = rating
+	return { scores, transient: [imdb, rt, letterboxd].some(isLookupError) }
 }
 
 // A show's last episode gets the pill when Letterboxd has a page for the show, which it only has for limited series.
