@@ -59,8 +59,8 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 |---|---|---|
 | Store icon | 128×128 PNG | Ready: `src/assets/Logo/icon-128.png` (96×96 mark with 16px transparent padding, as the store asks) |
 | Screenshots | 1280×800 PNG | Ready: the five files below, in this order |
-| Small promo tile | 440×280 PNG | Ready: `promo-small.png`, kept outside the repo with the screenshots (the older `store/promo-small.png` predates the capsule badge) |
-| Marquee promo tile (optional) | 1400×560 PNG | Ready: `promo-marquee.png`, kept with the screenshots (replaces `store/promo-marquee.png`) |
+| Small promo tile | 440×280 PNG | Ready: `store/promo-small.png` (December 2026, capsule badge) |
+| Marquee promo tile (optional) | 1400×560 PNG | Ready: `store/promo-marquee.png` (December 2026, hover card) |
 
 **Screenshots** (1280×800, upload in this order, replacing the current ones). Rendered from the extension in the visual-check harness over saved service pages, with real Letterboxd, IMDb and Rotten Tomatoes scores; the files are kept outside the repo:
 1. `1-ratings.png`: "Letterboxd and IMDb ratings on every title", Netflix rows with the score badge and friends' ratings
