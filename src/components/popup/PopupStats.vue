@@ -7,7 +7,7 @@ import {
 } from "@/constants/streamingServices"
 import { computed, ref } from "vue"
 import { settingsReady } from "@/stores/settings"
-import { getRatingPercentile, getScoreColor } from "@/utils/rating-sources"
+import { RATING_SOURCES, formatScore, getRatingPercentile, getScoreColor } from "@/utils/rating-sources"
 import { chartSteps } from "@/design/tokens"
 import { useLetterboxdProfile } from "./useLetterboxdProfile"
 import {
@@ -78,13 +78,16 @@ function watchUrl(title: SeenTitle) {
 	const service = streamingServices.find((key) => SERVICES[key].statsKey === title.platform)
 	return service && searchOn(service, title.title)
 }
-const sourceName = (title: SeenTitle) => (title.source === "letterboxd" ? "Letterboxd" : "IMDb")
+const sourceName = (title: SeenTitle) => RATING_SOURCES[title.source].name
 const openLabel = (title: SeenTitle) =>
 	watchUrl(title) ? `Watch on ${PLATFORM_NAMES[title.platform]}` : `Open on ${sourceName(title)}`
 // most watched first: popcorn, then greys
 const step = (index: number) => chartSteps[index % chartSteps.length]
-const formatRating = (title: { source: string; rating: number }) =>
-	title.source === "letterboxd" ? `Letterboxd ${title.rating.toFixed(1)}/5` : `IMDb ${title.rating.toFixed(1)}/10`
+const formatRating = (title: SeenTitle) => {
+	const { name, max } = RATING_SOURCES[title.source]
+	const score = formatScore(title.source, title.rating)
+	return `${name} ${score}${max === 100 ? "" : `/${max}`}`
+}
 </script>
 
 <template>
@@ -208,7 +211,7 @@ const formatRating = (title: { source: string; rating: number }) =>
 						target="_blank"
 						rel="noopener noreferrer"
 					>
-						{{ title.rating.toFixed(1) }}
+						{{ formatScore(title.source, title.rating) }}
 					</a>
 				</div>
 			</div>
@@ -240,7 +243,7 @@ const formatRating = (title: { source: string; rating: number }) =>
 					target="_blank"
 					rel="noopener noreferrer"
 				>
-					{{ title.rating.toFixed(1) }}
+					{{ formatScore(title.source, title.rating) }}
 				</a>
 			</div>
 			<div

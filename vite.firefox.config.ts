@@ -83,6 +83,12 @@ const postBuildPlugin = () => {
 			}
 			manifest.permissions = [...permissions]
 			delete manifest.host_permissions
+			if (manifest.optional_host_permissions) {
+				manifest.optional_permissions = [
+					...new Set([...(manifest.optional_permissions ?? []), ...manifest.optional_host_permissions]),
+				]
+				delete manifest.optional_host_permissions
+			}
 			let webacessibleRecources: string[] = []
 			for (const resource of manifest.web_accessible_resources) {
 				webacessibleRecources = [...webacessibleRecources, ...(resource.resources as string[])]

@@ -86,7 +86,7 @@ async function close(run: Run) {
 const PANEL_CHOICES = {
 	badgeStyle: ["classic", "glass"],
 	friendsStyle: ["labels", "dots", "trio"],
-	ratingSources: ["both", "letterboxd", "imdb", "tmdb"],
+	filmScore: ["letterboxd", "imdb", "tmdb"],
 	signedIn: ["yes", "no"],
 }
 async function addPanel(page: Page) {
@@ -100,7 +100,7 @@ async function addPanel(page: Page) {
 					...options.settings?.General,
 					badgeStyle: choice.badgeStyle,
 					friendsStyle: choice.friendsStyle,
-					ratingSources: choice.ratingSources,
+					filmScore: choice.filmScore,
 				},
 			},
 		}
@@ -110,7 +110,7 @@ async function addPanel(page: Page) {
 	const current = {
 		badgeStyle: String(general.badgeStyle ?? "classic"),
 		friendsStyle: String(general.friendsStyle ?? "labels"),
-		ratingSources: String(general.ratingSources ?? "both"),
+		filmScore: String(general.filmScore ?? "letterboxd"),
 		signedIn: options.signedIn === false ? "no" : "yes",
 	}
 	await page.addInitScript(

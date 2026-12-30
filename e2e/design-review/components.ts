@@ -115,7 +115,7 @@ const INSPECTOR_HTML = `<body style="margin:0;background:#141414;font-family:sys
 /** The same fixture data the Netflix fixture page is drawn with, as a captured real component. */
 function inspectorDriver(): string {
 	const today = new Date().toISOString().split("T")[0]
-	const data = dbCache(today, "both")["Past Lives"]
+	const data = dbCache(today)["Past Lives"]
 	const entry = JSON.stringify(data)
 	return `
 		globalThis.browser = { runtime: { getURL: (url) => url }, storage: { sync: { get: async () => ({ settings: { General: { friendsRatings: true, friendsStyle: "labels", badgeStyle: "classic", markWatched: true } } }) } } }

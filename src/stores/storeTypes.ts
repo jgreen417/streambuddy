@@ -12,8 +12,8 @@ export type BadgeStyle = "classic" | "glass"
 // how much the badge says: score plus friends/you, or just the score
 export type BadgeDetail = "full" | "score"
 export type FriendsStyle = "labels" | "dots" | "trio"
-// where badge scores come from; TMDb is always the last fallback
-export type RatingSources = "both" | "letterboxd" | "imdb" | "tmdb"
+// the site whose score a poster shows; when it has none, the fixed order in rating-sources.ts fills in, TMDb last
+export type PosterSource = "letterboxd" | "imdb" | "rottentomatoes" | "metacritic" | "tmdb"
 export type settingsType = {
 	Netflix: ServicePlayback & {
 		// hide the mobile-games rows that fill the Netflix homepage
@@ -36,8 +36,12 @@ export type settingsType = {
 		// last time the rating cache was pruned
 		GCdate: string
 		friendsRatings: boolean
-		// "both": Letterboxd for films, IMDb for TV and films Letterboxd hasn't rated
-		ratingSources: RatingSources
+		filmScore: PosterSource
+		seriesScore: PosterSource
+		// a limited series Letterboxd lists shows its Letterboxd score instead of the series choice
+		miniseriesLetterboxd: boolean
+		// Rotten Tomatoes scores in the hover card (and on posters when picked); needs the optional site permission
+		rottenTomatoes: boolean
 		// how the badge shows friends' score (and yours): labelled lines beside the score, a dot per friend, or always the same three dots
 		friendsStyle: FriendsStyle
 		badgeStyle: BadgeStyle
@@ -94,7 +98,10 @@ export const defaultSettings: settingsType = {
 	General: {
 		GCdate: "2024-01-01",
 		friendsRatings: true,
-		ratingSources: "both",
+		filmScore: "letterboxd",
+		seriesScore: "imdb",
+		miniseriesLetterboxd: true,
+		rottenTomatoes: false,
 		friendsStyle: "labels",
 		badgeStyle: "classic",
 		badgeDetail: "full",

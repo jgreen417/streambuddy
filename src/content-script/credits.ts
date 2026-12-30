@@ -9,7 +9,7 @@ import { settings } from "@/stores/settings"
 import { locale, ratingSources } from "./settings"
 import type { RatingsSite } from "./sites/types"
 import { setFilmEnded } from "@/utils/film-over"
-import type { RatingSources } from "@/stores/storeTypes"
+import type { RatingSources } from "@/utils/rating-sources"
 import { CARD_ASK_FILMS, reviewsUrl, saveRateAsk, watchRateAsk, type RateAsk } from "@/utils/rate-ask"
 
 const rateAsk: RateAsk = {}
