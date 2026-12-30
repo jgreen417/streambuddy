@@ -23,11 +23,16 @@ export type RatingsSite = {
 	// the badge's starting position until it's fitted to the artwork, and its stacking over the card
 	badge: { corner: "top" | "bottom"; right?: string; zIndex: string }
 	// the cards to rate, one list per kind of card: the kind is passed back to cleanTitle and seenMarker
-	titleCards(): Array<NodeListOf<Element>>
+	titleCards(): Array<ArrayLike<Element>>
 	// the element that carries the "already picked up" class for a card of that kind
 	seenMarker(card: HTMLElement, kind: number): HTMLElement | null
 	cleanTitle(card: HTMLElement, kind: number): string | undefined
 	mediaType(card: HTMLElement, url: string): MediaType
+	// the year a card gives for its title, where it gives one, to tell remakes and namesakes apart
+	titleYear?(card: HTMLElement): string | undefined
+	// true where a card's label can be anything (the beta's sites): a badge only shows when TMDb's title for the
+	// match is the card's own, not a near miss
+	exactTitles?: boolean
 	// true while a card's title is still being worked out elsewhere, so it's picked up again on a later pass
 	titlePending?(card: HTMLElement): boolean
 	// false on pages that list titles which aren't recommendations (Prime's extras and trailers)

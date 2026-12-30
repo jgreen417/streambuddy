@@ -83,6 +83,14 @@ const postBuildPlugin = () => {
 			}
 			manifest.permissions = [...permissions]
 			delete manifest.host_permissions
+			// the beta's sites, asked for one at a time; MV2 lists hosts it may ask for among its other optional permissions
+			if (manifest.optional_host_permissions) {
+				manifest.optional_permissions = [
+					...(manifest.optional_permissions ?? []),
+					...manifest.optional_host_permissions,
+				]
+				delete manifest.optional_host_permissions
+			}
 			let webacessibleRecources: string[] = []
 			for (const resource of manifest.web_accessible_resources) {
 				webacessibleRecources = [...webacessibleRecources, ...(resource.resources as string[])]

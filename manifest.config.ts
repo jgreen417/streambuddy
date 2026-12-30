@@ -1,7 +1,7 @@
 import { env } from "node:process"
 import type { ManifestV3Export } from "@crxjs/vite-plugin"
 import packageJson from "./package.json" with { type: "json" }
-import { SERVICES } from "./src/constants/streamingServices.ts"
+import { BETA_SITES, SERVICES } from "./src/constants/streamingServices.ts"
 
 const { version, name, description, displayName } = packageJson
 // Convert from Semver (example: 0.1.0-beta6)
@@ -29,7 +29,9 @@ export default {
 		default_popup: "src/ui/action-popup/index.html",
 	},
 	content_scripts: [
-		...Object.values(SERVICES).map(({ script, matches }) => ({ js: [script], matches: [...matches] })),
+		...Object.values(SERVICES)
+			.filter(({ matches }) => matches.length)
+			.map(({ script, matches }) => ({ js: [script], matches: [...matches] })),
 		{
 			js: ["src/content-script/credits-marker-start.ts"],
 			matches: [
@@ -55,8 +57,11 @@ export default {
 		},
 	},
 	// alarms only drives the sideloaded copy's reload-on-rebuild check; store builds don't need it
-	permissions: env.RELEASE ? ["storage", "activeTab"] : ["storage", "activeTab", "alarms"],
+	// scripting puts the beta's script on the sites it's turned on for; it shows no warning of its own
+	permissions: env.RELEASE ? ["storage", "activeTab", "scripting"] : ["storage", "activeTab", "scripting", "alarms"],
 	host_permissions: ["https://letterboxd.com/*", "https://caching.graphql.imdb.com/*"],
+	// asked for one site at a time, when the viewer turns the beta on there; never at install or update
+	optional_host_permissions: BETA_SITES.flatMap(({ matches }) => [...matches]),
 	icons: {
 		16: "src/assets/Logo/icon-16.png",
 		48: "src/assets/Logo/icon-48.png",

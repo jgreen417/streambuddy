@@ -5,6 +5,8 @@ vi.mock("webext-bridge/background", () => ({
 	onMessage: (name: string, callback: (message: { data: { url: string; type: string } }) => Promise<unknown>) =>
 		handlers.set(name, callback),
 }))
+// the beta sites' script registration needs the extension build; it has no part in the network handling here
+vi.mock("@/background/beta-sites", () => ({ startBetaSites: vi.fn() }))
 const realFetch = globalThis.fetch
 afterEach(() => {
 	globalThis.fetch = realFetch

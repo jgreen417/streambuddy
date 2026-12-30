@@ -29,6 +29,8 @@ export type settingsType = {
 	Disney: ServicePlayback
 	Crunchyroll: ServicePlayback
 	Tubi: ServicePlayback
+	// the beta sites share one set: only speedControl and showRating do anything there
+	Beta: ServicePlayback
 	Video: {
 		dimLowRatings: boolean
 	}
@@ -88,6 +90,7 @@ export const defaultSettings: settingsType = {
 	Disney: { ...playbackDefaults },
 	Crunchyroll: { ...playbackDefaults },
 	Tubi: { ...playbackDefaults },
+	Beta: { ...playbackDefaults },
 	Video: {
 		dimLowRatings: false,
 	},

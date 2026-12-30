@@ -2,7 +2,7 @@
 // and hides cards per the row settings and re-sorts search results by rating.
 import { watch } from "vue"
 import { debugLog } from "@/utils/log"
-import { CheckedCards } from "@/utils/tmdb"
+import { CheckedCards, sameTitle } from "@/utils/tmdb"
 import { RowPresentation, isBelowRatingCutoff } from "@/utils/row-presentation"
 import { SearchRatingSort } from "@/utils/page-features"
 import { badgeLook } from "@/utils/page-feature-styles"
@@ -288,7 +288,7 @@ async function addRating() {
 			// if element is not visible skip it
 			else if (!isElementVisible(card)) marker?.classList.remove("sb-seen")
 			else {
-				getMovieInfo(title, card, media_type)
+				getMovieInfo(title, card, media_type, site.titleYear?.(card))
 				updateDBCache = true
 			}
 		}
@@ -300,6 +300,13 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 	// a lookup that finishes after ratings were switched off; released so switching back on rates the card
 	if (!ratingsEnabled() || site.cleanTitle(card, card.dataset.cardTitle ? 0 : 1) !== title) {
 		releaseCard(card)
+		return
+	}
+	// a near miss on a site whose labels can be anything is more likely another title than this one; a title the
+	// viewer corrected is theirs to vouch for
+	if (site.exactTitles && !overrideFor(title) && !sameTitle(data.title, title)) {
+		debugLog("not the card's title:", title, data.title)
+		checkedCards.mark(card, checkedKey(title), Number.POSITIVE_INFINITY)
 		return
 	}
 	// a card picked up again while its lookup was in flight waits on the same lookup; draw its badge only once

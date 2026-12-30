@@ -3,15 +3,16 @@ import { computed, ref } from "vue"
 import PopupSettings from "@/components/popup/PopupSettings.vue"
 import PopupStats from "@/components/popup/PopupStats.vue"
 import {
-	OTHER_SERVICES,
 	SERVICES,
 	SUPPORTED_SERVICE_NAMES,
+	betaSiteForHost,
 	serviceForHost,
 	streamingServices,
+	type BetaSite,
 	type StreamingService,
 } from "@/constants/streamingServices"
 import { useAccount } from "@/components/popup/useAccount"
-import { REQUEST_URL } from "@/constants/links"
+import { BUG_REPORT_URL, REQUEST_URL } from "@/constants/links"
 import { releaseSummary } from "@/utils/changelog"
 import { POPUP_ASK_DAYS, loadRateAsk, reviewsUrl, saveRateAsk, storeName } from "@/utils/rate-ask"
 
@@ -23,7 +24,10 @@ const SITES = streamingServices.map((service) => ({
 const tab = ref<"settings" | "stats">("settings")
 const { needsSetup, ratingsPaused } = useAccount()
 const current = ref<(typeof SITES)[number] | null>(null)
-const unsupported = ref<(typeof OTHER_SERVICES)[number] | null>(null)
+const unsupported = ref<BetaSite | null>(null)
+// whether the beta runs on the unsupported site the tab is on: it does once that site is granted to streamBuddy
+const betaOn = ref(false)
+let tabId: number | undefined
 // which service the Settings tab edits: the tab's own service when it's on one, picked in the header
 const scope = ref<StreamingService | "">("")
 // the activeTab permission lets us read the URL of the tab the popup was opened on
@@ -31,10 +35,28 @@ browser.tabs.query({ active: true, currentWindow: true }).then(([activeTab]) => 
 	const hostname = activeTab?.url ? new URL(activeTab.url).hostname : ""
 	current.value = SITES.find(({ service }) => service === serviceForHost(hostname)) ?? null
 	scope.value = current.value?.service ?? ""
-	unsupported.value = OTHER_SERVICES.find(({ host }) => host.test(hostname)) ?? null
+	tabId = activeTab?.id
+	unsupported.value = betaSiteForHost(hostname) ?? null
+	if (unsupported.value)
+		browser.permissions
+			.contains({ origins: [...unsupported.value.matches] })
+			.then((granted) => (betaOn.value = granted))
 })
+// the browser asks the viewer for this one site; the background then starts the beta in its open tabs
+async function turnOnBeta() {
+	if (!unsupported.value) return
+	betaOn.value = await browser.permissions.request({ origins: [...unsupported.value.matches] })
+}
+// the page reloads so badges and the speed pill already drawn go with it
+async function turnOffBeta() {
+	if (!unsupported.value) return
+	await browser.permissions.remove({ origins: [...unsupported.value.matches] })
+	betaOn.value = false
+	if (tabId !== undefined) browser.tabs.reload(tabId)
+}
 const context = computed(() => {
 	if (current.value) return current.value.name
+	if (unsupported.value && betaOn.value) return `${unsupported.value.name} · Beta`
 	if (unsupported.value) return `Not on ${unsupported.value.name} yet`
 	return "Not on a streaming site"
 })
@@ -91,7 +113,7 @@ function navigateTabs(event: KeyboardEvent) {
 				<label
 					v-if="tab === 'settings'"
 					class="sb-context"
-					:class="{ 'is-active': current }"
+					:class="{ 'is-active': current || betaOn }"
 				>
 					<i></i>
 					<select
@@ -117,7 +139,7 @@ function navigateTabs(event: KeyboardEvent) {
 				<div
 					v-else
 					class="sb-context"
-					:class="{ 'is-active': current }"
+					:class="{ 'is-active': current || betaOn }"
 				>
 					<i></i>
 					{{ context }}
@@ -218,19 +240,63 @@ function navigateTabs(event: KeyboardEvent) {
 			</span>
 			<span aria-hidden="true">→</span>
 		</button>
-		<a
-			v-if="unsupported"
-			class="sb-setup-banner"
-			:href="REQUEST_URL"
-			target="_blank"
-			rel="noopener"
+		<div
+			v-if="unsupported && betaOn"
+			class="sb-setup-banner sb-beta"
 		>
 			<span>
-				<strong>streamBuddy doesn't work on {{ unsupported.name }} yet</strong>
-				It's new and covers {{ SUPPORTED_SERVICE_NAMES }} so far.
+				<strong>
+					streamBuddy on {{ unsupported.name }}
+					<em class="sb-beta-tag">Beta</em>
+				</strong>
+				Ratings and speed control only, with no skipping. Some posters may be missed or get the wrong rating: open a
+				badge to fix its title.
 			</span>
-			<span class="sb-request-go">Request →</span>
-		</a>
+			<span class="sb-beta-actions">
+				<a
+					:href="BUG_REPORT_URL"
+					target="_blank"
+					rel="noopener"
+				>
+					Report a problem
+				</a>
+				<button
+					type="button"
+					@click="turnOffBeta"
+				>
+					Turn off
+				</button>
+			</span>
+		</div>
+		<div
+			v-else-if="unsupported"
+			class="sb-setup-banner sb-beta"
+		>
+			<span>
+				<strong>
+					Try streamBuddy on {{ unsupported.name }}
+					<em class="sb-beta-tag">Beta</em>
+				</strong>
+				It's built for {{ SUPPORTED_SERVICE_NAMES }}. Here it can add ratings and speed control, but some posters may be
+				missed or get the wrong rating.
+			</span>
+			<span class="sb-beta-actions">
+				<button
+					type="button"
+					class="is-primary"
+					@click="turnOnBeta"
+				>
+					Turn on beta
+				</button>
+				<a
+					:href="REQUEST_URL"
+					target="_blank"
+					rel="noopener"
+				>
+					Request full support
+				</a>
+			</span>
+		</div>
 		<nav
 			class="sb-tabs"
 			role="tablist"

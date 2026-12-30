@@ -25,7 +25,7 @@ const KIND_LABEL: Record<ProviderKind, string> = {
 // TMDb names, so the service the viewer is already on is not repeated as an "also on" row
 // TMDb lists plan and store variants ("Netflix Standard with Ads", "Amazon Video") as their own providers; an
 // "… Amazon Channel" or "… Apple TV Channel" is a paid add-on of its own, so it keeps its own row
-const SERVICE_PROVIDER: Record<StreamingService, RegExp> = {
+const SERVICE_PROVIDER: Record<Exclude<StreamingService, "Beta">, RegExp> = {
 	Netflix: /^Netflix\b/i,
 	Amazon: /^(Amazon )?Prime Video\b|^Amazon Video$/i,
 	HBO: /^(HBO )?Max\b/i,

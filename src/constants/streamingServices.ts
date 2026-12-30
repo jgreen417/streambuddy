@@ -69,12 +69,24 @@ export const SERVICES = {
 		script: "src/content-script/tubi.ts",
 		matches: ["*://*.tubitv.com/*"],
 	},
+	// the beta, on the sites in BETA_SITES that the viewer has turned it on for: ratings and speed only. Its script is
+	// registered at run time (background/beta-sites.ts), so it has no fixed matches.
+	Beta: {
+		name: "Beta sites",
+		statsKey: "beta",
+		feature: "beta",
+		skipsAds: false,
+		search: null,
+		script: "src/content-script/beta.ts",
+		matches: [],
+	},
 } as const
 
 export type StreamingService = keyof typeof SERVICES
 export type FeatureSite = (typeof SERVICES)[StreamingService]["feature"]
 
-export const streamingServices = Object.keys(SERVICES) as StreamingService[]
+// the services with an adapter of their own: everything but the beta
+export const streamingServices = (Object.keys(SERVICES) as StreamingService[]).filter((service) => service !== "Beta")
 
 // a search on the service for the title, where the service's search page takes one from the address
 export function searchOn(service: StreamingService, title: string) {
@@ -102,14 +114,20 @@ export function serviceForHost(hostname: string) {
 const names = streamingServices.map((service) => SERVICES[service].name)
 export const SUPPORTED_SERVICE_NAMES = `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 
-// Services streamBuddy doesn't cover yet. The popup names one when it's opened on its site and offers a request.
-export const OTHER_SERVICES = [
-	{ name: "Apple TV+", host: /^tv\.apple\.com$/i },
-	{ name: "Paramount+", host: /(^|\.)paramountplus\.com$/i },
-	{ name: "Hulu", host: /(^|\.)hulu\.com$/i },
-	{ name: "Peacock", host: /(^|\.)peacocktv\.com$/i },
-	{ name: "Stan", host: /(^|\.)stan\.com\.au$/i },
-	{ name: "Binge", host: /(^|\.)binge\.com\.au$/i },
-	{ name: "Mubi", host: /(^|\.)mubi\.com$/i },
-	{ name: "the Criterion Channel", host: /(^|\.)criterionchannel\.com$/i },
-]
+// Services streamBuddy doesn't cover yet. The popup names one when it's opened on its site and offers the beta there,
+// which asks the browser for that site alone. Only these sites: the beta is for legal streaming services, and an
+// "any site" permission would warn every user and slow every store review.
+export const BETA_SITES = [
+	{ name: "Apple TV+", host: /^tv\.apple\.com$/i, matches: ["*://tv.apple.com/*"] },
+	{ name: "Paramount+", host: /(^|\.)paramountplus\.com$/i, matches: ["*://*.paramountplus.com/*"] },
+	{ name: "Hulu", host: /(^|\.)hulu\.com$/i, matches: ["*://*.hulu.com/*"] },
+	{ name: "Peacock", host: /(^|\.)peacocktv\.com$/i, matches: ["*://*.peacocktv.com/*"] },
+	{ name: "Stan", host: /(^|\.)stan\.com\.au$/i, matches: ["*://*.stan.com.au/*"] },
+	{ name: "Binge", host: /(^|\.)binge\.com\.au$/i, matches: ["*://*.binge.com.au/*"] },
+	{ name: "Mubi", host: /(^|\.)mubi\.com$/i, matches: ["*://*.mubi.com/*"] },
+	{ name: "the Criterion Channel", host: /(^|\.)criterionchannel\.com$/i, matches: ["*://*.criterionchannel.com/*"] },
+	{ name: "Plex", host: /^(watch|app)\.plex\.tv$/i, matches: ["*://watch.plex.tv/*", "*://app.plex.tv/*"] },
+] as const
+
+export type BetaSite = (typeof BETA_SITES)[number]
+export const betaSiteForHost = (hostname: string) => BETA_SITES.find(({ host }) => host.test(hostname))
