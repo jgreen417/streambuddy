@@ -153,6 +153,34 @@ const SCORE_UNIT: Record<RatingSource, string> = {
 	tmdb: "/10",
 }
 
+// Every site's score in one row: the poster's in its colour, the rest in plain ink so the row stays calm
+function scoreStrip(data: MovieInfo, scores?: AllScores) {
+	const rating = data.source === "tmdb" ? data.score : data.rating
+	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
+	const strip = el("div", "scores")
+	const cell = (source: RatingSource, value: number | undefined, votes: number, lead: boolean) => {
+		const item = el("div", "cell")
+		const known = hasScore(source, value)
+		const number = el("div", "value", known ? formatScore(source, value).replace("%", "") : "—")
+		if (known && SCORE_UNIT[source]) number.append(el("small", "", SCORE_UNIT[source]))
+		if (lead && known)
+			number.style.color = votes < 50 && source === "tmdb" ? color.badgeUnrated : getScoreColor(source, value)
+		item.append(number, el("div", "caption", SCORE_CAPTION[source]))
+		const noun = source === "letterboxd" || source === "imdb" || source === "tmdb" ? "ratings" : "reviews"
+		item.title = known
+			? `${RATING_SOURCES[source].scoreLabel} ${formatScore(source, value)}${votes ? ` · ${count(votes)} ${noun}` : ""}`
+			: `No ${RATING_SOURCES[source].name} score yet`
+		return item
+	}
+	strip.append(cell(data.source, rating, votes, true))
+	for (const source of SCORE_ORDER) {
+		const other = scores?.[source]
+		if (source !== data.source && other) strip.append(cell(source, other.rating, other.rating_count, false))
+	}
+	strip.style.setProperty("--cells", String(strip.children.length))
+	return strip
+}
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
 	const node = document.createElement(tag)
 	if (className) node.className = className
@@ -275,8 +303,6 @@ export function renderInspector(
 	const type = data.media_type === "tv" ? "Series" : data.media_type === "movie" ? "Film" : ""
 	root.append(el("div", "meta", [year, type].filter(Boolean).join(" · ")))
 
-	const rating = data.source === "tmdb" ? data.score : data.rating
-	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
 	const score = el("div", "score")
 	// one chip per score, so the chips share a right edge
 	const chip = (value: number | undefined, max: number, background?: string) => {
@@ -290,29 +316,7 @@ export function renderInspector(
 		group.append(label, el("span", "count", detail), number)
 		return group
 	}
-	// Every site's score in one row: the poster's in its colour, the rest in plain ink so the row stays calm
-	const strip = el("div", "scores")
-	const cell = (source: RatingSource, value: number | undefined, votes: number, lead: boolean) => {
-		const item = el("div", "cell")
-		const known = hasScore(source, value)
-		const number = el("div", "value", known ? formatScore(source, value).replace("%", "") : "—")
-		if (known && SCORE_UNIT[source]) number.append(el("small", "", SCORE_UNIT[source]))
-		if (lead && known)
-			number.style.color = votes < 50 && source === "tmdb" ? color.badgeUnrated : getScoreColor(source, value)
-		item.append(number, el("div", "caption", SCORE_CAPTION[source]))
-		const noun = source === "letterboxd" || source === "imdb" || source === "tmdb" ? "ratings" : "reviews"
-		item.title = known
-			? `${RATING_SOURCES[source].scoreLabel} ${formatScore(source, value)}${votes ? ` · ${count(votes)} ${noun}` : ""}`
-			: `No ${RATING_SOURCES[source].name} score yet`
-		return item
-	}
-	strip.append(cell(data.source, rating, votes, true))
-	for (const source of SCORE_ORDER) {
-		const other = scores?.[source]
-		if (source !== data.source && other) strip.append(cell(source, other.rating, other.rating_count, false))
-	}
-	strip.style.setProperty("--cells", String(strip.children.length))
-	root.append(strip)
+	root.append(scoreStrip(data, scores))
 	root.append(score)
 
 	if (showFriends && data.friends_rating) {
@@ -876,7 +880,9 @@ export function attachInspector(
 		void loadScores(data).then((next) => {
 			if (next === scores) return
 			scores = next
-			if (host && !fixView && Object.keys(next).length) paint()
+			// only the row changes, so a control the keyboard is on keeps its focus
+			const row = shadow?.querySelector(".scores")
+			if (row && !fixView && Object.keys(next).length) row.replaceWith(scoreStrip(data, next))
 		})
 		badge.setAttribute("aria-expanded", "true")
 		const title = badge.getAttribute("title")

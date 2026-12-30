@@ -2,6 +2,7 @@ import { sendMessage } from "webext-bridge/content-script"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { attachInspector, parseProviders, providerService } from "../../content-script/inspector"
 import type { PersonalStatus } from "../../content-script/profile"
+import { getAllScores } from "../../utils/lookup"
 
 // jsdom has no layout: a browser notifies ResizeObservers after a layout that changed an observed box's size.
 const resizeObservers = new Set<{ callback: ResizeObserverCallback; targets: Element[] }>()
@@ -168,6 +169,21 @@ function openFilm(personal: PersonalStatus = { watchlist: true }) {
 	const panel = document.querySelector("[data-sb-inspector]")!.shadowRoot!
 	return { badge, panel }
 }
+
+it("adds the other sites' scores when they arrive without moving keyboard focus", async () => {
+	let arrive: (value: Awaited<ReturnType<typeof getAllScores>>) => void = () => {}
+	vi.mocked(getAllScores).mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)))
+	const { badge, panel } = openFilm()
+	const fix = panel.querySelector<HTMLButtonElement>('[aria-label="Not this title?"]')!
+	fix.focus()
+	arrive({
+		scores: { imdb: { source: "imdb", rating: 7.8, rating_count: 410_000, url: "https://www.imdb.com/title/tt1/" } },
+		transient: false,
+	})
+	await vi.waitFor(() => expect(panel.querySelectorAll(".scores .cell")).toHaveLength(2))
+	expect(panel.activeElement).toBe(fix)
+	badge.remove()
+})
 
 it("labels both scores and returns keyboard navigation to the card row", () => {
 	const { badge, panel } = openFilm()
