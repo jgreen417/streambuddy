@@ -2,7 +2,30 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 	<url>
 		<loc>https://jgreen417.github.io/streambuddy/</loc>
-		<changefreq>monthly</changefreq>
-		<priority>1.0</priority>
+		<lastmod>2026-12-30</lastmod>
+	</url>
+	<url>
+		<loc>https://jgreen417.github.io/streambuddy/netflix-ratings/</loc>
+		<lastmod>2026-12-30</lastmod>
+	</url>
+	<url>
+		<loc>https://jgreen417.github.io/streambuddy/prime-video-ratings/</loc>
+		<lastmod>2026-12-30</lastmod>
+	</url>
+	<url>
+		<loc>https://jgreen417.github.io/streambuddy/hbo-max-ratings/</loc>
+		<lastmod>2026-12-30</lastmod>
+	</url>
+	<url>
+		<loc>https://jgreen417.github.io/streambuddy/disney-plus-ratings/</loc>
+		<lastmod>2026-12-30</lastmod>
+	</url>
+	<url>
+		<loc>https://jgreen417.github.io/streambuddy/crunchyroll-ratings/</loc>
+		<lastmod>2026-12-30</lastmod>
+	</url>
+	<url>
+		<loc>https://jgreen417.github.io/streambuddy/tubi-ratings/</loc>
+		<lastmod>2026-12-30</lastmod>
 	</url>
 </urlset>

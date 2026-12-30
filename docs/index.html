@@ -33,11 +33,19 @@
 		/>
 		<meta
 			property="og:image"
-			content="https://jgreen417.github.io/streambuddy/media/icon-128.png"
+			content="https://jgreen417.github.io/streambuddy/media/og/home.jpg"
+		/>
+		<meta
+			property="og:image:width"
+			content="1200"
+		/>
+		<meta
+			property="og:image:height"
+			content="630"
 		/>
 		<meta
 			name="twitter:card"
-			content="summary"
+			content="summary_large_image"
 		/>
 		<meta
 			name="theme-color"
@@ -692,6 +700,44 @@
 				font-size: 15px;
 			}
 
+			/* guides */
+			.guides {
+				padding: 90px 0 0;
+			}
+			.guides h2 {
+				margin-bottom: 18px;
+				font-size: 30px;
+				letter-spacing: -0.035em;
+			}
+			.guides ul {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+				gap: 10px;
+				margin: 0;
+				padding: 0;
+				list-style: none;
+			}
+			.guides a {
+				display: block;
+				height: 100%;
+				padding: 16px 18px;
+				border: 1px solid var(--hairline);
+				border-radius: 16px;
+				background: var(--surface);
+				color: var(--popcorn);
+				font-weight: 700;
+				text-decoration: none;
+			}
+			.guides a:hover {
+				border-color: var(--line-raised);
+			}
+			.guides small {
+				display: block;
+				color: var(--stone);
+				font-size: 14px;
+				font-weight: 400;
+			}
+
 			footer {
 				display: flex;
 				gap: 40px;
@@ -1241,6 +1287,48 @@
 					</details>
 				</section>
 			</div>
+
+			<section class="guides">
+				<h2>Guides for each service</h2>
+				<ul>
+					<li>
+						<a href="netflix-ratings/">
+							Netflix
+							<small>Letterboxd and IMDb ratings on Netflix</small>
+						</a>
+					</li>
+					<li>
+						<a href="prime-video-ratings/">
+							Prime Video
+							<small>Letterboxd and IMDb ratings on Prime Video</small>
+						</a>
+					</li>
+					<li>
+						<a href="hbo-max-ratings/">
+							HBO Max
+							<small>Letterboxd and IMDb ratings on HBO Max</small>
+						</a>
+					</li>
+					<li>
+						<a href="disney-plus-ratings/">
+							Disney+
+							<small>Letterboxd and IMDb ratings on Disney+</small>
+						</a>
+					</li>
+					<li>
+						<a href="crunchyroll-ratings/">
+							Crunchyroll
+							<small>IMDb ratings for anime series and episodes</small>
+						</a>
+					</li>
+					<li>
+						<a href="tubi-ratings/">
+							Tubi
+							<small>Letterboxd and IMDb ratings on Tubi</small>
+						</a>
+					</li>
+				</ul>
+			</section>
 
 			<footer>
 				<span class="brand">

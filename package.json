@@ -43,7 +43,8 @@
 		"visual:verify": "tsx e2e/design-review/verify.ts",
 		"visual:inventory": "tsx e2e/design-review/inventory.ts",
 		"typecheck": "vue-tsc --noEmit",
-		"tokens": "tsx scripts/design-tokens.ts"
+		"tokens": "tsx scripts/design-tokens.ts",
+		"guides": "tsx scripts/guide-pages.ts && prettier --write docs"
 	},
 	"dependencies": {
 		"@fontsource-variable/bricolage-grotesque": "^5.3.0",
