@@ -16,7 +16,6 @@ const CHROME = 'header, nav, footer, [role="banner"], [role="navigation"], [role
 // words that label artwork without naming the title
 const NOT_A_TITLE =
 	/^(?:image|img|poster|thumbnail|thumb|artwork|key ?art|hero|banner|logo|play|watch|watch now|more info|details|trailer|preview|new|live|featured|untitled|null|undefined|loading|placeholder|background|\d+)$/i
-// a genre or row label printed on artwork (Apple TV+'s Top 10), more often than a title of that name
 const GENRE =
 	/^(?:action|adventure|animation|anime|comedy|crime|documentary|drama|family|fantasy|history|horror|kids|music|musical|mystery|reality|romance|sci-?fi|science fiction|sport|sports|thriller|war|western)$/i
 // what sites wrap around a title in a label: "Watch The Bear", "The Bear poster", "The Bear - Season 2", "The Bear S2"
@@ -30,7 +29,9 @@ const YEAR = /\s*[([]((?:19|20)\d{2})[)\]]\s*$/
 export type CardTitle = { title: string; year?: string }
 
 // a label cut down to the title it names, or undefined when it doesn't name one
-export function titleFromLabel(raw: string | null | undefined): CardTitle | undefined {
+// A genre is only a title when the site says so outright (a link labelled "Watch War"); printed on artwork or in a
+// card's text it's a row label (Apple TV+'s Top 10)
+export function titleFromLabel(raw: string | null | undefined, explicit = false): CardTitle | undefined {
 	let title = raw?.replace(/\s+/g, " ").trim()
 	if (!title) return undefined
 	// alt text that is the page's address slug: "back-to-the-future-iii"
@@ -43,7 +44,8 @@ export function titleFromLabel(raw: string | null | undefined): CardTitle | unde
 	// or into a synopsis: "Dune: Part Two. Paul Atreides unites with the Fremen...", but not "Mr. Bean" or "Shaolin vs. Evil Dead"
 	const synopsis = /\.\s+(?=\p{Lu}[^]{30,}$)/u.exec(title)
 	if (synopsis) title = title.slice(0, synopsis.index).trim()
-	if (title.length < 2 || title.length > 80 || NOT_A_TITLE.test(title) || GENRE.test(title)) return undefined
+	if (title.length < 2 || title.length > 80 || NOT_A_TITLE.test(title) || (!explicit && GENRE.test(title)))
+		return undefined
 	// a sentence (a synopsis, "Start your free trial today.") rather than a name, which can end in "?" or "!"
 	const words = title.split(" ").length
 	if (words > 12 || (words > 4 && title.endsWith("."))) return undefined
@@ -96,6 +98,15 @@ function cardFor(art: HTMLElement): HTMLElement | null {
 	return isNamedPoster(art) ? art.parentElement : null
 }
 
+// whether the page shows posters at all, from the size of its artwork alone: nothing it says is read
+export function hasArtwork(minimum: number) {
+	let count = 0
+	for (const art of Array.from(document.querySelectorAll<HTMLElement>(ART)))
+		if (art.parentElement?.tagName !== "PICTURE" && !art.closest(CHROME) && isArtwork(art) && ++count >= minimum)
+			return true
+	return false
+}
+
 // each card's artwork, and its link
 const cards = new WeakMap<HTMLElement, { art: HTMLElement; link: Element }>()
 export function findCards(root: ParentNode = document): HTMLElement[] {
@@ -139,16 +150,25 @@ export function cardTitle(card: HTMLElement): CardTitle | undefined {
 	const img = art instanceof HTMLImageElement ? art : art?.querySelector("img")
 	const heading = card.querySelector(`:is(h1, h2, h3, h4, h5, h6, [class*="title" i]):not(${OWN} *)`)
 	const labelledBy = link.getAttribute("aria-labelledby")
-	const candidates = [
+	const href = link.getAttribute("href")
+	const explicit = [
 		link.getAttribute("aria-label"),
 		labelledBy && document.getElementById(labelledBy)?.textContent,
 		link.getAttribute("title"),
+	]
+	const others = [
 		img?.getAttribute("alt"),
 		...textPieces(heading),
 		art?.getAttribute("aria-label"),
 		...textPieces(card),
+		// last, the title's own address, where a card names it nowhere else (Apple TV+'s Top 10): /au/show/slow-horses/umc...
+		/\/(?:movies?|films?|shows?|series|tv)\/([a-z0-9]+(?:-[a-z0-9]+)+)(?:[/?#]|$)/i.exec(href ?? "")?.[1],
 	]
-	for (const candidate of candidates) {
+	for (const candidate of explicit) {
+		const title = titleFromLabel(candidate, true)
+		if (title) return title
+	}
+	for (const candidate of others) {
 		const title = titleFromLabel(candidate)
 		if (title) return title
 	}

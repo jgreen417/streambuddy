@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { mediaTypeFromHref, titleFromLabel, yearFromHref } from "@/content-script/sites/beta"
+import { describe, expect, it, vi } from "vitest"
+import { hasArtwork, mediaTypeFromHref, titleFromLabel, yearFromHref } from "@/content-script/sites/beta"
 
 // labels as the beta sites write them (Mubi, Plex, Stan, Paramount+), cut down to the title TMDb is asked for
 describe("beta site card labels", () => {
@@ -37,6 +37,11 @@ describe("beta site card labels", () => {
 			expect(titleFromLabel(label)).toBeUndefined()
 	})
 
+	it("takes a genre as a title only when the site names it outright", () => {
+		expect(titleFromLabel("Watch War", true)?.title).toBe("War")
+		expect(titleFromLabel("Thriller")).toBeUndefined()
+	})
+
 	it("reads films and shows from the addresses sites use", () => {
 		expect(mediaTypeFromHref("/en/au/films/perfect-days")).toBe("movie")
 		expect(mediaTypeFromHref("https://watch.plex.tv/show/corner-gas")).toBe("tv")
@@ -45,4 +50,19 @@ describe("beta site card labels", () => {
 		expect(yearFromHref("/watch/blade-runner-2049")).toBeUndefined()
 		expect(yearFromHref("/watch/1917")).toBeUndefined()
 	})
+})
+
+// before the viewer turns the beta on, the page is only measured: no title, label or alt text is read
+it("decides whether to offer the beta without reading what the page says", () => {
+	document.body.innerHTML = Array.from(
+		{ length: 3 },
+		(_, i) => `<a href="/film/${i}" aria-label="Film ${i}"><img alt="Film ${i}"></a>`,
+	).join("")
+	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 160, 240))
+	const getAttribute = vi.spyOn(Element.prototype, "getAttribute")
+	const text = vi.spyOn(Node.prototype, "textContent", "get")
+	expect(hasArtwork(3)).toBe(true)
+	expect(getAttribute).not.toHaveBeenCalled()
+	expect(text).not.toHaveBeenCalled()
+	vi.restoreAllMocks()
 })
