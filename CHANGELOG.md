@@ -1,5 +1,16 @@
 # Changelog
 
+# streamBuddy 1.4.0
+
+Choose your scores, and see every one when you hover.
+
+- Pick the score on posters for films and for series separately: Letterboxd, IMDb, Rotten Tomatoes, Metacritic or TMDb. Films keep the Letterboxd average and series the IMDb rating unless you change them, and a tick under series uses Letterboxd for limited series.
+- Rotten Tomatoes is off until you switch it on, and only then asks your browser for access to that site. Metacritic's score comes with the IMDb lookup.
+- The poster badge is a softer capsule with a coloured dot, and search results sort by how each score compares on its own site.
+- The hover card shows every score side by side, the year and the genres, and opens out of the score pill over its own poster instead of beside it.
+- Episode scores match the new badge. On Netflix the score sits on the episode's title row, next to its length.
+- Beta: on Apple TV+, Paramount+, Hulu, Peacock, Stan, Binge, Mubi, the Criterion Channel and Plex, a small card offers to try ratings and speed control. It stays off until you turn it on for that site, and some posters may be missed.
+
 # streamBuddy 1.3.0
 
 A new look for the hover card, player and credits card.
