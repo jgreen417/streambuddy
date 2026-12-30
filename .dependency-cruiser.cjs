@@ -30,17 +30,18 @@ module.exports = {
 			name: "background-is-standalone",
 			severity: "error",
 			from: { path: "^src/background/" },
-			to: { path: "^src/(content-script|components|ui|playback|stores)/" },
+			// except the beta's entry script, which the background imports only for its built file name (?iife)
+			to: { path: "^src/(content-script|components|ui|playback|stores)/", pathNot: "^src/content-script/beta\\.ts$" },
 		},
 		{
 			name: "shared-code-not-into-sites",
 			comment: "only a service's own entry script may pick its site adapter; shared code receives it as a parameter",
 			severity: "error",
 			from: {
-				path: "^src/(content-script/(?!sites/|netflix\\.ts|amazon\\.ts|max\\.ts|disney\\.ts|crunchyroll\\.ts|tubi\\.ts)|playback/(?!sites/)|utils/)",
+				path: "^src/(content-script/(?!sites/|netflix\\.ts|amazon\\.ts|max\\.ts|disney\\.ts|crunchyroll\\.ts|tubi\\.ts|beta\\.ts)|playback/(?!sites/)|utils/)",
 			},
 			to: {
-				path: "^src/(playback/sites/(netflix|prime|max|disney|crunchyroll|tubi)|content-script/sites/(netflix|prime|max|disney|crunchyroll|tubi))\\.ts$",
+				path: "^src/(playback/sites/(netflix|prime|max|disney|crunchyroll|tubi|generic)|content-script/sites/(netflix|prime|max|disney|crunchyroll|tubi|beta))\\.ts$",
 			},
 		},
 		{
