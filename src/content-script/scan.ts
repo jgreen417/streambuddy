@@ -78,8 +78,12 @@ async function getMovieInfo(
 		return
 	}
 	if (info) setRatingOnCard(card, info, title)
-	// no match, or TMDb unreachable: try this card again in a while rather than on every tick
-	else checkedCards.mark(card, checkedKey(title), Date.now() + 30_000)
+	// no match, or TMDb unreachable: try this card again in a while rather than on every tick, and hand it back to
+	// the scan so a site that skips seen cards (the beta) gets to that retry
+	else {
+		checkedCards.mark(card, checkedKey(title), Date.now() + 30_000)
+		releaseCard(card)
+	}
 }
 
 const rowPresentation = new RowPresentation()
@@ -227,7 +231,7 @@ function useDBCache(entry: MovieInfo, title: string, card: HTMLElement, media_ty
 				vote_count,
 			)
 		else debugLog("update old rating:", title, ",Age:", getDiffInDays(entry.date, new Date()))
-		getMovieInfo(title, card, media_type)
+		getMovieInfo(title, card, media_type, site?.titleYear?.(card))
 	} else {
 		setRatingOnCard(card, entry, title)
 	}
