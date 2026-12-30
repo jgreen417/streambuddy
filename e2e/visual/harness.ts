@@ -16,7 +16,7 @@ const FIXTURES = path.join(HERE, "fixtures")
 
 // what a test can change before the page opens; settings are merged over the extension's defaults
 export type OpenOptions = {
-	settings?: { General?: Record<string, unknown>; Video?: Record<string, unknown> }
+	settings?: { General?: Record<string, unknown>; Video?: Record<string, unknown>; Beta?: Record<string, unknown> }
 	// signed in to Letterboxd as PROFILE (your ratings, watchlist, the credits prompt); on by default
 	signedIn?: boolean
 	// with signedIn, a TMDb key but no Letterboxd username linked
@@ -41,6 +41,8 @@ const PAGES: { host: RegExp; path: RegExp; file: string }[] = [
 	{ host: /netflix\.com$/, path: /^\//, file: "netflix.html" },
 	{ host: /primevideo\.com$/, path: /^\//, file: "prime.html" },
 	{ host: /max\.com$/, path: /^\//, file: "max.html" },
+	// a beta site (any of them would do)
+	{ host: /mubi\.com$/, path: /^\//, file: "beta.html" },
 ]
 
 // Netflix's pathEvaluator: which series each episode card belongs to (80003 has none, so stays unrated)

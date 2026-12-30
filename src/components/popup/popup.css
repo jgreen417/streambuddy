@@ -703,6 +703,59 @@ body {
 	outline: 2px solid var(--sb-focus);
 	outline-offset: 2px;
 }
+/* the beta on a site streamBuddy doesn't cover: what it is, and turning it on or off */
+.sb-beta {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--sb-space-md);
+}
+.sb-beta:hover {
+	background: var(--sb-accent-wash);
+}
+.sb-beta-tag {
+	display: inline-block;
+	margin-left: var(--sb-space-xs);
+	padding: 1px 6px;
+	border: 1px solid var(--sb-accent-line);
+	border-radius: 999px;
+	color: var(--sb-accent);
+	font-size: 10px;
+	font-style: normal;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	vertical-align: 1px;
+}
+.sb-setup-banner > span.sb-beta-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--sb-space-lg);
+	margin-left: 0;
+	font-size: 12px;
+}
+.sb-beta-actions a,
+.sb-beta-actions button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--sb-text-muted);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+.sb-beta-actions :is(a, button):hover {
+	color: var(--sb-text);
+}
+.sb-beta-actions button.is-primary {
+	padding: var(--sb-space-xs) var(--sb-space-md);
+	border-radius: var(--sb-radius-md);
+	background: var(--sb-accent);
+	color: var(--sb-text-on-accent);
+}
+.sb-beta-actions button.is-primary:hover {
+	color: var(--sb-text-on-accent);
+	filter: brightness(1.08);
+}
 /* after an update, or asking for a rating: open it, or dismiss */
 .sb-whats-new {
 	padding: 0;

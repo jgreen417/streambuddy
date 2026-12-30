@@ -29,6 +29,12 @@ export type settingsType = {
 	Disney: ServicePlayback
 	Crunchyroll: ServicePlayback
 	Tubi: ServicePlayback
+	// the beta sites share one set: only speedControl and showRating do anything there
+	Beta: ServicePlayback & {
+		// the BETA_SITES names the viewer turned the beta on for, and those they said "No thanks" to
+		on: string[]
+		dismissed: string[]
+	}
 	Video: {
 		dimLowRatings: boolean
 	}
@@ -92,6 +98,7 @@ export const defaultSettings: settingsType = {
 	Disney: { ...playbackDefaults },
 	Crunchyroll: { ...playbackDefaults },
 	Tubi: { ...playbackDefaults },
+	Beta: { ...playbackDefaults, on: [], dismissed: [] },
 	Video: {
 		dimLowRatings: false,
 	},

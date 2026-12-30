@@ -2,7 +2,7 @@
 // and hides cards per the row settings and re-sorts search results by rating.
 import { watch } from "vue"
 import { debugLog } from "@/utils/log"
-import { CheckedCards } from "@/utils/tmdb"
+import { CheckedCards, sameTitle } from "@/utils/tmdb"
 import { RowPresentation, isBelowRatingCutoff } from "@/utils/row-presentation"
 import { SearchRatingSort } from "@/utils/page-features"
 import { badgeLook } from "@/utils/page-feature-styles"
@@ -78,8 +78,12 @@ async function getMovieInfo(
 		return
 	}
 	if (info) setRatingOnCard(card, info, title)
-	// no match, or TMDb unreachable: try this card again in a while rather than on every tick
-	else checkedCards.mark(card, checkedKey(title), Date.now() + 30_000)
+	// no match, or TMDb unreachable: try this card again in a while rather than on every tick, and hand it back to
+	// the scan so a site that skips seen cards (the beta) gets to that retry
+	else {
+		checkedCards.mark(card, checkedKey(title), Date.now() + 30_000)
+		releaseCard(card)
+	}
 }
 
 const rowPresentation = new RowPresentation()
@@ -227,7 +231,7 @@ function useDBCache(entry: MovieInfo, title: string, card: HTMLElement, media_ty
 				vote_count,
 			)
 		else debugLog("update old rating:", title, ",Age:", getDiffInDays(entry.date, new Date()))
-		getMovieInfo(title, card, media_type)
+		getMovieInfo(title, card, media_type, site?.titleYear?.(card))
 	} else {
 		setRatingOnCard(card, entry, title)
 	}
@@ -282,25 +286,41 @@ async function addRating() {
 					? entry.id === override.id && entry.media_type === override.media_type
 					: !media_type || entry.media_type == media_type) &&
 				// a Letterboxd/IMDb rating counts even when TMDb has no votes; unrated titles are retried after a week
-				(entry.rating || entry.score || getDiffInDays(entry.date, new Date()) <= 7)
+				(entry.rating || entry.score || getDiffInDays(entry.date, new Date()) <= 7) &&
+				// a remake sharing the title: look up the card's own year rather than reuse the other one
+				(override || sameYear(card, entry))
 			) {
 				useDBCache(entry, title, card, media_type)
 			}
 			// if element is not visible skip it
 			else if (!isElementVisible(card)) marker?.classList.remove("sb-seen")
 			else {
-				getMovieInfo(title, card, media_type)
+				getMovieInfo(title, card, media_type, site.titleYear?.(card))
 				updateDBCache = true
 			}
 		}
 	}
 	if (updateDBCache) scheduleCacheSave()
 }
+// a card that names its year (the beta's) and a match from years apart are different titles; a year or two off is
+// the same title released at different times in different places
+function sameYear(card: HTMLElement, data: MovieInfo) {
+	const cardYear = Number(site?.titleYear?.(card))
+	const year = Number(data.release_date?.slice(0, 4))
+	return !cardYear || !year || Math.abs(cardYear - year) <= 2
+}
 async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string) {
 	if (!card.isConnected || !site) return
 	// a lookup that finishes after ratings were switched off; released so switching back on rates the card
 	if (!ratingsEnabled() || site.cleanTitle(card, card.dataset.cardTitle ? 0 : 1) !== title) {
 		releaseCard(card)
+		return
+	}
+	// a near miss on a site whose labels can be anything is more likely another title than this one; a title the
+	// viewer corrected is theirs to vouch for
+	if (site.exactTitles && !overrideFor(title) && (!sameTitle(data.title, title) || !sameYear(card, data))) {
+		debugLog("not the card's title:", title, data.title)
+		checkedCards.mark(card, checkedKey(title), Number.POSITIVE_INFINITY)
 		return
 	}
 	// a card picked up again while its lookup was in flight waits on the same lookup; draw its badge only once

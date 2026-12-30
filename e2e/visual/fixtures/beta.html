@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Beta site</title>
+		<!--
+  A streaming site streamBuddy has no adapter for, served at a beta site's address. Its cards are written the ways
+  the beta has met on real sites: an empty link laid over the artwork beside it (Mubi), a link wrapping a poster
+  whose alt gives the year (Plex), a named poster that isn't a link (sign-up pages), and a review card naming a
+  film in a sentence, which must stay without a badge. The hero is wider than any card and gets nothing.
+  data-sb-art marks the artwork that should carry a badge (the test's own marker).
+-->
+		<style>
+			body {
+				margin: 0;
+				background: #101010;
+				color: #eee;
+				font:
+					14px/1.3 Arial,
+					"Liberation Sans",
+					sans-serif;
+			}
+			header {
+				padding: 16px 40px;
+			}
+			.hero {
+				display: block;
+				width: 100%;
+				height: 360px;
+				object-fit: cover;
+			}
+			section {
+				padding: 0 40px;
+				margin: 24px 0;
+			}
+			h2 {
+				font-size: 18px;
+				margin: 0 0 10px;
+			}
+			.row {
+				display: flex;
+				gap: 12px;
+			}
+			.overlay {
+				position: relative;
+				flex: 0 0 300px;
+			}
+			.overlay img {
+				display: block;
+				width: 300px;
+				height: 169px;
+			}
+			.overlay .cover {
+				position: absolute;
+				inset: 0;
+			}
+			.overlay h3 {
+				margin: 6px 0 0;
+				font-size: 13px;
+				text-transform: uppercase;
+			}
+			.poster img,
+			.still img {
+				display: block;
+				width: 160px;
+				height: 240px;
+			}
+			.poster {
+				color: inherit;
+				text-decoration: none;
+			}
+			.review {
+				display: flex;
+				gap: 10px;
+				width: 420px;
+				color: inherit;
+				text-decoration: none;
+			}
+			.review img {
+				width: 100px;
+				height: 150px;
+			}
+		</style>
+	</head>
+	<body>
+		<header><nav><a href="/">Home</a></nav></header>
+		<img
+			class="hero"
+			alt="Featured"
+			src="https://art.test/art/hero.svg?w=1440&amp;h=360&amp;hue=200"
+		/>
+		<section>
+			<h2>Films</h2>
+			<div class="row">
+				<div class="overlay">
+					<img
+						data-sb-art
+						alt="Past Lives"
+						src="https://art.test/art/pl.svg?w=300&amp;h=169&amp;hue=30"
+					/>
+					<h3>Past Lives</h3>
+					<a
+						class="cover"
+						href="/films/past-lives"
+					></a>
+				</div>
+				<div class="overlay">
+					<img
+						data-sb-art
+						alt="2023"
+						src="https://art.test/art/sb.svg?w=300&amp;h=169&amp;hue=300"
+					/>
+					<h3><span>Watch</span><span>Saltburn</span></h3>
+					<a
+						class="cover"
+						href="/films/saltburn"
+					></a>
+				</div>
+				<div class="overlay">
+					<img
+						data-sb-art
+						alt="Oppenheimer"
+						src="https://art.test/art/op.svg?w=300&amp;h=169&amp;hue=20"
+					/>
+					<h3>Oppenheimer</h3>
+					<a
+						class="cover"
+						href="/films/oppenheimer"
+					></a>
+				</div>
+			</div>
+		</section>
+		<section>
+			<h2>Free to watch</h2>
+			<div class="row">
+				<a
+					class="poster"
+					href="/movie/the-holdovers"
+				>
+					<img
+						data-sb-art
+						alt="The Holdovers (2023)"
+						src="https://art.test/art/ho.svg?w=160&amp;h=240&amp;hue=60"
+					/>
+				</a>
+				<a
+					class="poster"
+					href="/show/the-boys"
+				>
+					<img
+						data-sb-art
+						alt="The Boys poster"
+						src="https://art.test/art/tb.svg?w=160&amp;h=240&amp;hue=0"
+					/>
+				</a>
+				<div class="still">
+					<img
+						data-sb-art
+						alt="Barbie"
+						src="https://art.test/art/ba.svg?w=160&amp;h=240&amp;hue=330"
+					/>
+				</div>
+				<!-- artwork that gets its name only after the first scan -->
+				<a
+					class="poster"
+					href="/movie/aftersun"
+				>
+					<img
+						id="late"
+						data-sb-art
+						alt=""
+						src="https://art.test/art/af.svg?w=160&amp;h=240&amp;hue=200"
+					/>
+				</a>
+			</div>
+		</section>
+		<section>
+			<h2>Reviews</h2>
+			<a
+				class="review"
+				href="/review/1"
+			>
+				<img
+					alt="Review of Oppenheimer by sam"
+					src="https://art.test/art/rv.svg?w=100&amp;h=150&amp;hue=20"
+				/>
+				<span>Is this the film of the decade?</span>
+			</a>
+		</section>
+		<script>
+			// once the first badges are drawn, so the first scan has already passed it by
+			const named = setInterval(() => {
+				if (!document.querySelector(".sb-card-rating")) return
+				clearInterval(named)
+				document.getElementById("late").setAttribute("alt", "Aftersun")
+			}, 100)
+		</script>
+	</body>
+</html>

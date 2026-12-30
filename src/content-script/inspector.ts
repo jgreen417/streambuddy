@@ -28,7 +28,7 @@ const KIND_LABEL: Record<ProviderKind, string> = {
 // TMDb names, so the service the viewer is already on is not repeated as an "also on" row
 // TMDb lists plan and store variants ("Netflix Standard with Ads", "Amazon Video") as their own providers; an
 // "… Amazon Channel" or "… Apple TV Channel" is a paid add-on of its own, so it keeps its own row
-const SERVICE_PROVIDER: Record<StreamingService, RegExp> = {
+const SERVICE_PROVIDER: Record<Exclude<StreamingService, "Beta">, RegExp> = {
 	Netflix: /^Netflix\b/i,
 	Amazon: /^(Amazon )?Prime Video\b|^Amazon Video$/i,
 	HBO: /^(HBO )?Max\b/i,
@@ -181,6 +181,37 @@ function scoreStrip(data: MovieInfo, scores?: AllScores) {
 	return strip
 }
 
+// TMDb's genre ids, films' and shows' together; search results carry the ids, so the names need no request
+const GENRES: Record<number, string> = {
+	12: "Adventure",
+	14: "Fantasy",
+	16: "Animation",
+	18: "Drama",
+	27: "Horror",
+	28: "Action",
+	35: "Comedy",
+	36: "History",
+	37: "Western",
+	53: "Thriller",
+	80: "Crime",
+	99: "Documentary",
+	878: "Science Fiction",
+	9648: "Mystery",
+	10402: "Music",
+	10749: "Romance",
+	10751: "Family",
+	10752: "War",
+	10759: "Action & Adventure",
+	10762: "Kids",
+	10763: "News",
+	10764: "Reality",
+	10765: "Sci-Fi & Fantasy",
+	10766: "Soap",
+	10767: "Talk",
+	10768: "War & Politics",
+	10770: "TV Movie",
+}
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
 	const node = document.createElement(tag)
 	if (className) node.className = className
@@ -299,9 +330,8 @@ export function renderInspector(
 	root.append(head(fix))
 
 	root.append(el("h2", "title", data.title))
-	const year = data.release_date?.slice(0, 4)
-	const type = data.media_type === "tv" ? "Series" : data.media_type === "movie" ? "Film" : ""
-	root.append(el("div", "meta", [year, type].filter(Boolean).join(" · ")))
+	const genres = (data.genres ?? []).map((id) => GENRES[id]).filter(Boolean)
+	root.append(el("div", "meta", [data.release_date?.slice(0, 4), genres.join(", ")].filter(Boolean).join(" · ")))
 
 	const score = el("div", "score")
 	// one chip per score, so the chips share a right edge

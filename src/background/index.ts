@@ -135,17 +135,24 @@ onMessage("imdbScores", async (message) => {
 		return lookupFailed(error)
 	}
 })
-// asked only when the setting is on and the browser has granted the site, so turning it off stops every request
+// asked only when the setting is on and the browser has granted the site, so turning it off stops every request,
+// checked once a slot is free, as a lookup can wait behind others while the setting is switched off (or synced off)
+async function rottenTomatoesBlocked() {
+	const { settings } = await browser.storage.sync.get("settings")
+	const enabled = (settings as { General?: { rottenTomatoes?: boolean } } | undefined)?.General?.rottenTomatoes
+	if (!enabled) return null
+	// switched on in a browser that synced the setting but never granted the site: a gap, not "no score",
+	// so the fill-in isn't cached and the Tomatometer appears once access is allowed
+	if (!(await browser.permissions.contains({ origins: [ROTTEN_TOMATOES_ORIGIN] }))) return { error: "no-permission" }
+	return undefined
+}
 onMessage("rottenTomatoes", async (message) => {
 	try {
-		const { settings } = await browser.storage.sync.get("settings")
-		const enabled = (settings as { General?: { rottenTomatoes?: boolean } } | undefined)?.General?.rottenTomatoes
-		if (!enabled) return null
-		// switched on in a browser that synced the setting but never granted the site: a gap, not "no score",
-		// so the fill-in isn't cached and the Tomatometer appears once access is allowed
-		if (!(await browser.permissions.contains({ origins: [ROTTEN_TOMATOES_ORIGIN] }))) return { error: "no-permission" }
 		const { title, year, mediaType } = message.data
-		return await withRottenTomatoesSlot(() => fetchRottenTomatoes(title, year, mediaType))
+		return await withRottenTomatoesSlot(async () => {
+			const blocked = await rottenTomatoesBlocked()
+			return blocked === undefined ? fetchRottenTomatoes(title, year, mediaType) : blocked
+		})
 	} catch (error) {
 		return lookupFailed(error)
 	}
