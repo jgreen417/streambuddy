@@ -12,7 +12,14 @@ import {
 	parseRottenTomatoesSearch,
 	TransientLookupError,
 } from "../../utils/ratings"
-import { getScoreColor, isFallback, ratingSourcesKey, SCORE_COLORS, scoreOrder } from "../../utils/rating-sources"
+import {
+	getScoreColor,
+	hasScore,
+	isFallback,
+	ratingSourcesKey,
+	SCORE_COLORS,
+	scoreOrder,
+} from "../../utils/rating-sources"
 
 const wrap = (json: string) => `<html><head><script type="application/ld+json">
 /* <![CDATA[ */
@@ -203,6 +210,14 @@ describe("Rotten Tomatoes search", () => {
 			url: "https://www.rottentomatoes.com/m/past_lives",
 		})
 		expect(parseRottenTomatoesSearch(page, "Past Lives", 2010, "movie")).toBeNull()
+	})
+
+	it("keeps a 0% Tomatometer as a real score", () => {
+		const zero = page.replace('tomatometer-score="95"', 'tomatometer-score="0"')
+		const rating = parseRottenTomatoesSearch(zero, "Past Lives", 2023, "movie")!
+		expect(rating.rating).toBe(0)
+		expect(hasScore("rottentomatoes", rating.rating)).toBe(true)
+		expect(hasScore("letterboxd", 0)).toBe(false)
 	})
 
 	it("reads series rows, which spell their attributes without hyphens", () => {

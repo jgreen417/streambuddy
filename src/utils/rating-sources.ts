@@ -121,6 +121,9 @@ export function isFallback(sources: RatingSources, mediaType: string, source: Ra
 	const chosen = mediaType === "tv" ? series : film
 	return source !== chosen && !(mediaType === "tv" && miniseries && source === "letterboxd")
 }
+// 0 means "not rated yet" on Letterboxd, IMDb and TMDb, but a 0% Tomatometer or a Metascore of 0 is a real score
+export const hasScore = (source: RatingSource, rating: number | null | undefined): rating is number =>
+	rating != null && (rating > 0 || RATING_SOURCES[source].max === 100)
 // whether films can get a Letterboxd score at all, so the friends settings know if they apply
 export const letterboxdInUse = (sources: RatingSources) =>
 	scoreOrder(sources, "movie").includes("letterboxd") || scoreOrder(sources, "tv", true).includes("letterboxd")

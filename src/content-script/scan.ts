@@ -23,6 +23,7 @@ import { getPersonalStatus, loggedRating } from "./profile"
 import { overrideFor } from "./overrides"
 import { settings } from "@/stores/settings"
 import { ratingSources } from "./settings"
+import { hasScore } from "@/utils/rating-sources"
 import type { RatingsSite } from "./sites/types"
 import { queueSeenTitle } from "./watch-stats"
 
@@ -305,7 +306,7 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 	// a card picked up again while its lookup was in flight waits on the same lookup; draw its badge only once
 	if (rowCardTitles.get(card) === title && rowCardDecorations.get(card)?.[0]?.isConnected) return
 	// nothing to say about this title: show nothing rather than a "?" or a meaningless 0.0
-	const hasRating = (data.source !== "tmdb" && !!data.rating) || data.score > 0
+	const hasRating = (data.source !== "tmdb" && hasScore(data.source, data.rating)) || data.score > 0
 	if (!hasRating) {
 		debugLog("no score found:", title, data, card)
 		// Prime's card selectors can't skip cards already seen, so remember it. A cached unrated title is looked up
@@ -323,7 +324,7 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 		service: site.service,
 		cardTitle: title,
 	})
-	if (data.source !== "tmdb" && data.rating) {
+	if (data.source !== "tmdb" && hasScore(data.source, data.rating)) {
 		queueSeenTitle(
 			{
 				title: data.title || title,

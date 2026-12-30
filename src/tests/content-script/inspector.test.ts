@@ -32,6 +32,11 @@ const layout = () =>
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 afterEach(() => vi.restoreAllMocks())
 
+// the other sites' scores have their own lookups; these tests script the providers' replies alone
+vi.mock("../../utils/lookup", async (original) => ({
+	...(await original<typeof import("../../utils/lookup")>()),
+	getAllScores: vi.fn(async () => ({})),
+}))
 vi.mock("../../content-script/profile", async (original) => ({
 	...(await original<typeof import("../../content-script/profile")>()),
 	letterboxdUsername: () => "buddy",

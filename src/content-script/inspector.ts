@@ -4,12 +4,13 @@ import { sendMessage } from "webext-bridge/content-script"
 import { searchOn, streamingServices, type StreamingService } from "@/constants/streamingServices"
 import { color, cssDeclarations, friendColors } from "@/design/tokens"
 import { installPageFont } from "@/utils/page-feature-styles"
-import { RATING_SOURCES, formatScore, getScoreColor } from "@/utils/rating-sources"
+import { RATING_SOURCES, formatScore, getScoreColor, hasScore } from "@/utils/rating-sources"
 import { getAllScores, type AllScores } from "@/utils/lookup"
 import type { ExternalRating, RatingSource } from "@/utils/ratings"
 import { getLetterboxdSlug } from "@/utils/ratings"
 import { deleteCached, type MovieInfo } from "./cache"
 import { saveOverride } from "./overrides"
+import { ratingSources } from "./settings"
 import { letterboxdUsername, type PersonalStatus } from "./profile"
 
 export type ProviderKind = "flatrate" | "free" | "ads" | "rent" | "buy"
@@ -109,9 +110,9 @@ function loadProviders(data: MovieInfo): Promise<Availability | null> {
 	return pending
 }
 
-// every other site's score for this title, asked for the first time its card opens
+// every other site's score for this title, asked for the first time its card opens under the current settings
 function loadScores(data: MovieInfo): Promise<AllScores> {
-	const key = `${data.media_type}|${data.id}`
+	const key = `${data.media_type}|${data.id}|${ratingSources()}`
 	let pending = scoreCache.get(key)
 	if (!pending) {
 		pending = getAllScores(
@@ -123,7 +124,13 @@ function loadScores(data: MovieInfo): Promise<AllScores> {
 				year: Number(data.release_date?.slice(0, 4)) || null,
 			},
 			data.source,
-		).catch(() => ({}))
+		)
+			.catch((): AllScores => ({}))
+			.then((scores) => {
+				// nothing came back, perhaps for a moment: ask again next time the card opens
+				if (!Object.keys(scores).length) scoreCache.delete(key)
+				return scores
+			})
 		scoreCache.set(key, pending)
 	}
 	return pending
@@ -287,13 +294,14 @@ export function renderInspector(
 	const strip = el("div", "scores")
 	const cell = (source: RatingSource, value: number | undefined, votes: number, lead: boolean) => {
 		const item = el("div", "cell")
-		const number = el("div", "value", value ? formatScore(source, value).replace("%", "") : "—")
-		if (value && SCORE_UNIT[source]) number.append(el("small", "", SCORE_UNIT[source]))
-		if (lead && value)
+		const known = hasScore(source, value)
+		const number = el("div", "value", known ? formatScore(source, value).replace("%", "") : "—")
+		if (known && SCORE_UNIT[source]) number.append(el("small", "", SCORE_UNIT[source]))
+		if (lead && known)
 			number.style.color = votes < 50 && source === "tmdb" ? color.badgeUnrated : getScoreColor(source, value)
 		item.append(number, el("div", "caption", SCORE_CAPTION[source]))
 		const noun = source === "letterboxd" || source === "imdb" || source === "tmdb" ? "ratings" : "reviews"
-		item.title = value
+		item.title = known
 			? `${RATING_SOURCES[source].scoreLabel} ${formatScore(source, value)}${votes ? ` · ${count(votes)} ${noun}` : ""}`
 			: `No ${RATING_SOURCES[source].name} score yet`
 		return item
@@ -865,11 +873,11 @@ export function attachInspector(
 		document.addEventListener("focusin", leave, true)
 		paint()
 		document.body.append(host)
-		if (!scores)
-			void loadScores(data).then((next) => {
-				scores = next
-				if (host && !fixView && Object.keys(next).length) paint()
-			})
+		void loadScores(data).then((next) => {
+			if (next === scores) return
+			scores = next
+			if (host && !fixView && Object.keys(next).length) paint()
+		})
 		badge.setAttribute("aria-expanded", "true")
 		const title = badge.getAttribute("title")
 		if (title) {

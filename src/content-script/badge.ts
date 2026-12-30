@@ -8,6 +8,7 @@ import {
 	getRatingPercentile,
 	getScoreBand,
 	getScoreColor,
+	hasScore,
 	normalizeScore,
 } from "@/utils/rating-sources"
 import type { MovieInfo } from "./cache"
@@ -23,7 +24,8 @@ function getTmdbColor(rating: number, lowVoteCount: boolean) {
 }
 // the sites dim by colour band (the cut-off is picked in the popup); TMDb keeps the old threshold
 export function isDimmed(data: MovieInfo, lowVoteCount: boolean, dimBelowBand: number) {
-	if (data.source !== "tmdb" && data.rating) return getScoreBand(data.source, data.rating) < dimBelowBand
+	if (data.source !== "tmdb" && hasScore(data.source, data.rating))
+		return getScoreBand(data.source, data.rating) < dimBelowBand
 	return !lowVoteCount && (!data.score || data.score <= TMDB_LOW_RATING)
 }
 function getTMDBUrl(id: string | number, media_type: string) {
@@ -31,12 +33,12 @@ function getTMDBUrl(id: string | number, media_type: string) {
 }
 // on a 0-10 scale so the dim-low-ratings thresholds work for every source
 export function getNormalizedScore(data: MovieInfo) {
-	if (data.source !== "tmdb" && data.rating) return normalizeScore(data.source, data.rating)
+	if (data.source !== "tmdb" && hasScore(data.source, data.rating)) return normalizeScore(data.source, data.rating)
 	return data.score
 }
 // a rough rank among popular streaming titles, 0-100, so scores from different sites sort fairly together
 export function getRatingRank(data: MovieInfo) {
-	if (data.source !== "tmdb" && data.rating) return getRatingPercentile(data.source, data.rating)
+	if (data.source !== "tmdb" && hasScore(data.source, data.rating)) return getRatingPercentile(data.source, data.rating)
 	return data.score && data.vote_count >= 50 ? getRatingPercentile("tmdb", data.score) : 0
 }
 export function getRatingVoteCount(data: MovieInfo) {
@@ -156,7 +158,7 @@ function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["Gen
 	const rating = (rated ? data.rating : data.score) ?? 0
 	const band = rated ? getScoreColor(data.source, rating) : getTmdbColor(getNormalizedScore(data), votes < 50)
 	const descriptor = RATING_SOURCES[data.source]
-	const value = rating ? formatScore(data.source, rating) : ""
+	const value = hasScore(data.source, rating) ? formatScore(data.source, rating) : ""
 	const scale = descriptor.max === 100 ? (data.source === "rottentomatoes" ? "" : "/100") : `/${descriptor.max}`
 	if (rated) {
 		const count = votes

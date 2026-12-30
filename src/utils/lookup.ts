@@ -5,7 +5,7 @@ import { sendMessage } from "webext-bridge/content-script"
 import { logLookupFailure } from "./log"
 import { pickBestMatch } from "./tmdb"
 import { isLastEpisode, type PlayingEpisode } from "./series-finale"
-import { scoreOrder, isFallback, type RatingSources } from "./rating-sources"
+import { hasScore, isFallback, scoreOrder, type RatingSources } from "./rating-sources"
 import type { ExternalRating, ImdbEpisodeRating, ImdbScores, LetterboxdFilm } from "./ratings"
 import type { LookupError } from "./messages"
 
@@ -143,7 +143,7 @@ export async function getExternalRating(
 		for (const source of scoreOrder(sources, mediaType, !!found?.miniseries)) {
 			const rating = await scoreFrom(source, ref, ids, imdb, friends)
 			if (isLookupError(rating)) transient = true
-			else if (rating?.rating) {
+			else if (rating && hasScore(source, rating.rating)) {
 				const partial = source === "letterboxd" && !!(rating as LetterboxdFilm).friends_unavailable
 				return { rating, fallback: isFallback(sources, mediaType, source), transient: transient || partial }
 			}
@@ -180,7 +180,7 @@ export async function getAllScores(ref: TitleRef, known: ExternalRating["source"
 		rt,
 		imdb && !isLookupError(imdb) ? imdb.metacritic : null,
 	])
-		if (rating && !isLookupError(rating) && rating.rating) scores[rating.source] = rating
+		if (rating && !isLookupError(rating) && hasScore(rating.source, rating.rating)) scores[rating.source] = rating
 	return scores
 }
 
