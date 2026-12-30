@@ -212,11 +212,15 @@ function alignWithDuration(chip: HTMLElement, target: HTMLElement) {
 	const card = target.getBoundingClientRect()
 	if (!duration?.width || !target.offsetWidth) {
 		chip.classList.remove("sb-episode-inline")
+		target.style.removeProperty("--sb-episode-room")
 		chip.style.removeProperty("right")
 		chip.style.removeProperty("top")
 		return
 	}
 	chip.classList.add("sb-episode-inline")
+	// room kept in the title row, so a long episode title wraps before the score rather than under it
+	const room = `${chip.offsetWidth + 2 * DURATION_GAP_PX}px`
+	if (target.style.getPropertyValue("--sb-episode-room") !== room) target.style.setProperty("--sb-episode-room", room)
 	const scale = card.width / target.offsetWidth
 	const border = target.offsetWidth - target.clientWidth - target.clientLeft
 	const right = `${(card.right - duration.left) / scale - border + DURATION_GAP_PX}px`

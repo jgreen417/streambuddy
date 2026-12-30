@@ -134,11 +134,16 @@ test("card inspector", async ({ open }) => {
 	await expect(inspector).toHaveCount(0)
 })
 
-// the score sits on the title row just left of the episode's length, whatever that length's width, at any width
+// the score sits on the title row just left of the episode's length, whatever that length's width, at any width, and a
+// long episode title wraps before it rather than running under it
 for (const width of [900, 1440, 3440]) {
 	test(`episode scores sit beside the duration at ${width}px`, async ({ open }) => {
 		const page = await open("https://www.netflix.com/title/80057281", { viewport: { width, height: 1000 } })
 		await expect(page.locator(".sb-episode-rating")).toHaveCount(3, { timeout: 15_000 })
+		const title = page.locator('[data-uia="titleCard--container"] .titleCard-title > span:first-child').first()
+		await title.evaluate((el) => {
+			el.textContent = "Chapter One: The Vanishing of Will Byers and a Very Long Night in Hawkins, Indiana, in 1983"
+		})
 		// the chips settle on the next tick once the page font has loaded and widened them
 		await expect(async () => {
 			for (const chip of await page.locator(".sb-episode-rating").all()) {
@@ -150,6 +155,9 @@ for (const width of [900, 1440, 3440]) {
 				expect(Math.abs(box.x + box.width + 14 - duration.x)).toBeLessThanOrEqual(1)
 				expect(Math.abs(box.y + box.height / 2 - (duration.y + duration.height / 2))).toBeLessThanOrEqual(1)
 			}
+			const titleBox = (await title.boundingBox())!
+			const first = (await page.locator(".sb-episode-rating").first().boundingBox())!
+			expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(first.x)
 		}).toPass()
 	})
 }

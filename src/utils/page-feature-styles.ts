@@ -28,7 +28,7 @@ export function installPageFeatureStyle() {
  .sb-feature-button { display:inline-flex; align-items:center; justify-content:center; min-height:40px; box-sizing:border-box; cursor:pointer; padding:8px 12px; background:var(--sb-button); color:var(--sb-text); border:1px solid var(--sb-line-control); border-radius:var(--sb-radius-md); font:500 13px/1.4 var(--sb-font-system); }
  .sb-feature-button:hover:not(:disabled) { background:var(--sb-button-hover); } .sb-feature-button:disabled { cursor:default; opacity:.65; }
  .sb-hide-title:focus-visible,.sb-card-rating:focus-visible,.sb-feature-button:focus-visible,.sb-episode-rating:focus-visible,.sb-review a:focus-visible,.sb-review button:focus-visible { outline:2px solid var(--sb-focus); outline-offset:3px; }
- .sb-episode-host { position:relative !important; }
+ .sb-episode-host { position:relative !important; } .sb-episode-host .titleCard-duration { padding-left:var(--sb-episode-room,0); }
  /* the card badge on an episode thumbnail: the same smoked capsule, a dot in the score's colour band and a faint wash
     of it (set by page-features.ts); the season's best episode has a star in place of the dot. Beside Netflix's episode
     length it is plain text instead, as the length is. */
