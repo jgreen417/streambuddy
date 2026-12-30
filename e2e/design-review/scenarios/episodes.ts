@@ -1,5 +1,5 @@
-// Episode scenarios: the IMDb rating chips beside each episode on Netflix's title page. The chips are positioned
-// opposite the episode's duration, so they must line up with it at every window width, mark the season's best
+// Episode scenarios: the IMDb rating chips beside each episode on Netflix's title page. Each chip sits on the title
+// row just left of the episode's duration, so it must line up with it at every window width, mark the season's best
 // episode once, and leave an episode IMDb has no rating for unpilled.
 import type { Page } from "@playwright/test"
 import type { BehaviourResult, CaptureTarget, ScenarioDefinition, ViewportName } from "../model"
@@ -17,7 +17,7 @@ const DEPENDENCIES = [
 	"src/content-script/sites/netflix.ts",
 ]
 
-/** The visual-suite rule for the chips: each one ends where its episode's duration ends, inside the card. */
+/** The visual-suite rule for the chips: each one ends 14px left of its episode's duration, centred on its line. */
 function chipsLineUp(): boolean {
 	const chips = Array.from(document.querySelectorAll<HTMLElement>(".sb-episode-rating"))
 	if (chips.length !== 3) return false
@@ -28,7 +28,11 @@ function chipsLineUp(): boolean {
 		const cardBox = card.getBoundingClientRect()
 		const durationBox = duration.getBoundingClientRect()
 		const box = chip.getBoundingClientRect()
-		return box.right <= cardBox.right + 0.5 && Math.abs(box.right - durationBox.right) <= 1
+		return (
+			box.left >= cardBox.left - 0.5 &&
+			Math.abs(box.right + 14 - durationBox.left) <= 1 &&
+			Math.abs(box.top + box.height / 2 - (durationBox.top + durationBox.height / 2)) <= 1
+		)
 	})
 }
 
@@ -47,10 +51,12 @@ function chipAlignmentProblems(): string[] {
 		const box = chip.getBoundingClientRect()
 		if (box.right > cardBox.right + 0.5) problems.push(`${label}: chip ends past its episode card`)
 		if (box.left < cardBox.left - 0.5) problems.push(`${label}: chip starts past its episode card's left edge`)
-		if (Math.abs(box.right - durationBox.right) > 1)
+		if (Math.abs(box.right + 14 - durationBox.left) > 1)
 			problems.push(
-				`${label}: chip right edge ${box.right.toFixed(1)} is off the duration's ${durationBox.right.toFixed(1)}`,
+				`${label}: chip right edge ${box.right.toFixed(1)} is not 14px left of the duration's ${durationBox.left.toFixed(1)}`,
 			)
+		if (Math.abs(box.top + box.height / 2 - (durationBox.top + durationBox.height / 2)) > 1)
+			problems.push(`${label}: chip is not centred on the duration's line`)
 	}
 	return problems
 }
