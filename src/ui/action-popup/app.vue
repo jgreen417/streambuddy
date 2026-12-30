@@ -12,6 +12,7 @@ import {
 	type StreamingService,
 } from "@/constants/streamingServices"
 import { useAccount } from "@/components/popup/useAccount"
+import { settings } from "@/stores/settings"
 import { BUG_REPORT_URL, REQUEST_URL } from "@/constants/links"
 import { releaseSummary } from "@/utils/changelog"
 import { POPUP_ASK_DAYS, loadRateAsk, reviewsUrl, saveRateAsk, storeName } from "@/utils/rate-ask"
@@ -25,9 +26,8 @@ const tab = ref<"settings" | "stats">("settings")
 const { needsSetup, ratingsPaused } = useAccount()
 const current = ref<(typeof SITES)[number] | null>(null)
 const unsupported = ref<BetaSite | null>(null)
-// whether the beta runs on the unsupported site the tab is on: it does once that site is granted to streamBuddy
-const betaOn = ref(false)
-let tabId: number | undefined
+// whether the beta runs on the unsupported site the tab is on
+const betaOn = computed(() => !!unsupported.value && settings.value.Beta.on.includes(unsupported.value.name))
 // which service the Settings tab edits: the tab's own service when it's on one, picked in the header
 const scope = ref<StreamingService | "">("")
 // the activeTab permission lets us read the URL of the tab the popup was opened on
@@ -35,24 +35,17 @@ browser.tabs.query({ active: true, currentWindow: true }).then(([activeTab]) => 
 	const hostname = activeTab?.url ? new URL(activeTab.url).hostname : ""
 	current.value = SITES.find(({ service }) => service === serviceForHost(hostname)) ?? null
 	scope.value = current.value?.service ?? ""
-	tabId = activeTab?.id
 	unsupported.value = betaSiteForHost(hostname) ?? null
-	if (unsupported.value)
-		browser.permissions
-			.contains({ origins: [...unsupported.value.matches] })
-			.then((granted) => (betaOn.value = granted))
 })
-// the browser asks the viewer for this one site; the background then starts the beta in its open tabs
-async function turnOnBeta() {
-	if (!unsupported.value) return
-	betaOn.value = await browser.permissions.request({ origins: [...unsupported.value.matches] })
+// the page starts the beta as soon as it sees the setting change
+function turnOnBeta() {
+	const site = unsupported.value
+	if (site) settings.value.Beta.on = [...settings.value.Beta.on, site.name]
 }
-// the page reloads so badges and the speed pill already drawn go with it
-async function turnOffBeta() {
-	if (!unsupported.value) return
-	await browser.permissions.remove({ origins: [...unsupported.value.matches] })
-	betaOn.value = false
-	if (tabId !== undefined) browser.tabs.reload(tabId)
+// the page reloads itself, so the badges and the speed pill already drawn go with it
+function turnOffBeta() {
+	const site = unsupported.value
+	if (site) settings.value.Beta.on = settings.value.Beta.on.filter((name) => name !== site.name)
 }
 const context = computed(() => {
 	if (current.value) return current.value.name

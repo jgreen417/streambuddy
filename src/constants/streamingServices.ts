@@ -1,3 +1,21 @@
+// Services streamBuddy has no adapter of its own for. On these, and only these, it offers the beta: a card on the page
+// and the popup ask once, and nothing else runs until the viewer turns it on for that site. The beta is for legal
+// streaming services, so this is a fixed list, never "any site".
+export const BETA_SITES = [
+	{ name: "Apple TV+", host: /^tv\.apple\.com$/i, matches: ["*://tv.apple.com/*"] },
+	{ name: "Paramount+", host: /(^|\.)paramountplus\.com$/i, matches: ["*://*.paramountplus.com/*"] },
+	{ name: "Hulu", host: /(^|\.)hulu\.com$/i, matches: ["*://*.hulu.com/*"] },
+	{ name: "Peacock", host: /(^|\.)peacocktv\.com$/i, matches: ["*://*.peacocktv.com/*"] },
+	{ name: "Stan", host: /(^|\.)stan\.com\.au$/i, matches: ["*://*.stan.com.au/*"] },
+	{ name: "Binge", host: /(^|\.)binge\.com\.au$/i, matches: ["*://*.binge.com.au/*"] },
+	{ name: "Mubi", host: /(^|\.)mubi\.com$/i, matches: ["*://*.mubi.com/*"] },
+	{ name: "the Criterion Channel", host: /(^|\.)criterionchannel\.com$/i, matches: ["*://*.criterionchannel.com/*"] },
+	{ name: "Plex", host: /^(watch|app)\.plex\.tv$/i, matches: ["*://watch.plex.tv/*", "*://app.plex.tv/*"] },
+] as const
+
+export type BetaSite = (typeof BETA_SITES)[number]
+export const betaSiteForHost = (hostname: string) => BETA_SITES.find(({ host }) => host.test(hostname))
+
 // Every supported service, keyed as in the settings. The other keys are stored too (statsKey in the watch-time log and
 // seen-titles lists), so none of them can change. Plain data: the manifests read this file at build time.
 export const SERVICES = {
@@ -69,8 +87,7 @@ export const SERVICES = {
 		script: "src/content-script/tubi.ts",
 		matches: ["*://*.tubitv.com/*"],
 	},
-	// the beta, on the sites in BETA_SITES that the viewer has turned it on for: ratings and speed only. Its script is
-	// registered at run time (background/beta-sites.ts), so it has no fixed matches.
+	// the beta on the sites in BETA_SITES: ratings and speed only, once the viewer turns it on for the site
 	Beta: {
 		name: "Beta sites",
 		statsKey: "beta",
@@ -78,7 +95,7 @@ export const SERVICES = {
 		skipsAds: false,
 		search: null,
 		script: "src/content-script/beta.ts",
-		matches: [],
+		matches: BETA_SITES.flatMap(({ matches }) => matches),
 	},
 } as const
 
@@ -113,21 +130,3 @@ export function serviceForHost(hostname: string) {
 // "Netflix, Prime Video and HBO Max", for copy that says where streamBuddy works
 const names = streamingServices.map((service) => SERVICES[service].name)
 export const SUPPORTED_SERVICE_NAMES = `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
-
-// Services streamBuddy doesn't cover yet. The popup names one when it's opened on its site and offers the beta there,
-// which asks the browser for that site alone. Only these sites: the beta is for legal streaming services, and an
-// "any site" permission would warn every user and slow every store review.
-export const BETA_SITES = [
-	{ name: "Apple TV+", host: /^tv\.apple\.com$/i, matches: ["*://tv.apple.com/*"] },
-	{ name: "Paramount+", host: /(^|\.)paramountplus\.com$/i, matches: ["*://*.paramountplus.com/*"] },
-	{ name: "Hulu", host: /(^|\.)hulu\.com$/i, matches: ["*://*.hulu.com/*"] },
-	{ name: "Peacock", host: /(^|\.)peacocktv\.com$/i, matches: ["*://*.peacocktv.com/*"] },
-	{ name: "Stan", host: /(^|\.)stan\.com\.au$/i, matches: ["*://*.stan.com.au/*"] },
-	{ name: "Binge", host: /(^|\.)binge\.com\.au$/i, matches: ["*://*.binge.com.au/*"] },
-	{ name: "Mubi", host: /(^|\.)mubi\.com$/i, matches: ["*://*.mubi.com/*"] },
-	{ name: "the Criterion Channel", host: /(^|\.)criterionchannel\.com$/i, matches: ["*://*.criterionchannel.com/*"] },
-	{ name: "Plex", host: /^(watch|app)\.plex\.tv$/i, matches: ["*://watch.plex.tv/*", "*://app.plex.tv/*"] },
-] as const
-
-export type BetaSite = (typeof BETA_SITES)[number]
-export const betaSiteForHost = (hostname: string) => BETA_SITES.find(({ host }) => host.test(hostname))

@@ -4,7 +4,6 @@ import { BUILT_IN_TMDB_TOKEN, getAccount, onAccountChanged, setBuiltInKeyRejecte
 import { createProfileSync } from "@/utils/profile-sync"
 import { onMessage, sendMessage } from "webext-bridge/background"
 import { UNINSTALL_SURVEY_URL } from "@/constants/links"
-import { startBetaSites } from "./beta-sites"
 import type { FetchRequestType, LookupError } from "@/utils/messages"
 import {
 	fetchImdbRating,
@@ -43,7 +42,6 @@ browser.commands.onCommand.addListener(async (command, tab) => {
 
 // an empty URL also clears one an earlier version registered
 browser.runtime.setUninstallURL(UNINSTALL_SURVEY_URL)
-startBetaSites()
 debugLog("background loaded")
 
 // a failed lookup goes back as { error }, which the content script retries later instead of caching as "no rating"
