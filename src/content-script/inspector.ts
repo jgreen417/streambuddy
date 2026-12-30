@@ -537,7 +537,7 @@ function renderFix(cardTitle: string, actions: FixActions) {
 const STYLE = `
 * { box-sizing: border-box; }
 :host([data-sb-grow]) { animation: sb-grow 200ms cubic-bezier(.2, .8, .2, 1); }
-@keyframes sb-grow { from { clip-path: var(--sb-grow-from); } }
+@keyframes sb-grow { from { clip-path: var(--sb-grow-from); } to { clip-path: inset(0 round 22px); } }
 @media (prefers-reduced-motion: reduce) { :host([data-sb-grow]) { animation: none; } }
 .sb-inspector { position: relative; width: 100%; max-height: min(640px, calc(100vh - 24px)); overflow-y: auto; padding: 16px; border: 1px solid var(--sb-line-glass); border-radius: 22px; background: var(--sb-glass-panel); -webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-glass-edge); color: var(--sb-text); font: 500 13px/1.35 var(--sb-font-page); scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent;
 	--sb-text-muted: var(--sb-glass-text-muted); --sb-text-soft: var(--sb-glass-text-soft); --sb-line-glass: var(--sb-line-glass-soft); }
