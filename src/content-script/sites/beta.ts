@@ -16,6 +16,9 @@ const CHROME = 'header, nav, footer, [role="banner"], [role="navigation"], [role
 // words that label artwork without naming the title
 const NOT_A_TITLE =
 	/^(?:image|img|poster|thumbnail|thumb|artwork|key ?art|hero|banner|logo|play|watch|watch now|more info|details|trailer|preview|new|live|featured|untitled|null|undefined|loading|placeholder|background|\d+)$/i
+// a genre or row label printed on artwork (Apple TV+'s Top 10), more often than a title of that name
+const GENRE =
+	/^(?:action|adventure|animation|anime|comedy|crime|documentary|drama|family|fantasy|history|horror|kids|music|musical|mystery|reality|romance|sci-?fi|science fiction|sport|sports|thriller|war|western)$/i
 // what sites wrap around a title in a label: "Watch The Bear", "The Bear poster", "The Bear - Season 2", "The Bear S2"
 const PREFIX = /^(?:watch|play|stream|open|view|resume|continue watching|more info(?: about| on)?|go to)\s*:?\s+/i
 const SUFFIX =
@@ -30,6 +33,8 @@ export type CardTitle = { title: string; year?: string }
 export function titleFromLabel(raw: string | null | undefined): CardTitle | undefined {
 	let title = raw?.replace(/\s+/g, " ").trim()
 	if (!title) return undefined
+	// alt text that is the page's address slug: "back-to-the-future-iii"
+	if (/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(title)) title = title.replaceAll("-", " ")
 	title = title.replace(PREFIX, "").replace(SUFFIX, "").replace(SEASON, "").trim()
 	const year = YEAR.exec(title)?.[1]
 	if (year) title = title.replace(YEAR, "").trim()
@@ -38,7 +43,7 @@ export function titleFromLabel(raw: string | null | undefined): CardTitle | unde
 	// or into a synopsis: "Dune: Part Two. Paul Atreides unites with the Fremen...", but not "Mr. Bean" or "Shaolin vs. Evil Dead"
 	const synopsis = /\.\s+(?=\p{Lu}[^]{30,}$)/u.exec(title)
 	if (synopsis) title = title.slice(0, synopsis.index).trim()
-	if (title.length < 2 || title.length > 80 || NOT_A_TITLE.test(title)) return undefined
+	if (title.length < 2 || title.length > 80 || NOT_A_TITLE.test(title) || GENRE.test(title)) return undefined
 	// a sentence (a synopsis, "Start your free trial today.") rather than a name, which can end in "?" or "!"
 	const words = title.split(" ").length
 	if (words > 12 || (words > 4 && title.endsWith("."))) return undefined
@@ -150,6 +155,13 @@ export function cardTitle(card: HTMLElement): CardTitle | undefined {
 	return undefined
 }
 
+// a year at the end of a title's address: /watch/the-dukes-of-hazzard-2005
+export function yearFromHref(href: string | null | undefined) {
+	const year = /-((?:19|20)\d{2})\/?(?:[?#]|$)/.exec(href ?? "")?.[1]
+	// not a title that ends in a year to come: blade-runner-2049
+	return year && Number(year) <= new Date().getFullYear() + 3 ? year : undefined
+}
+
 // sites put the kind of title in their addresses more often than anywhere else
 export function mediaTypeFromHref(href: string | null | undefined): MediaType {
 	if (!href) return null
@@ -167,7 +179,7 @@ export const betaSite: RatingsSite = {
 	cleanTitle: (card) => cardTitle(card)?.title,
 	// artwork often arrives before its label: look again on the next pass
 	titlePending: () => true,
-	titleYear: (card) => cardTitle(card)?.year,
+	titleYear: (card) => cardTitle(card)?.year ?? yearFromHref(cards.get(card)?.link.getAttribute("href")),
 	exactTitles: true,
 	mediaType: (card) => mediaTypeFromHref(cards.get(card)?.link.getAttribute("href")),
 	badgeHost(card) {

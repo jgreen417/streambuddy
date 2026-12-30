@@ -321,6 +321,12 @@ export function renderBadge(data: MovieInfo, { general, look, personal, position
 		position: "absolute",
 		[position.corner]: `${BADGE_INSET_PX}px`,
 		right: position.right ?? `${BADGE_INSET_PX}px`,
+		// sized by its content, whatever the site's CSS says about elements in that spot
+		[position.corner === "top" ? "bottom" : "top"]: "auto",
+		left: "auto",
+		width: "auto",
+		height: "auto",
+		margin: "0",
 		maxWidth: `calc(100% - ${2 * BADGE_INSET_PX}px)`,
 		boxSizing: "border-box",
 		display: "flex",

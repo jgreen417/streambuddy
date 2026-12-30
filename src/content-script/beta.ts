@@ -2,10 +2,12 @@ import { watch } from "vue"
 import { betaSiteForHost } from "@/constants/streamingServices"
 import { showBetaPrompt } from "@/content-script/beta-prompt"
 import { startSharedFunctions } from "@/content-script/shared-functions"
-import { betaSite } from "@/content-script/sites/beta"
+import { betaSite, findCards } from "@/content-script/sites/beta"
 import { generic } from "@/playback/sites/generic"
 import { startPlayback } from "@/playback/start"
 import { settings, settingsReady } from "@/stores/settings"
+
+const MIN_POSTERS = 3
 
 // On a beta site nothing runs until the viewer turns the beta on for it, from the card this shows once or the popup
 async function startBeta() {
@@ -21,13 +23,17 @@ async function startBeta() {
 		startSharedFunctions(betaSite)
 		startPlayback(generic)
 	}
-	const hide =
-		isOn() || settings.value.Beta.dismissed.includes(site.name)
-			? undefined
-			: showBetaPrompt(site, (on) => {
-					const key = on ? "on" : "dismissed"
-					settings.value.Beta[key] = [...settings.value.Beta[key], site.name]
-				})
+	let hide: (() => void) | undefined
+	// only offered on a page with posters to rate, not a sign-in wall or a "not available in your region" page
+	const offer = setInterval(() => {
+		if (isOn() || settings.value.Beta.dismissed.includes(site.name)) return clearInterval(offer)
+		if (findCards().length < MIN_POSTERS) return
+		clearInterval(offer)
+		hide = showBetaPrompt(site, (on) => {
+			const key = on ? "on" : "dismissed"
+			settings.value.Beta[key] = [...settings.value.Beta[key], site.name]
+		})
+	}, 1_000)
 	if (isOn()) start()
 	// turned on here or from the popup: start without a reload and take the card away; turned off: reload, so the
 	// badges and speed pill already drawn go too

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mediaTypeFromHref, titleFromLabel } from "@/content-script/sites/beta"
+import { mediaTypeFromHref, titleFromLabel, yearFromHref } from "@/content-script/sites/beta"
 
 // labels as the beta sites write them (Mubi, Plex, Stan, Paramount+), cut down to the title TMDb is asked for
 describe("beta site card labels", () => {
@@ -18,13 +18,22 @@ describe("beta site card labels", () => {
 		expect(titleFromLabel("Bridgerton •")?.title).toBe("Bridgerton")
 		expect(titleFromLabel("Dune · 2024 · PG-13")?.title).toBe("Dune")
 		expect(titleFromLabel("Reason 2 Live")?.title).toBe("Reason 2 Live")
+		expect(titleFromLabel("back-to-the-future-iii")?.title).toBe("back to the future iii")
 		expect(titleFromLabel("Dune: Part Two. Paul Atreides unites with the Fremen to take revenge")?.title).toBe(
 			"Dune: Part Two",
 		)
 	})
 
 	it("names no title for a label that isn't one", () => {
-		for (const label of ["Poster", "WATCH", "2015", "", "Start your free trial today and cancel anytime."])
+		for (const label of [
+			"Poster",
+			"WATCH",
+			"2015",
+			"Thriller",
+			"Crime",
+			"",
+			"Start your free trial today and cancel anytime.",
+		])
 			expect(titleFromLabel(label)).toBeUndefined()
 	})
 
@@ -32,5 +41,8 @@ describe("beta site card labels", () => {
 		expect(mediaTypeFromHref("/en/au/films/perfect-days")).toBe("movie")
 		expect(mediaTypeFromHref("https://watch.plex.tv/show/corner-gas")).toBe("tv")
 		expect(mediaTypeFromHref("/watch/1234")).toBeNull()
+		expect(yearFromHref("/watch/the-dukes-of-hazzard-2005")).toBe("2005")
+		expect(yearFromHref("/watch/blade-runner-2049")).toBeUndefined()
+		expect(yearFromHref("/watch/1917")).toBeUndefined()
 	})
 })

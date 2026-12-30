@@ -67,7 +67,7 @@ export function showBetaPrompt(site: BetaSite, answer: (on: boolean) => void) {
 		element.className = className
 		element.textContent = label
 		element.addEventListener("click", () => {
-			host.remove()
+			hide()
 			onClick()
 		})
 		return element
@@ -82,6 +82,14 @@ export function showBetaPrompt(site: BetaSite, answer: (on: boolean) => void) {
 
 	card.append(top, text, actions, close)
 	root.append(style, card)
+	// a site that renders its page again after loading (Binge) throws the card out with it: put it back
+	const keep = setInterval(() => {
+		if (!host.isConnected) document.body.append(host)
+	}, 1_000)
+	function hide() {
+		clearInterval(keep)
+		host.remove()
+	}
 	document.body.append(host)
-	return () => host.remove()
+	return hide
 }
