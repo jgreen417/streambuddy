@@ -134,9 +134,9 @@ test("card inspector", async ({ open }) => {
 	await expect(inspector).toHaveCount(0)
 })
 
-// the chip ends where the episode's length does, whatever that length's width, at any width
+// the score sits on the title row just left of the episode's length, whatever that length's width, at any width
 for (const width of [900, 1440, 3440]) {
-	test(`episode chips line up with the duration at ${width}px`, async ({ open }) => {
+	test(`episode scores sit beside the duration at ${width}px`, async ({ open }) => {
 		const page = await open("https://www.netflix.com/title/80057281", { viewport: { width, height: 1000 } })
 		await expect(page.locator(".sb-episode-rating")).toHaveCount(3, { timeout: 15_000 })
 		// the chips settle on the next tick once the page font has loaded and widened them
@@ -146,8 +146,9 @@ for (const width of [900, 1440, 3440]) {
 				const edges = (await card.boundingBox())!
 				const duration = (await card.locator(".duration").boundingBox())!
 				const box = (await chip.boundingBox())!
-				expect(box.x + box.width).toBeLessThanOrEqual(edges.x + edges.width)
-				expect(Math.abs(box.x + box.width - (duration.x + duration.width))).toBeLessThanOrEqual(1)
+				expect(box.x).toBeGreaterThanOrEqual(edges.x)
+				expect(Math.abs(box.x + box.width + 14 - duration.x)).toBeLessThanOrEqual(1)
+				expect(Math.abs(box.y + box.height / 2 - (duration.y + duration.height / 2))).toBeLessThanOrEqual(1)
 			}
 		}).toPass()
 	})

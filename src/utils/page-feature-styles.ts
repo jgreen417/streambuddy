@@ -29,13 +29,18 @@ export function installPageFeatureStyle() {
  .sb-feature-button:hover:not(:disabled) { background:var(--sb-button-hover); } .sb-feature-button:disabled { cursor:default; opacity:.65; }
  .sb-hide-title:focus-visible,.sb-card-rating:focus-visible,.sb-feature-button:focus-visible,.sb-episode-rating:focus-visible,.sb-review a:focus-visible,.sb-review button:focus-visible { outline:2px solid var(--sb-focus); outline-offset:3px; }
  .sb-episode-host { position:relative !important; }
- /* the card badge on an episode: the same smoked capsule, a dot in the score's colour band and a faint wash of it
-    (set by page-features.ts); the season's best episode has a star in place of the dot */
- .sb-episode-rating { position:absolute; right:3px; bottom:3px; z-index:4; display:flex; align-items:center; padding:2px 0.2em 2px 2px; border-radius:999px; background:var(--sb-badge-bg); color:var(--sb-badge-ink); box-shadow:var(--sb-shadow-badge); text-shadow:var(--sb-shadow-badge-text); -webkit-backdrop-filter:var(--sb-blur-badge); backdrop-filter:var(--sb-blur-badge); font:700 clamp(13px,0.95vw,17px)/1 var(--sb-font-page); font-variant-numeric:tabular-nums; text-decoration:none; white-space:nowrap; }
+ /* the card badge on an episode thumbnail: the same smoked capsule, a dot in the score's colour band and a faint wash
+    of it (set by page-features.ts); the season's best episode has a star in place of the dot. Beside Netflix's episode
+    length it is plain text instead, as the length is. */
+ .sb-episode-rating { position:absolute; right:3px; bottom:3px; z-index:4; display:flex; align-items:center; padding:2px 0.2em 2px 2px; border-radius:999px; background:var(--sb-episode-wash, none), var(--sb-badge-bg); color:var(--sb-badge-ink); box-shadow:var(--sb-shadow-badge); text-shadow:var(--sb-shadow-badge-text); -webkit-backdrop-filter:var(--sb-blur-badge); backdrop-filter:var(--sb-blur-badge); font:700 clamp(13px,0.95vw,17px)/1 var(--sb-font-page); font-variant-numeric:tabular-nums; text-decoration:none; white-space:nowrap; }
  .sb-episode-score { display:inline-flex; align-items:center; gap:.32em; padding:.28em .3em .28em .45em; font-size:1.15em; font-weight:800; letter-spacing:-.02em; }
  .sb-episode-score::before { content:""; flex:none; width:.46em; height:.46em; border-radius:50%; background:var(--sb-episode-band); }
  .sb-episode-best { padding-left:.5em; color:var(--sb-accent); font-size:.95em; line-height:1; }
  .sb-episode-rating[data-best] .sb-episode-score { padding-left:.28em; } .sb-episode-rating[data-best] .sb-episode-score::before { display:none; }
+ .sb-episode-rating.sb-episode-inline { bottom:auto; padding:0; background:none; box-shadow:none !important; text-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; color:var(--sb-text); font-size:16px; }
+ .sb-episode-inline .sb-episode-score { padding:0; font-size:1em; font-weight:700; letter-spacing:0; gap:.4em; }
+ .sb-episode-inline .sb-episode-best { padding:0 .35em 0 0; }
+ .sb-episode-inline[data-best] .sb-episode-score { padding-left:0; }
  .sb-hide-title { position:absolute; top:4px; right:4px; display:flex; align-items:center; justify-content:center; width:32px; height:32px; border:1px solid var(--sb-line-control); border-radius:var(--sb-radius-md); background:var(--sb-panel); color:var(--sb-text); font:22px/1 var(--sb-font-system); cursor:pointer; z-index:10; }
  .sb-hide-title:hover { background:var(--sb-button-hover); }
  .sb-search-sort { margin:12px 0; } .sb-search-sort[aria-pressed="true"] { border-color:var(--sb-focus); }

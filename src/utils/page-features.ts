@@ -204,19 +204,25 @@ function progressBarHeight(target: HTMLElement) {
 	return bar ? Math.max(target.getBoundingClientRect().bottom - bar.getBoundingClientRect().top, 0) : 0
 }
 
-// Netflix lists an episode's length at the right of its title row: the chip lines its right edge up with that text,
-// kept inside the card. The rects are scaled while Netflix's modal animates, so the offset is converted back.
+// Netflix lists an episode's length at the right of its title row: the score sits on that row, just left of it, as
+// plain text rather than a badge. The rects are scaled while Netflix's modal animates, so offsets are converted back.
+const DURATION_GAP_PX = 14
 function alignWithDuration(chip: HTMLElement, target: HTMLElement) {
 	const duration = target.querySelector(".titleCard-duration .duration")?.getBoundingClientRect()
 	const card = target.getBoundingClientRect()
 	if (!duration?.width || !target.offsetWidth) {
+		chip.classList.remove("sb-episode-inline")
 		chip.style.removeProperty("right")
+		chip.style.removeProperty("top")
 		return
 	}
+	chip.classList.add("sb-episode-inline")
+	const scale = card.width / target.offsetWidth
 	const border = target.offsetWidth - target.clientWidth - target.clientLeft
-	const offset = (card.right - duration.right) / (card.width / target.offsetWidth) - border
-	const right = `${Math.max(3, Math.min(offset, target.clientWidth - chip.offsetWidth - 3))}px`
+	const right = `${(card.right - duration.left) / scale - border + DURATION_GAP_PX}px`
+	const top = `${(duration.top - card.top) / scale - target.clientTop + (duration.height / scale - chip.offsetHeight) / 2}px`
 	if (chip.style.right !== right) chip.style.right = right
+	if (chip.style.top !== top) chip.style.top = top
 }
 
 // IMDb scores beside each episode on a series' title page
@@ -338,10 +344,14 @@ export class EpisodeRatings {
 					chip.append(score)
 					if (isBest) chip.dataset.best = "true"
 					look.apply(chip)
-					// after the look, which sets the chip's own background
+					// the stylesheet draws the background, with the score's wash over the look's chip colour
+					chip.style.removeProperty("background")
 					const band = getScoreColor("imdb", rating.rating)
 					chip.style.setProperty("--sb-episode-band", band)
-					chip.style.background = `linear-gradient(90deg, ${hexAlpha(band, 0.26)}, ${hexAlpha(band, 0.08)} 60%, ${hexAlpha(band, 0)}), var(--sb-badge-bg)`
+					chip.style.setProperty(
+						"--sb-episode-wash",
+						`linear-gradient(90deg, ${hexAlpha(band, 0.26)}, ${hexAlpha(band, 0.08)} 60%, ${hexAlpha(band, 0)})`,
+					)
 					const bar = progressBarHeight(entry.target)
 					if (bar) chip.style.bottom = `${bar + 3}px`
 					chip.title = `S${season} E${entry.episode}: ${rating.title} · ${rating.votes.toLocaleString()} IMDb ratings${isBest ? " · Best rated episode of the season" : ""}`
