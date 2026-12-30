@@ -4,6 +4,7 @@
 // two reports can be diffed to see exactly where a site has changed under us.
 import { SERVICES, type StreamingService } from "@/constants/streamingServices"
 import { addCreditsMarker } from "@/content-script/credits-marker"
+import { betaSite } from "@/content-script/sites/beta"
 import { crunchyrollSite } from "@/content-script/sites/crunchyroll"
 import { disneySite } from "@/content-script/sites/disney"
 import { maxSite } from "@/content-script/sites/max"
@@ -13,6 +14,7 @@ import { tubiSite } from "@/content-script/sites/tubi"
 import type { RatingsSite } from "@/content-script/sites/types"
 import { crunchyroll } from "@/playback/sites/crunchyroll"
 import { disney } from "@/playback/sites/disney"
+import { generic } from "@/playback/sites/generic"
 import { max } from "@/playback/sites/max"
 import { netflix } from "@/playback/sites/netflix"
 import { prime } from "@/playback/sites/prime"
@@ -29,6 +31,7 @@ const SITES: Record<StreamingService, { ratings: RatingsSite; playback: SiteAdap
 	Disney: { ratings: disneySite, playback: disney },
 	Crunchyroll: { ratings: crunchyrollSite, playback: crunchyroll },
 	Tubi: { ratings: tubiSite, playback: tubi },
+	Beta: { ratings: betaSite, playback: generic },
 }
 const SKIPS: SkipKind[] = ["intro", "recap", "credits", "stillWatching"]
 
