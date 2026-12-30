@@ -19,7 +19,7 @@ export default defineManifest(() => ({
 			id: "streambuddy@jgreen417",
 			strict_min_version: "140.0",
 			data_collection_permissions: {
-				// title names go to TMDb, Letterboxd and IMDb; the user's TMDb key and Letterboxd username go to those sites
+				// title names go to TMDb, Letterboxd and IMDb (and Rotten Tomatoes once the user turns it on); the user's TMDb key and Letterboxd username go to those sites
 				required: ["websiteContent", "authenticationInfo"],
 			},
 		},

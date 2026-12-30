@@ -1,8 +1,15 @@
 // The rating badge on a card: drawn from a looked-up rating and the badge settings, then fitted into a corner of
 // the card's artwork
-import { blur, color, ease, font, friendColors as FRIEND_DOT_COLORS, shadow } from "@/design/tokens"
+import { blur, color, ease, font, friendColors as FRIEND_DOT_COLORS, hexAlpha, shadow } from "@/design/tokens"
 import { installPageFeatureStyle, type BadgeLook } from "@/utils/page-feature-styles"
-import { getScoreBand, getScoreColor, normalizeScore } from "@/utils/rating-sources"
+import {
+	RATING_SOURCES,
+	formatScore,
+	getRatingPercentile,
+	getScoreBand,
+	getScoreColor,
+	normalizeScore,
+} from "@/utils/rating-sources"
 import type { MovieInfo } from "./cache"
 import type { PersonalStatus } from "./profile"
 import type { BadgeHost, RatingsSite } from "./sites/types"
@@ -14,7 +21,7 @@ export const TMDB_LOW_RATING = 5.5
 function getTmdbColor(rating: number, lowVoteCount: boolean) {
 	return !rating || lowVoteCount ? color.badgeUnrated : getScoreColor("tmdb", rating)
 }
-// Letterboxd and IMDb dim by colour band (the cut-off is picked in the popup); TMDb keeps the old threshold
+// the sites dim by colour band (the cut-off is picked in the popup); TMDb keeps the old threshold
 export function isDimmed(data: MovieInfo, lowVoteCount: boolean, dimBelowBand: number) {
 	if (data.source !== "tmdb" && data.rating) return getScoreBand(data.source, data.rating) < dimBelowBand
 	return !lowVoteCount && (!data.score || data.score <= TMDB_LOW_RATING)
@@ -27,12 +34,18 @@ export function getNormalizedScore(data: MovieInfo) {
 	if (data.source !== "tmdb" && data.rating) return normalizeScore(data.source, data.rating)
 	return data.score
 }
+// a rough rank among popular streaming titles, 0-100, so scores from different sites sort fairly together
+export function getRatingRank(data: MovieInfo) {
+	if (data.source !== "tmdb" && data.rating) return getRatingPercentile(data.source, data.rating)
+	return data.score && data.vote_count >= 50 ? getRatingPercentile("tmdb", data.score) : 0
+}
 export function getRatingVoteCount(data: MovieInfo) {
 	return (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
 }
-// A popcorn chip: the score in a pill coloured by how it ranks among what's streaming, then, smaller, friends'
-// Letterboxd average and your own status (your rating, seen, or on your watchlist), labelled or as dots per the
-// friendsStyle setting. The exact score and scale are in the tooltip; colour adds context rather than carrying the meaning.
+// A smoked capsule: a dot coloured by how the score ranks among what's streaming, with a faint wash of that colour
+// across the badge, then the score, then, smaller, friends' Letterboxd average and your own status (your rating,
+// seen, or on your watchlist), labelled or as dots per the friendsStyle setting. The site is named only when the score
+// stands in for the chosen one. The exact score and scale are in the tooltip; colour adds context, not the meaning.
 // colours inside the badge go through variables so the Liquid Glass look can switch them to light-on-glass
 const BADGE_LABEL = `var(--sb-badge-label, ${color.badgeLabel})`
 const SOCIAL_LABEL = color.badgeSocialLabel
@@ -126,41 +139,47 @@ const formatCount = (count = 0) =>
 	count >= 1e6 ? `${(count / 1e6).toFixed(1)}M` : count >= 1e3 ? `${Math.round(count / 1e3)}K` : String(count)
 function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["General"], personal: PersonalStatus) {
 	const votes = getRatingVoteCount(data)
-	const tmdbColor = getTmdbColor(getNormalizedScore(data), votes < 50)
 	const main = document.createElement("span")
 	Object.assign(main.style, {
-		padding: "0.28em 0.43em",
-		borderRadius: "var(--sb-pill-r, 999px)",
+		display: "inline-flex",
+		alignItems: "center",
+		gap: "0.32em",
+		padding: "0.28em 0.3em 0.28em 0.45em",
 		fontSize: "1.15em",
 		fontWeight: "800",
 		letterSpacing: "-0.02em",
 		whiteSpace: "nowrap",
-		// dark on the band colour in both badge looks
-		color: color.scoreInk,
-		textShadow: "none",
+		color: BADGE_TEXT,
 	})
 	const tooltip: string[] = []
-	let value: string
-	if (data.source === "letterboxd") {
-		value = data.rating?.toFixed(1) ?? ""
-		main.style.background = getScoreColor("letterboxd", data.rating ?? 0)
-		tooltip.push(`Letterboxd ${data.rating?.toFixed(2)}/5 · ${formatCount(data.rating_count)} ratings`)
-	} else if (data.source === "imdb") {
-		value = data.rating?.toFixed(1) ?? ""
-		main.style.background = getScoreColor("imdb", data.rating ?? 0)
-		tooltip.push(`IMDb ${data.rating?.toFixed(1)}/10 · ${formatCount(data.rating_count)} ratings`)
-	} else {
-		value = data.score?.toFixed(1) ?? ""
-		main.style.background = tmdbColor
-		tooltip.push(`TMDb ${data.score?.toFixed(1)}/10 (no Letterboxd or IMDb rating)`)
-	}
-	main.append(value)
+	const rated = data.source !== "tmdb"
+	const rating = (rated ? data.rating : data.score) ?? 0
+	const band = rated ? getScoreColor(data.source, rating) : getTmdbColor(getNormalizedScore(data), votes < 50)
+	const descriptor = RATING_SOURCES[data.source]
+	const value = rating ? formatScore(data.source, rating) : ""
+	const scale = descriptor.max === 100 ? (data.source === "rottentomatoes" ? "" : "/100") : `/${descriptor.max}`
+	if (rated) {
+		const count = votes
+			? ` · ${formatCount(votes)} ${data.source === "letterboxd" || data.source === "imdb" ? "ratings" : "reviews"}`
+			: ""
+		tooltip.push(`${descriptor.name} ${data.source === "letterboxd" ? rating.toFixed(2) : value}${scale}${count}`)
+	} else tooltip.push(`TMDb ${value}/10${data.fallback ? " (no rating from the chosen sites)" : ""}`)
+	const dot = document.createElement("span")
+	Object.assign(dot.style, {
+		flex: "none",
+		width: "0.46em",
+		height: "0.46em",
+		borderRadius: "50%",
+		background: band,
+	})
+	main.append(dot, value)
 	div.appendChild(main)
-	// Letterboxd's 0-5 is the default; a 0-10 score from IMDb or TMDb says where it's from in the label column
-	if (data.source !== "letterboxd") {
+	div.style.background = `linear-gradient(90deg, ${hexAlpha(band, 0.26)}, ${hexAlpha(band, 0.08)} 60%, ${hexAlpha(band, 0)}), ${BADGE_CHIP}`
+	// a stand-in score says which site it's from
+	if (data.fallback) {
 		const source = document.createElement("span")
 		Object.assign(source.style, { ...LABEL_COLUMN_STYLE, color: BADGE_LABEL })
-		source.append(data.source === "imdb" ? "IMDb" : "TMDb")
+		source.append(descriptor.short)
 		div.appendChild(source)
 	}
 	const friends = data.source === "letterboxd" && general.friendsRatings ? data.friends_rating : undefined
@@ -193,6 +212,10 @@ function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["Gen
 		if (labelled) addLabelLine(div, column, "you", "watchlist", BADGE_WATCHLIST)
 		else addBadgeSegment(div, "watchlist", BADGE_WATCHLIST)
 	}
+}
+// the capsule's round end needs a little room after the score, more after the labels
+function padEnd(div: HTMLElement) {
+	div.style.paddingRight = div.children.length > 1 ? "0.4em" : "0.2em"
 }
 
 // The badge sits in a corner of the card's artwork: the same gap from both edges of that corner, and its corners
@@ -231,16 +254,6 @@ function findArtwork(host: HTMLElement) {
 		.sort((a, b) => area(b.rect) - area(a.rect))[0]
 	return artwork ?? image ?? { el: host, rect: host.getBoundingClientRect() }
 }
-function cornerRadius(art: HTMLElement, host: HTMLElement, corner: BadgeCorner) {
-	const property = corner === "top" ? "borderTopRightRadius" : "borderBottomRightRadius"
-	// the radius can sit on the artwork or on a clipping ancestor of it inside the card
-	let radius = 0
-	for (let el: HTMLElement | null = art; el; el = el === host ? null : el.parentElement) {
-		const value = getComputedStyle(el)[property]
-		if (value.endsWith("px")) radius = Math.max(radius, Number.parseFloat(value) || 0)
-	}
-	return radius
-}
 // raise: a bottom badge sits that fraction of the artwork's height higher (Prime's channel logo)
 export function fitBadgeToCorner(div: HTMLElement, host: HTMLElement, corner: BadgeCorner, raise = 0) {
 	badgeFits.set(div, { host, corner, raise })
@@ -262,10 +275,8 @@ export function fitBadgeToCorner(div: HTMLElement, host: HTMLElement, corner: Ba
 			div.style.bottom = px(bottom - art.rect.bottom + art.rect.height * raise + BADGE_INSET_PX)
 		}
 	}
-	const radius = art ? cornerRadius(art.el, host, corner) : 0
-	const badgeRadius = Math.max(radius - BADGE_INSET_PX, 2)
-	div.style.borderRadius = `${badgeRadius}px`
-	div.style.setProperty("--sb-pill-r", `${Math.max(badgeRadius - BADGE_PAD_PX, 2)}px`)
+	// a capsule, whatever the artwork's corners
+	div.style.borderRadius = "999px"
 }
 // lifts the badges drawn inside root that sit lower than raise
 export function raiseBadges(root: ParentNode, raise: number) {
@@ -351,6 +362,7 @@ export function renderBadge(data: MovieInfo, { general, look, personal, position
 	look.apply(div)
 	requestAnimationFrame(() => Object.assign(div.style, { opacity: "1", transform: "none" }))
 	fillBadge(div, data, general, personal)
+	padEnd(div)
 	div.setAttribute(
 		"alt",
 		"Filtered title: " +

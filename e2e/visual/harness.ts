@@ -202,9 +202,32 @@ export async function handle(route: Route) {
 		}
 		return route.fulfill({ json: { results: { US: availability, GB: availability } } })
 	}
+	// the hover card's other scores: every seeded title has an IMDb page with a rating and a Metascore
+	const external = /^\/3\/(movie|tv)\/(\d+)(\/external_ids)?$/.exec(url.pathname)
+	if (url.hostname === "api.themoviedb.org" && external) {
+		const ids = { imdb_id: `tt${2000000 + Number(external[2])}` }
+		return route.fulfill({ json: external[1] === "tv" && !external[3] ? { type: "Scripted", external_ids: ids } : ids })
+	}
 	if (url.hostname === "caching.graphql.imdb.com") {
 		const { query } = JSON.parse(request.postData() ?? "{}")
 		if (/episodes\(/.test(query ?? "")) return route.fulfill({ json: imdbEpisodes(query) })
+		const id = /title\(id: "tt(\d+)"\)/.exec(query ?? "")?.[1]
+		if (id && /ratingsSummary/.test(query)) {
+			const n = Number(id) % 17
+			return route.fulfill({
+				json: {
+					data: {
+						title: {
+							ratingsSummary: { aggregateRating: 6.4 + (n % 9) / 5, voteCount: 180_000 + n * 9000 },
+							metacritic: {
+								metascore: { score: 58 + n * 2, reviewCount: 40 + n },
+								url: "https://www.metacritic.com/movie/x/",
+							},
+						},
+					},
+				},
+			})
+		}
 	}
 	if (url.hostname === "letterboxd.com") {
 		const page = letterboxdPage(url)
@@ -277,11 +300,7 @@ export async function launch(options: OpenOptions) {
 		},
 		{
 			local: {
-				DBCache: dbCache(
-					today,
-					options.settings?.General?.ratingSources as Parameters<typeof dbCache>[1],
-					options.seeds,
-				),
+				DBCache: dbCache(today, options.settings?.General?.filmScore as Parameters<typeof dbCache>[1], options.seeds),
 				...(letterboxd ? { letterboxdProfile: { ...PROFILE, fetchedAt: Date.now() } } : {}),
 				...options.local,
 			},

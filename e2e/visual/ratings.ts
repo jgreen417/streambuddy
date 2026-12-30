@@ -1,3 +1,4 @@
+import { isFallback, ratingSourcesKey } from "@/utils/rating-sources"
 // The ratings the fixture pages are drawn with, seeded into the extension's rating cache (DBCache) so no title is
 // looked up over the network. Each title covers one kind of badge: Letterboxd with friends and your own rating,
 // watchlist, seen-without-a-rating, IMDb for TV, TMDb fallback (coloured, and grey when too few people voted),
@@ -95,16 +96,22 @@ export const slug = (title: string) =>
 		.replaceAll(/[^a-z0-9]+/g, "-")
 		.replaceAll(/^-|-$/g, "")
 
-// sources: the "Ratings from" setting; with IMDb only, the Letterboxd-rated films carry their IMDb score instead
+// film: the "Score on films" setting; with IMDb, the Letterboxd-rated films carry their IMDb score instead
 export function dbCache(
 	today: string,
-	sources: "both" | "letterboxd" | "imdb" | "tmdb" = "both",
+	film: "letterboxd" | "imdb" | "tmdb" = "letterboxd",
 	more: Record<string, Seed> = {},
 ) {
+	const sources = ratingSourcesKey({
+		filmScore: film,
+		seriesScore: film === "tmdb" ? "tmdb" : "imdb",
+		miniseriesLetterboxd: true,
+		rottenTomatoes: false,
+	})
 	return Object.fromEntries(
 		Object.entries({ ...SEEDS, ...more }).map(([title, given], i) => {
 			const seed: Seed =
-				sources === "imdb" && given.source === "letterboxd"
+				film === "imdb" && given.source === "letterboxd"
 					? { source: "imdb", rating: Math.round((given.rating ?? 0) * 20) / 10, media: given.media }
 					: given
 			const letterboxd = seed.source === "letterboxd"
@@ -134,8 +141,9 @@ export function dbCache(
 					friends_count: seed.friendsCount,
 					friends: seed.friends,
 					// must match CACHE_VERSION in src/content-script/cache.ts, or the seeded ratings count as stale
-					cacheVersion: 3,
+					cacheVersion: 4,
 					sources,
+					fallback: isFallback(sources, seed.media ?? "movie", seed.source) || undefined,
 				},
 			]
 		}),

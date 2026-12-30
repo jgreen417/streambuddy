@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch, useId } from "vue"
-import type { FriendsStyle, RatingSources, settingsType } from "@/stores/storeTypes"
+import type { FriendsStyle, PosterSource, settingsType } from "@/stores/storeTypes"
 import { SERVICES, streamingServices, type StreamingService } from "@/constants/streamingServices"
 import { getServiceState, setServiceState, getRatingMode, setRatingMode, type RatingMode } from "@/utils/preferences"
-import { RATING_SOURCES, usesSource } from "@/utils/rating-sources"
+import { RATING_SOURCES, ROTTEN_TOMATOES_ORIGIN, letterboxdInUse, ratingSourcesKey } from "@/utils/rating-sources"
 import PopupToggle from "./PopupToggle.vue"
 import { useAccount } from "./useAccount"
 const settings = defineModel<settingsType>("settings", { required: true })
@@ -64,17 +64,44 @@ const pauseOptions = [
 	{ value: 4, label: "4 episodes in a row" },
 	{ value: 6, label: "6 episodes in a row" },
 ]
-const sourceOptions: { value: RatingSources; label: string }[] = [
-	{ value: "both", label: "Letterboxd & IMDb" },
-	{ value: "letterboxd", label: "Letterboxd only" },
-	{ value: "imdb", label: "IMDb only" },
-	{ value: "tmdb", label: "TMDb only" },
-]
+const sourceOption = (value: PosterSource) => ({ value, label: RATING_SOURCES[value].name })
+const filmOptions = (["letterboxd", "imdb", "rottentomatoes", "metacritic", "tmdb"] as const).map(sourceOption)
+// Letterboxd only lists limited series, which the switch below covers
+const seriesOptions = (["imdb", "rottentomatoes", "metacritic", "tmdb"] as const).map(sourceOption)
+// Rotten Tomatoes needs its own site permission, asked for here (from the click) the first time it's wanted
+async function allowRottenTomatoes() {
+	const granted = await browser.permissions.request({ origins: [ROTTEN_TOMATOES_ORIGIN] })
+	if (granted) settings.value.General.rottenTomatoes = true
+	return granted
+}
+async function pickScore(key: "filmScore" | "seriesScore", event: Event) {
+	const select = event.target as HTMLSelectElement
+	const value = select.value as PosterSource
+	if (value === "rottentomatoes" && !settings.value.General.rottenTomatoes && !(await allowRottenTomatoes())) {
+		select.value = settings.value.General[key]
+		return
+	}
+	settings.value.General[key] = value
+}
+const rottenTomatoes = computed({
+	get: () => settings.value.General.rottenTomatoes,
+	set: (on: boolean) => {
+		if (on) {
+			void allowRottenTomatoes()
+			return
+		}
+		const general = settings.value.General
+		general.rottenTomatoes = false
+		if (general.filmScore === "rottentomatoes") general.filmScore = "letterboxd"
+		if (general.seriesScore === "rottentomatoes") general.seriesScore = "imdb"
+		void browser.permissions.remove({ origins: [ROTTEN_TOMATOES_ORIGIN] })
+	},
+})
 const badgeLooks = [
 	{ value: "classic", label: "Smoked" },
 	{ value: "glass", label: "Liquid Glass" },
 ] as const
-const letterboxdOff = computed(() => !usesSource(settings.value.General.ratingSources, "letterboxd"))
+const letterboxdOff = computed(() => !letterboxdInUse(ratingSourcesKey(settings.value.General)))
 // one picker for whether friends' ratings show and how: "hidden" turns them off (and stops fetching them)
 const friendsOptions: { value: FriendsStyle | "hidden"; label: string }[] = [
 	{ value: "labels", label: "Labelled" },
@@ -279,10 +306,13 @@ const updateMode = (event: Event) => {
 						Title pages, episodes and search work on Netflix, HBO Max, Prime Video, Disney+, Crunchyroll and Tubi.
 					</p>
 					<label class="sb-cutoff">
-						Ratings from
-						<select v-model="settings.General.ratingSources">
+						Score on films
+						<select
+							:value="settings.General.filmScore"
+							@change="pickScore('filmScore', $event)"
+						>
 							<option
-								v-for="option in sourceOptions"
+								v-for="option in filmOptions"
 								:key="option.value"
 								:value="option.value"
 							>
@@ -290,7 +320,32 @@ const updateMode = (event: Event) => {
 							</option>
 						</select>
 					</label>
-					<p class="sb-help">TMDb fills in when the chosen sites have no rating.</p>
+					<label class="sb-cutoff">
+						Score on series
+						<select
+							:value="settings.General.seriesScore"
+							@change="pickScore('seriesScore', $event)"
+						>
+							<option
+								v-for="option in seriesOptions"
+								:key="option.value"
+								:value="option.value"
+							>
+								{{ option.label }}
+							</option>
+						</select>
+					</label>
+					<PopupToggle
+						v-model="settings.General.miniseriesLetterboxd"
+						label="Use Letterboxd for miniseries"
+						description="When Letterboxd has a page for the show."
+					/>
+					<PopupToggle
+						v-model="rottenTomatoes"
+						label="Rotten Tomatoes"
+						description="Critics’ scores in the hover card. Asks to read rottentomatoes.com."
+					/>
+					<p class="sb-help">When a site has no score, another fills in and the badge names it.</p>
 					<PopupToggle
 						v-model="settings.General.episodeRatings"
 						label="Episode ratings"

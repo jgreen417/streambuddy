@@ -8,7 +8,7 @@ import { SearchRatingSort } from "@/utils/page-features"
 import { badgeLook } from "@/utils/page-feature-styles"
 import { SERVICES } from "@/constants/streamingServices"
 import { localDateKey } from "@/utils/stats"
-import { TMDB_LOW_RATING, getNormalizedScore, getRatingVoteCount, isDimmed, placeBadge, renderBadge } from "./badge"
+import { TMDB_LOW_RATING, getRatingRank, getRatingVoteCount, isDimmed, placeBadge, renderBadge } from "./badge"
 import {
 	GCdiff,
 	cached,
@@ -342,7 +342,7 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 		!!settings.value.Video?.dimLowRatings && isDimmed(data, vote_count < 50, settings.value.General.dimBelowBand)
 	const decorations = placeBadge(div, site.badgeHost(card), dimmed)
 	if (div.isConnected) {
-		searchSorting.setRating(card, getNormalizedScore(data))
+		searchSorting.setRating(card, getRatingRank(data))
 		rowCardData.set(card, data)
 		rowCardTitles.set(card, title)
 		rowCardDecorations.set(card, decorations)

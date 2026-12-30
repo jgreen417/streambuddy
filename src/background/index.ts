@@ -4,9 +4,11 @@ import { BUILT_IN_TMDB_TOKEN, getAccount, onAccountChanged, setBuiltInKeyRejecte
 import { createProfileSync } from "@/utils/profile-sync"
 import { onMessage, sendMessage } from "webext-bridge/background"
 import { UNINSTALL_SURVEY_URL } from "@/constants/links"
+import { ROTTEN_TOMATOES_ORIGIN } from "@/utils/rating-sources"
 import type { FetchRequestType, LookupError } from "@/utils/messages"
 import {
-	fetchImdbRating,
+	fetchImdbScores,
+	fetchRottenTomatoes,
 	fetchImdbEpisodes,
 	fetchLetterboxdGuess,
 	fetchLetterboxdProfile,
@@ -24,6 +26,7 @@ browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 	if (is_DEV) return
 	const { version } = browser.runtime.getManifest()
 	if (reason === "update" && previousVersion !== version) browser.storage.local.set({ whatsNew: version })
+	if (reason === "update") await migrateRatingSources()
 	if (reason !== "install") return
 	await browser.storage.local.clear()
 	browser.tabs.create({
@@ -31,6 +34,19 @@ browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 		url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/install"),
 	})
 })
+
+// Up to 1.3 one "Ratings from" choice covered films and series. Its IMDb-only and TMDb-only choices carry over;
+// Letterboxd & IMDb and Letterboxd-only become the new defaults (Letterboxd for films, IMDb for series).
+async function migrateRatingSources() {
+	const { settings } = await browser.storage.sync.get("settings")
+	const general = (settings as { General?: Record<string, unknown> } | undefined)?.General
+	if (!general || !("ratingSources" in general)) return
+	const old = general.ratingSources
+	delete general.ratingSources
+	if (old === "imdb") general.filmScore = "imdb"
+	if (old === "tmdb") Object.assign(general, { filmScore: "tmdb", seriesScore: "tmdb" })
+	await browser.storage.sync.set({ settings })
+}
 
 // the hide/show ratings shortcut is the streaming tab's to act on, since it knows its service
 browser.commands.onCommand.addListener(async (command, tab) => {
@@ -109,9 +125,21 @@ onMessage("letterboxdSeries", async (message) => {
 		return lookupFailed(error)
 	}
 })
-onMessage("imdbRating", async (message) => {
+onMessage("imdbScores", async (message) => {
 	try {
-		return await fetchImdbRating(message.data.imdbId)
+		return await fetchImdbScores(message.data.imdbId)
+	} catch (error) {
+		return lookupFailed(error)
+	}
+})
+// asked only when the setting is on and the browser has granted the site, so turning it off stops every request
+onMessage("rottenTomatoes", async (message) => {
+	try {
+		const { settings } = await browser.storage.sync.get("settings")
+		const enabled = (settings as { General?: { rottenTomatoes?: boolean } } | undefined)?.General?.rottenTomatoes
+		if (!enabled || !(await browser.permissions.contains({ origins: [ROTTEN_TOMATOES_ORIGIN] }))) return null
+		const { title, year, mediaType } = message.data
+		return await fetchRottenTomatoes(title, year, mediaType)
 	} catch (error) {
 		return lookupFailed(error)
 	}

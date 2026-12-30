@@ -23,6 +23,12 @@ export function alpha(name: Tint, a: number) {
 	return `rgba(${RGB[name].join(", ")}, ${a})`
 }
 
+// any hex colour of these tokens (a score band, say) at an alpha, e.g. for the badge's wash of its score colour
+export function hexAlpha(hex: string, a: number) {
+	const value = Number.parseInt(hex.slice(1), 16)
+	return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${a})`
+}
+
 export const palette = {
 	couch: hex("couch"),
 	couchDeep: hex("couchDeep"),

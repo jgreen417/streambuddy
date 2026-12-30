@@ -2,10 +2,12 @@
 // it's called. Anything that colours, ranks, normalises or labels a score reads it from here.
 import { scoreScale } from "@/design/tokens"
 import type { RatingSource } from "./ratings"
-import type { RatingSources } from "@/stores/storeTypes"
+import type { PosterSource, settingsType } from "@/stores/storeTypes"
 
 type SourceDescriptor = {
 	name: string
+	// what the badge says when this score stands in for the chosen one
+	short: string
 	// what the credits pill calls this source's number
 	scoreLabel: string
 	max: number
@@ -22,26 +24,106 @@ const IMDB_BANDS = [7, 7.7, 8.2, 8.6]
 export const RATING_SOURCES: Record<RatingSource, SourceDescriptor> = {
 	letterboxd: {
 		name: "Letterboxd",
+		short: "Letterboxd",
 		scoreLabel: "Letterboxd average",
 		max: 5,
 		bands: [2.5, 3, 3.5, 4],
 		floor: 1,
 		ceiling: 4.7,
 	},
-	imdb: { name: "IMDb", scoreLabel: "IMDb rating", max: 10, bands: IMDB_BANDS, floor: 5.5, ceiling: 9.5 },
+	imdb: {
+		name: "IMDb",
+		short: "IMDb",
+		scoreLabel: "IMDb rating",
+		max: 10,
+		bands: IMDB_BANDS,
+		floor: 5.5,
+		ceiling: 9.5,
+	},
+	// The Tomatometer is the share of critics who liked it, so it piles up at both ends: popular streaming titles
+	// sit mostly above 80, with a long tail of rotten ones. The bands are set wider at the top to keep five steps.
+	rottentomatoes: {
+		name: "Rotten Tomatoes",
+		short: "RT",
+		scoreLabel: "Tomatometer",
+		max: 100,
+		bands: [50, 70, 82, 92],
+		floor: 15,
+		ceiling: 99,
+	},
+	metacritic: {
+		name: "Metacritic",
+		short: "Metacritic",
+		scoreLabel: "Metascore",
+		max: 100,
+		bands: [50, 60, 70, 80],
+		floor: 35,
+		ceiling: 92,
+	},
 	// TMDb is only the fallback, and out of 10 like IMDb, so it's coloured on IMDb's scale
-	tmdb: { name: "TMDb", scoreLabel: "TMDb rating", max: 10, bands: IMDB_BANDS, floor: 5.5, ceiling: 9.5 },
+	tmdb: {
+		name: "TMDb",
+		short: "TMDb",
+		scoreLabel: "TMDb rating",
+		max: 10,
+		bands: IMDB_BANDS,
+		floor: 5.5,
+		ceiling: 9.5,
+	},
 }
+// asked for only when someone turns Rotten Tomatoes on, so updating doesn't make everyone approve a new site
+export const ROTTEN_TOMATOES_ORIGIN = "https://www.rottentomatoes.com/*"
+export const formatScore = (source: RatingSource, rating: number) =>
+	RATING_SOURCES[source].max === 100
+		? `${Math.round(rating)}${source === "rottentomatoes" ? "%" : ""}`
+		: rating.toFixed(1)
 
-// which sources each choice of the rating-sources setting asks, in the order they're tried
-export const SOURCE_CHOICES: Record<RatingSources, Exclude<RatingSource, "tmdb">[]> = {
-	both: ["letterboxd", "imdb"],
-	letterboxd: ["letterboxd"],
-	imdb: ["imdb"],
-	tmdb: [],
+type ScoreSettings = Pick<
+	settingsType["General"],
+	"filmScore" | "seriesScore" | "miniseriesLetterboxd" | "rottenTomatoes"
+>
+// The poster-score settings as one string. A cached rating remembers the string it was looked up under, so changing
+// any of them looks titles up again.
+export type RatingSources = string
+export const ratingSourcesKey = (general: ScoreSettings): RatingSources =>
+	[
+		general.filmScore,
+		general.seriesScore,
+		general.miniseriesLetterboxd ? "mini" : "",
+		general.rottenTomatoes ? "rt" : "",
+	].join("|")
+function parseKey(sources: RatingSources) {
+	const [film, series, mini, rt] = sources.split("|")
+	return {
+		film: film as PosterSource,
+		series: series as PosterSource,
+		miniseries: mini === "mini",
+		rottenTomatoes: rt === "rt",
+	}
 }
-export const usesSource = (sources: RatingSources, source: Exclude<RatingSource, "tmdb">) =>
-	SOURCE_CHOICES[sources].includes(source)
+type ExternalSource = Exclude<RatingSource, "tmdb">
+// The sites asked for a title's poster score, in order. The chosen one leads; Letterboxd then IMDb fill in when it
+// has none (critics' scores never do), and TMDb's own score comes last. A limited series Letterboxd lists leads with
+// Letterboxd when that switch is on. Picking TMDb skips the rest.
+export function scoreOrder(sources: RatingSources, mediaType: string, miniseries = false): ExternalSource[] {
+	const { film, series, miniseries: useLetterboxd, rottenTomatoes } = parseKey(sources)
+	const chosen = mediaType === "tv" ? series : film
+	if (chosen === "tmdb") return []
+	const order: ExternalSource[] =
+		mediaType === "tv"
+			? [...(useLetterboxd && miniseries ? (["letterboxd"] as const) : []), chosen, "imdb"]
+			: [chosen, "letterboxd", "imdb"]
+	return order.filter((source, i) => order.indexOf(source) === i && (source !== "rottentomatoes" || rottenTomatoes))
+}
+// whether a score is the one asked for, or a stand-in that the badge should name
+export function isFallback(sources: RatingSources, mediaType: string, source: RatingSource) {
+	const { film, series, miniseries } = parseKey(sources)
+	const chosen = mediaType === "tv" ? series : film
+	return source !== chosen && !(mediaType === "tv" && miniseries && source === "letterboxd")
+}
+// whether films can get a Letterboxd score at all, so the friends settings know if they apply
+export const letterboxdInUse = (sources: RatingSources) =>
+	scoreOrder(sources, "movie").includes("letterboxd") || scoreOrder(sources, "tv", true).includes("letterboxd")
 
 // red, orange, yellow, light green, green (src/design/tokens.ts)
 export const SCORE_COLORS = scoreScale

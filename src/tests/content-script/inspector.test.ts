@@ -167,7 +167,7 @@ function openFilm(personal: PersonalStatus = { watchlist: true }) {
 it("labels both scores and returns keyboard navigation to the card row", () => {
 	const { badge, panel } = openFilm()
 	expect(panel.querySelector(".score")?.textContent).toContain("7 ratings")
-	expect(panel.querySelector(".score")?.textContent).toContain("125K ratings")
+	expect(panel.querySelector<HTMLElement>(".scores .cell")?.title).toContain("125K ratings")
 	expect(badge.getAttribute("aria-expanded")).toBe("true")
 	badge.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
 	expect(panel.activeElement?.getAttribute("aria-label")).toBe("Not this title?")

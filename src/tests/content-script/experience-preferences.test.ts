@@ -42,16 +42,16 @@ describe("experience preferences integration", () => {
 		expect(state.Video.dimLowRatings).toBe(true)
 		expect(state.General.hideBelowRating).toBe(true)
 	})
-	it("picks which sites badge ratings come from", async () => {
+	it("picks which site's score films get", async () => {
 		const { root, state } = mount(fresh())
 		const select = Array.from(root.querySelectorAll<HTMLSelectElement>("label.sb-cutoff select")).find((el) =>
-			el.closest("label")?.textContent?.includes("Ratings from"),
+			el.closest("label")?.textContent?.includes("Score on films"),
 		)!
-		expect(select.value).toBe("both")
+		expect(select.value).toBe("letterboxd")
 		select.value = "imdb"
 		select.dispatchEvent(new Event("change"))
 		await nextTick()
-		expect(state.General.ratingSources).toBe("imdb")
+		expect(state.General.filmScore).toBe("imdb")
 	})
 	it("keeps the classic badge by default and shows the glass slider only for Liquid Glass", async () => {
 		const { root, state } = mount(fresh())

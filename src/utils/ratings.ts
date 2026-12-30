@@ -1,12 +1,12 @@
 import { request, NetworkRequestError, readText, readJson } from "./network"
-// External rating sources (Letterboxd for films, IMDb for TV and as a fallback).
+// External rating sources: Letterboxd, IMDb (which also carries Metacritic's score) and Rotten Tomatoes.
 // These run in the background service worker: neither site sends CORS headers to the
 // streaming pages, so the content scripts can't fetch them directly.
 
-export type RatingSource = "letterboxd" | "imdb" | "tmdb"
+export type RatingSource = "letterboxd" | "imdb" | "rottentomatoes" | "metacritic" | "tmdb"
 export type ExternalRating = {
 	source: Exclude<RatingSource, "tmdb">
-	// native scale: Letterboxd 0.5-5, IMDb 1-10
+	// native scale: Letterboxd 0.5-5, IMDb 1-10, Rotten Tomatoes 0-100%, Metacritic 0-100
 	rating: number
 	rating_count: number
 	url: string
@@ -237,13 +237,19 @@ export async function fetchLetterboxdProfile(username: string): Promise<Letterbo
 	}
 }
 
-export async function fetchImdbRating(imdbId: string): Promise<ExternalRating | null> {
-	if (!/^tt\d+$/.test(imdbId)) return null
-	const summary = await request(
+type ImdbTitle = {
+	ratingsSummary?: { aggregateRating?: number; voteCount?: number }
+	metacritic?: { metascore?: { score?: number; reviewCount?: number }; url?: string }
+}
+export type ImdbScores = { imdb: ExternalRating | null; metacritic: ExternalRating | null }
+// IMDb's rating and the Metascore IMDb shows beside it, in one request
+export async function fetchImdbScores(imdbId: string): Promise<ImdbScores> {
+	if (!/^tt\d+$/.test(imdbId)) return { imdb: null, metacritic: null }
+	const title: ImdbTitle | null = await request(
 		"https://caching.graphql.imdb.com/",
 		async (response) => {
 			assertNotTransient(response, "IMDb")
-			return response.ok ? (await readJson(response))?.data?.title?.ratingsSummary : null
+			return response.ok ? (await readJson(response))?.data?.title : null
 		},
 		{
 			method: "POST",
@@ -253,17 +259,77 @@ export async function fetchImdbRating(imdbId: string): Promise<ExternalRating | 
 				"x-imdb-client-name": "imdb-web-next",
 			},
 			body: JSON.stringify({
-				query: `{ title(id: "${imdbId}") { ratingsSummary { aggregateRating voteCount } } }`,
+				query: `{ title(id: "${imdbId}") { ratingsSummary { aggregateRating voteCount } metacritic { metascore { score reviewCount } url } } }`,
 			}),
 		},
 	)
-	if (!summary?.aggregateRating) return null
+	const summary = title?.ratingsSummary
+	const metascore = title?.metacritic?.metascore
 	return {
-		source: "imdb",
-		rating: summary.aggregateRating,
-		rating_count: summary.voteCount ?? 0,
-		url: `https://www.imdb.com/title/${imdbId}/`,
+		imdb: summary?.aggregateRating
+			? {
+					source: "imdb",
+					rating: summary.aggregateRating,
+					rating_count: summary.voteCount ?? 0,
+					url: `https://www.imdb.com/title/${imdbId}/`,
+				}
+			: null,
+		metacritic: metascore?.score
+			? {
+					source: "metacritic",
+					rating: metascore.score,
+					rating_count: metascore.reviewCount ?? 0,
+					url: title?.metacritic?.url?.split("?")[0] ?? `https://www.metacritic.com/`,
+				}
+			: null,
 	}
+}
+
+// Rotten Tomatoes' search page lists each match with its Tomatometer, so one small page gives the score without
+// loading the title's own (much larger) page. Films are under type="movie", shows under type="tvSeries".
+const RT_ROW_RE = /<search-page-media-row([^>]*)>([\s\S]*?)<\/search-page-media-row>/g
+// film rows spell their attributes release-year, show rows releaseyear
+const attribute = (attributes: string, name: string) =>
+	new RegExp(`\\b${name.replaceAll("-", "-?")}="([^"]*)"`).exec(attributes)?.[1] ?? ""
+const normalTitle = (title: string) =>
+	decodeEntities(title)
+		.normalize("NFKD")
+		.replaceAll(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replaceAll(/[^a-z0-9]+/g, " ")
+		.trim()
+export function parseRottenTomatoesSearch(
+	html: string,
+	title: string,
+	year: number | null,
+	mediaType: string,
+): ExternalRating | null {
+	const section = new RegExp(
+		`<search-page-result[^>]*type="${mediaType === "tv" ? "tvSeries" : "movie"}"[^>]*>([\\s\\S]*?)</search-page-result>`,
+	).exec(html)?.[1]
+	if (!section) return null
+	const wanted = normalTitle(title)
+	for (const [, attributes, body] of section.matchAll(RT_ROW_RE)) {
+		const url = /href="(https:\/\/www\.rottentomatoes\.com\/(?:m|tv)\/[^"]+)"[^>]*slot="title"/.exec(body)?.[1]
+		const name = /slot="title"[^>]*>([\s\S]*?)<\/a>/.exec(body)?.[1] ?? ""
+		if (!url || normalTitle(name) !== wanted) continue
+		const rowYear = Number(attribute(attributes, mediaType === "tv" ? "start-year" : "release-year"))
+		if (year && rowYear && Math.abs(rowYear - year) > 1) continue
+		const score = Number(attribute(attributes, "tomatometer-score"))
+		if (!attribute(attributes, "tomatometer-score") || !Number.isFinite(score)) return null
+		return { source: "rottentomatoes", rating: score, rating_count: 0, url }
+	}
+	return null
+}
+export async function fetchRottenTomatoes(title: string, year: number | null, mediaType: string) {
+	const html = await request(
+		`https://www.rottentomatoes.com/search?search=${encodeURIComponent(title)}`,
+		async (response) => {
+			assertNotTransient(response, "Rotten Tomatoes")
+			return response.ok ? readText(response) : null
+		},
+	)
+	return html ? parseRottenTomatoesSearch(html, title, year, mediaType) : null
 }
 
 export type ImdbEpisodeRating = {
