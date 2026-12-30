@@ -9,6 +9,8 @@ const CARD = 'a[href], [role="link"], [role="button"], button'
 // artwork smaller than this is a channel logo, an avatar or an icon
 const MIN_WIDTH = 72
 const MIN_HEIGHT = 40
+// streamBuddy's own badge, a link with a label of its own, is never a card or a card's title
+const OWN = ".sb-card-rating"
 const CHROME = 'header, nav, footer, [role="banner"], [role="navigation"], [role="contentinfo"], [role="dialog"]'
 
 // words that label artwork without naming the title
@@ -74,14 +76,15 @@ function isNamedPoster(art: HTMLElement) {
 // The card around a piece of artwork: the link or button it sits in, or, where the site lays an empty link over the
 // artwork instead of wrapping it (Mubi), the smallest box that holds both, else a poster's own box
 function cardFor(art: HTMLElement): HTMLElement | null {
+	if (art.closest(OWN)) return null
 	const wrapping = art.closest<HTMLElement>(CARD)
 	if (wrapping) return fitsArtwork(wrapping, art) ? wrapping : null
 	const artRect = art.getBoundingClientRect()
 	let box = art.parentElement
 	for (let depth = 0; box && box !== document.body && depth < 5; depth++, box = box.parentElement) {
 		if (!fitsArtwork(box, art)) break
-		const link = Array.from(box.querySelectorAll(CARD)).find((candidate) =>
-			overlaps(candidate.getBoundingClientRect(), artRect),
+		const link = Array.from(box.querySelectorAll(CARD)).find(
+			(candidate) => !candidate.closest(OWN) && overlaps(candidate.getBoundingClientRect(), artRect),
 		)
 		if (link) return box
 	}
@@ -100,7 +103,10 @@ export function findCards(root: ParentNode = document): HTMLElement[] {
 		// the largest artwork in a card is its own; a second, smaller one is a logo or a channel mark
 		const known = cards.get(card)
 		if (known && known.art !== art && known.art.isConnected) continue
-		cards.set(card, { art, link: card.matches(CARD) ? card : (card.querySelector(CARD) ?? card) })
+		cards.set(card, {
+			art,
+			link: card.matches(CARD) ? card : (card.querySelector(`:is(${CARD}):not(${OWN} *, ${OWN})`) ?? card),
+		})
 		found.add(card)
 	}
 	return [...found]
@@ -110,7 +116,9 @@ export function findCards(root: ParentNode = document): HTMLElement[] {
 function textPieces(element: Element | null | undefined, limit = 6): string[] {
 	if (!element) return []
 	const pieces: string[] = []
-	const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+	const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, (node) =>
+		node.parentElement?.closest(OWN) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+	)
 	for (let node = walker.nextNode(); node && pieces.length < limit; node = walker.nextNode()) {
 		const text = node.textContent?.trim()
 		if (text) pieces.push(text)
@@ -124,7 +132,7 @@ export function cardTitle(card: HTMLElement): CardTitle | undefined {
 	const art = known?.art
 	const link = known?.link ?? card
 	const img = art instanceof HTMLImageElement ? art : art?.querySelector("img")
-	const heading = card.querySelector('h1, h2, h3, h4, h5, h6, [class*="title" i]')
+	const heading = card.querySelector(`:is(h1, h2, h3, h4, h5, h6, [class*="title" i]):not(${OWN} *)`)
 	const labelledBy = link.getAttribute("aria-labelledby")
 	const candidates = [
 		link.getAttribute("aria-label"),

@@ -304,7 +304,10 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 	}
 	// a near miss on a site whose labels can be anything is more likely another title than this one; a title the
 	// viewer corrected is theirs to vouch for
-	if (site.exactTitles && !overrideFor(title) && !sameTitle(data.title, title)) {
+	const cardYear = Number(site.titleYear?.(card))
+	const year = Number(data.release_date?.slice(0, 4))
+	const otherYear = !!cardYear && !!year && Math.abs(cardYear - year) > 2
+	if (site.exactTitles && !overrideFor(title) && (!sameTitle(data.title, title) || otherYear)) {
 		debugLog("not the card's title:", title, data.title)
 		checkedCards.mark(card, checkedKey(title), Number.POSITIVE_INFINITY)
 		return

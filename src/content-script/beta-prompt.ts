@@ -7,7 +7,7 @@ import logo from "@/assets/Logo/icon.svg?raw"
 
 const STYLE = `
 * { box-sizing: border-box; }
-.card { position: fixed; right: 20px; bottom: 20px; z-index: 2147483646; width: 320px; padding: 14px 14px 12px;
+.card { position: fixed; right: 20px; bottom: 20px; z-index: 9999; width: 320px; padding: 14px 14px 12px;
 	border: 1px solid var(--sb-line-glass-soft); border-radius: 18px; background: var(--sb-glass-panel);
 	-webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-glass-edge);
 	color: var(--sb-text); font: 500 13px/1.4 var(--sb-font-page); animation: arrive 260ms var(--sb-ease-arrive); }
