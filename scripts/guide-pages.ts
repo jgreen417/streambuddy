@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 
-// npm run guides: writes the answer pages under docs/ (one per service, and the Trim comparison) and docs/sitemap.xml.
+// npm run guides: writes the answer pages under docs/ (one per service) and docs/sitemap.xml.
 // The pages answer the question people search for ("letterboxd ratings on netflix") in plain words first, so search
 // engines and AI assistants can quote them. Edit the copy here, not in the generated HTML.
 
@@ -167,7 +167,7 @@ const services: ServicePage[] = [
 			},
 			{
 				q: "Why Letterboxd for films and IMDb for series?",
-				a: "Letterboxd is a film diary, so its averages are the better guide to films, while it has little on TV. IMDb rates every series and episode. You can switch either to IMDb, Letterboxd or TMDb scores in the settings.",
+				a: "Letterboxd is a film diary, so its averages are the better guide to films, while it has little on TV. IMDb rates every series and episode. You can pick other score sources in the settings.",
 			},
 			...common("Netflix"),
 		],
@@ -400,10 +400,7 @@ const services: ServicePage[] = [
 ]
 
 type Guide = { slug: string; title: string; label: string }
-const guides: Guide[] = [
-	...services.map((s) => ({ slug: s.slug, title: `Ratings on ${s.name}`, label: s.name })),
-	{ slug: "trim-vs-streambuddy", title: "Trim vs streamBuddy", label: "How it compares with Trim" },
-]
+const guides: Guide[] = [...services.map((s) => ({ slug: s.slug, title: `Ratings on ${s.name}`, label: s.name }))]
 
 function badge(b: Badge) {
 	const col =
@@ -511,7 +508,7 @@ ${faq(page.questions)}
 </section>
 <footer>
 <p><a href="../">streamBuddy home</a><a href="https://github.com/jgreen417/streambuddy">Source and issues</a><a href="${REQUEST}">Request a service or feature</a><a href="${PRIVACY}">Privacy</a></p>
-<p>streamBuddy is an independent project and is not affiliated with or endorsed by Letterboxd, IMDb, Netflix, Amazon, Warner Bros. Discovery, Disney, Crunchyroll, Tubi or Trim. Ratings belong to their respective sites. This product uses the TMDb API but is not endorsed or certified by TMDb. Posters come from TMDb, and the scores and friends shown are examples.</p>
+<p>streamBuddy is an independent project and is not affiliated with or endorsed by Letterboxd, IMDb, Netflix, Amazon, Warner Bros. Discovery, Disney, Crunchyroll or Tubi. Ratings belong to their respective sites. This product uses the TMDb API but is not endorsed or certified by TMDb. Posters come from TMDb, and the scores and friends shown are examples.</p>
 </footer>
 </main>
 <script type="application/ld+json">
@@ -569,127 +566,11 @@ ${items(s.limits, "feats limits")}
 	})
 }
 
-// Every claim about Trim is from its own pages, checked on CHECKED: its Chrome Web Store listing, gettrim.cc, its
-// Firefox Add-ons listing and its privacy policy (all linked under "Sources" on the page).
-const TRIM_CWS = "https://chromewebstore.google.com/detail/trim-imdb-rating-on-netfl/lpgajkhkagnpdjklmpgjeplmgffnhhjj"
-const TRIM_SITE = "https://gettrim.cc/"
-const TRIM_AMO = "https://addons.mozilla.org/firefox/addon/trim-imdb-ratings-on-netflix/"
-const TRIM_PRIVACY = "https://goodmovies.io/trim/privacy-policy"
-
-const rows: [string, string, string][] = [
-	[
-		"Scores shown",
-		"IMDb and Rotten Tomatoes (critics and audience); Metacritic too in the Firefox listing",
-		"Letterboxd average on films, IMDb rating on series; TMDb or one source everywhere if you prefer",
-	],
-	[
-		"Letterboxd",
-		"Not mentioned in its listing or site",
-		"Letterboxd averages, your friends' scores, your own stars and watchlist marks",
-	],
-	["Episode ratings", "Not mentioned", "IMDb score on every episode, best of the season starred"],
-	[
-		"Services",
-		"Netflix, Prime Video, Disney+ and HBO Max; the Firefox listing also names Hulu, Apple TV and Peacock",
-		"Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi",
-	],
-	[
-		"Hide low-rated titles",
-		"Fade by IMDb, Rotten Tomatoes audience score and year; hide single titles with “Not interested”",
-		"Hide below a score you choose; watched films can fade back",
-	],
-	[
-		"Netflix extras",
-		"Hidden genres in a dropdown, a “best” view and sorting in grid views",
-		"Hide the mobile-games and Top 10 rows; sort search results by rating",
-	],
-	["Intro and credits skipping", "Not mentioned", "Intros, recaps, credits, “Still watching?” and ads, each optional"],
-	[
-		"Playback speed",
-		"[ and ] shortcuts on Netflix, Prime Video, Disney+ and HBO Max",
-		"Remembered per service, Shift + < and > shortcuts, and a speed menu where the player has none",
-	],
-	["Price", "Free to install; some features need Trim Premium", "Free, with no paid tier"],
-	["Source code", "No public source that we could find", "Open source, GPL-3.0"],
-	[
-		"Your data",
-		"Its store listing declares no data collection; its privacy policy says it may collect device and country information and process data on its servers",
-		"No developer server and no analytics; requests go straight to TMDb, Letterboxd and IMDb",
-	],
-	["Browsers", "Desktop Chrome; also listed on Firefox Add-ons", "Desktop Chrome and Firefox"],
-	["Users and rating", "50,000 Chrome users, 3.3 stars from 383 ratings", "18 Chrome users, 5.0 stars from 1 rating"],
-]
-
-const trimQuestions: Question[] = [
-	{
-		q: "What's the difference between Trim and streamBuddy?",
-		a: "Trim shows IMDb and Rotten Tomatoes scores and has extra Netflix browsing tools such as hidden genres. streamBuddy shows Letterboxd averages for films and IMDb ratings for series, with your Letterboxd friends' scores, episode ratings and intro skipping, and it is open source with no paid tier.",
-	},
-	{
-		q: "Is there a Trim alternative with Letterboxd ratings?",
-		a: "streamBuddy is one. It puts the Letterboxd average on every film on Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi, and your friends' scores once you add your Letterboxd username.",
-	},
-	{
-		q: "Can I use both?",
-		a: "You can, but both draw a badge in the corner of each card, so they may overlap. Try one at a time.",
-	},
-	...common("Netflix").slice(0, 2),
-]
-
-function trimPage() {
-	const h1 = "Trim vs streamBuddy: which ratings extension should you use?"
-	const table = rows
-		.map(
-			([what, trim, buddy]) => `<tr><th scope="row">${esc(what)}</th><td>${esc(trim)}</td><td>${esc(buddy)}</td></tr>`,
-		)
-		.join("")
-	const body = `<p class="crumbs"><a href="../">streamBuddy</a> / Guides / Trim vs streamBuddy</p>
-<h1>${esc(h1)}</h1>
-<p class="answer"><b>Pick Trim if you want IMDb and Rotten Tomatoes scores and extra Netflix browsing tools.</b> <b>Pick streamBuddy if you use Letterboxd,</b> want episode ratings or intro skipping, or prefer a free, open-source extension with no server. This page is written by streamBuddy's developer, so every Trim fact below links to Trim's own pages.</p>
-${ctas("trim-vs-streambuddy")}
-<p class="updated">Checked against Trim 8.05 and streamBuddy 1.3.0 on ${CHECKED.text}.</p>
-<section>
-<h2>Side by side</h2>
-<div class="table"><table><thead><tr><th scope="col"></th><th scope="col">Trim</th><th scope="col">streamBuddy</th></tr></thead><tbody>${table}</tbody></table></div>
-</section>
-<section>
-<h2>Which to choose</h2>
-<div class="pick">
-<div><h3>Choose Trim if</h3><ul><li>You go by Rotten Tomatoes or IMDb scores on films</li><li>You want Netflix's hidden genres and a “best of genre” view</li><li>You watch on Hulu, Apple TV or Peacock, which its Firefox listing names</li><li>You'd rather use something with a long track record and many users</li></ul></div>
-<div><h3>Choose streamBuddy if</h3><ul><li>You log films on Letterboxd and want your friends' scores on the poster</li><li>You want an IMDb score on every episode</li><li>You watch Crunchyroll or Tubi</li><li>You want intro, recap and credits skipping in the same extension</li><li>You want it free and open source, with no server and no analytics</li></ul></div>
-</div>
-</section>
-<section>
-<h2>Sources</h2>
-<ul class="sources">
-<li>Trim: <a href="${TRIM_CWS}">Chrome Web Store listing</a></li>
-<li>Trim: <a href="${TRIM_SITE}">gettrim.cc</a></li>
-<li>Trim: <a href="${TRIM_AMO}">Firefox Add-ons listing</a></li>
-<li>Trim: <a href="${TRIM_PRIVACY}">privacy policy</a></li>
-<li>streamBuddy: <a href="${CHROME}">Chrome Web Store listing</a></li>
-<li>streamBuddy: <a href="https://github.com/jgreen417/streambuddy">source code</a></li>
-<li>streamBuddy: <a href="${PRIVACY}">privacy policy</a></li>
-</ul>
-<p>Spot something out of date? <a href="https://github.com/jgreen417/streambuddy/issues">Open an issue</a> and it will be fixed.</p>
-</section>`
-	return shell({
-		slug: "trim-vs-streambuddy",
-		title: "Trim vs streamBuddy: IMDb and Letterboxd ratings extensions compared",
-		h1,
-		description:
-			"An honest comparison of Trim and streamBuddy, two extensions that add ratings to Netflix and other streaming sites: scores, services, skipping, price and privacy.",
-		questions: trimQuestions,
-		body,
-	})
-}
-
 const docs = new URL("../docs/", import.meta.url)
 for (const s of services) {
 	mkdirSync(new URL(`${s.slug}/`, docs), { recursive: true })
 	writeFileSync(new URL(`${s.slug}/index.html`, docs), servicePage(s))
 }
-mkdirSync(new URL("trim-vs-streambuddy/", docs), { recursive: true })
-writeFileSync(new URL("trim-vs-streambuddy/index.html", docs), trimPage())
 
 const urls = ["", ...guides.map((g) => `${g.slug}/`)]
 writeFileSync(
