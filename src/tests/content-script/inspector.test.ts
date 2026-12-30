@@ -296,7 +296,7 @@ it("folds the friends list on the first Escape and closes on the second, returni
 	badge.remove()
 })
 
-it("moves a panel opened low on the screen up when the friends list grows it, and back when Escape folds it", async () => {
+it("flips a panel opened low on the screen upwards when the friends list grows it, and back when Escape folds it", async () => {
 	const rect = (top: number, height: number, left = 100, width = 80) =>
 		({ top, bottom: top + height, left, right: left + width, width, height, x: left, y: top }) as DOMRect
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -315,7 +315,8 @@ it("moves a panel opened low on the screen up when the friends list grows it, an
 	toggle.click()
 	layout()
 	await nextFrame()
-	expect(host.style.top).toBe("360px")
+	// too tall to open down from the badge, so it opens up from the badge's bottom edge
+	expect(host.style.top).toBe("240px")
 
 	panel.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }))
 	layout()
