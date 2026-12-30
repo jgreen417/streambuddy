@@ -120,7 +120,9 @@ type MovieMatch = {
 	release_date?: string
 	first_air_date?: string
 	poster_path: string | null
+	// search results carry ids; a title's details (a corrected match) carry { id, name } instead
 	genre_ids?: number[]
+	genres?: { id: number }[]
 }
 
 async function compileMovie(
@@ -142,7 +144,7 @@ async function compileMovie(
 		media_type: mediaType,
 		score: match.vote_average,
 		vote_count: match.vote_count,
-		genres: match.genre_ids?.slice(0, 2),
+		genres: (match.genre_ids ?? match.genres?.map(({ id }) => id))?.slice(0, 2),
 		release_date: release,
 		title: name,
 		poster_path: match.poster_path ?? null,
