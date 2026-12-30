@@ -57,7 +57,7 @@ export function showBetaPrompt(site: BetaSite, answer: (on: boolean) => void) {
 	top.append(icon, title, tag)
 
 	const text = document.createElement("p")
-	text.textContent = `streamBuddy isn't built for ${site.name} yet, but the beta can add Letterboxd and IMDb ratings to its posters, and speed control. Some posters may be missed or get the wrong rating.`
+	text.textContent = "Adds ratings and speed control here. Some posters may be missed."
 
 	const actions = document.createElement("div")
 	actions.className = "actions"
