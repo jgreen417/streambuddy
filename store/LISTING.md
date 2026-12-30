@@ -9,7 +9,7 @@ Paste these into the Developer Dashboard. Character limits are noted where the s
 Keep service names out of the title: Chrome's keyword-spam policy covers titles, and 1.1.0 was already rejected for keyword-heavy copy. The services go in the summary and description instead.
 
 **Summary** (132 max, currently 123; name a few services, not all of them: Chrome rejected 1.1.0's full list as excessive keywords):
-> Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: friends' scores, episode ratings and intro skipping.
+> Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more: friends' scores, episode ratings and intro skipping.
 
 **Category:** Entertainment
 
@@ -17,7 +17,7 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 
 **Description:**
 
-> streamBuddy shows Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more of the streaming sites you already use. Every title card gets one clear score, with your friends' ratings beside it. Hover for the rest: Letterboxd, IMDb, Rotten Tomatoes and Metacritic side by side, with the year and genres.
+> streamBuddy shows Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more of the streaming sites you already use. Every title card gets one clear score, with your friends' ratings beside it. Hover for the rest: Letterboxd, IMDb, Rotten Tomatoes and Metacritic side by side, with the year and genres.
 >
 > Scores your way
 > • One score on every poster: the Letterboxd average on films and the IMDb rating on series, unless you pick another
@@ -133,7 +133,7 @@ Submit at https://addons.mozilla.org/developers/addon/submit/ and choose "On thi
 **Add-on URL:** `streambuddy`
 
 **Summary** (250 max):
-> Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: your friends' scores on every poster, an IMDb rating on every episode, and optional skipping of intros, recaps and credits. Free, open source, no tracking.
+> Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more: your friends' scores on every poster, an IMDb rating on every episode, and optional skipping of intros, recaps and credits. Free, open source, no tracking.
 
 **Description:** reuse the Chrome description above. AMO supports basic Markdown, so the sentence-case headings can become `**bold**`.
 

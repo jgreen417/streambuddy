@@ -1,6 +1,6 @@
 {
 	"displayName": "streamBuddy",
-	"description": "Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: friends' scores, episode ratings and intro skipping.",
+	"description": "Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more: friends' scores, episode ratings and intro skipping.",
 	"name": "streambuddy",
 	"version": "1.3.0",
 	"scripts": {
