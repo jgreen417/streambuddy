@@ -1,3 +1,4 @@
+import { hexAlpha } from "@/design/tokens"
 import { classicLook, installPageFeatureStyle, type BadgeLook } from "./page-feature-styles"
 import type { RatingSource } from "./ratings"
 import { getScoreColor } from "./rating-sources"
@@ -197,15 +198,6 @@ export function readEpisodeCards(site: FeatureSite, root: HTMLElement) {
 	return cards
 }
 
-// the rounding of an episode thumbnail's bottom-right corner, where the chip sits: on the thumbnail or its image
-function episodeCornerRadius(target: HTMLElement) {
-	const radius = (el: Element | null) => {
-		const value = el ? getComputedStyle(el).borderBottomRightRadius : ""
-		return value.endsWith("px") ? Number.parseFloat(value) || 0 : 0
-	}
-	return Math.max(radius(target), radius(target.querySelector("img")))
-}
-
 // how far a watched episode's progress bar reaches up from the thumbnail's bottom edge (Max), for the chip to sit above
 function progressBarHeight(target: HTMLElement) {
 	const bar = target.querySelector('[data-testid="progress-bar"]')
@@ -334,7 +326,6 @@ export class EpisodeRatings {
 					chip.rel = "noopener noreferrer"
 					const score = document.createElement("span")
 					score.className = "sb-episode-score"
-					score.style.background = getScoreColor("imdb", rating.rating)
 					score.textContent = rating.rating.toFixed(1)
 					const isBest = best !== null && rating.rating === best
 					if (isBest) {
@@ -347,9 +338,10 @@ export class EpisodeRatings {
 					chip.append(score)
 					if (isBest) chip.dataset.best = "true"
 					look.apply(chip)
-					const radius = episodeCornerRadius(entry.target)
-					chip.style.setProperty("--sb-badge-r", `${Math.max(radius - 3, 2)}px`)
-					chip.style.setProperty("--sb-pill-r", `${Math.max(radius - 6, 2)}px`)
+					// after the look, which sets the chip's own background
+					const band = getScoreColor("imdb", rating.rating)
+					chip.style.setProperty("--sb-episode-band", band)
+					chip.style.background = `linear-gradient(90deg, ${hexAlpha(band, 0.26)}, ${hexAlpha(band, 0.08)} 60%, ${hexAlpha(band, 0)}), var(--sb-badge-bg)`
 					const bar = progressBarHeight(entry.target)
 					if (bar) chip.style.bottom = `${bar + 3}px`
 					chip.title = `S${season} E${entry.episode}: ${rating.title} · ${rating.votes.toLocaleString()} IMDb ratings${isBest ? " · Best rated episode of the season" : ""}`
