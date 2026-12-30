@@ -2,7 +2,7 @@ import { friendColors } from "@/design/tokens"
 import { installPageFeatureStyle } from "./page-feature-styles"
 import { BIDI_MARKS, type FeatureRating } from "./page-features"
 import { getLetterboxdSlug } from "./ratings"
-import { RATING_SOURCES, getScoreColor } from "./rating-sources"
+import { RATING_SOURCES, formatScore, getScoreColor, hasScore } from "./rating-sources"
 
 // Who's watching, as far as the credits review needs to know.
 export type ReviewViewer = {
@@ -93,7 +93,7 @@ function face(name: string) {
 }
 
 function scorePill(source: FeatureRating["source"], rating: number) {
-	const pill = el("span", "sb-review-score", rating.toFixed(1))
+	const pill = el("span", "sb-review-score", formatScore(source, rating))
 	pill.style.background = getScoreColor(source, rating)
 	return pill
 }
@@ -261,7 +261,7 @@ export class CreditsRatingPrompt {
 			}
 		} else {
 			const line = el("div", "sb-review-average")
-			if (score) line.append(scorePill(data.source, score))
+			if (hasScore(data.source, score)) line.append(scorePill(data.source, score))
 			line.append(el("span", "", RATING_SOURCES[data.source].scoreLabel))
 			section.append(line)
 			if (state === "unlinked")
@@ -330,7 +330,8 @@ export class CreditsRatingPrompt {
 		// logged and unlinked pills need the room for their button; the card shows the score
 		const pillScore =
 			state === "friends" ? data.friends_rating : state === "logged" || state === "unlinked" ? undefined : score
-		if (pillScore) toggle.append(scorePill(state === "friends" ? "letterboxd" : data.source, pillScore))
+		const pillSource = state === "friends" ? "letterboxd" : data.source
+		if (hasScore(pillSource, pillScore)) toggle.append(scorePill(pillSource, pillScore))
 		pill.append(toggle)
 		if (state === "logged") pill.append(filmLink("sb-review-action", "Log again"))
 		if (state === "unlinked") {

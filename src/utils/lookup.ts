@@ -36,6 +36,7 @@ type TMDBResponse = {
 	total_results: number
 }
 type TvDetails = {
+	name?: string
 	seasons?: Array<{ season_number?: number; episode_count?: number }>
 	// "Miniseries" for a limited series, as TMDb's contributors tag it
 	type?: string
@@ -78,18 +79,19 @@ async function imdbIdFor(mediaType: string, tmdbId: number): Promise<string | nu
 	if (isLookupError(ids)) return ids
 	return ids?.imdb_id || null
 }
-// a film's IMDb id, or a show's with whether TMDb calls it a miniseries, in one request
-async function titleIds(
-	mediaType: string,
-	tmdbId: number,
-): Promise<{ imdbId: string | null; miniseries: boolean } | LookupError> {
-	if (mediaType !== "tv") {
-		const imdbId = await imdbIdFor(mediaType, tmdbId)
-		return isLookupError(imdbId) ? imdbId : { imdbId, miniseries: false }
-	}
-	const details = await tmdb<TvDetails>(`tv/${tmdbId}?append_to_response=external_ids`)
+type TitleIds = { imdbId: string | null; miniseries: boolean; englishTitle: string | null }
+// a title's IMDb id, its English title (Rotten Tomatoes is searched in English), and for a show whether TMDb calls
+// it a miniseries, in one request
+async function titleIds(mediaType: string, tmdbId: number): Promise<TitleIds | LookupError> {
+	const details = await tmdb<TvDetails & { title?: string }>(
+		`${mediaType === "tv" ? "tv" : "movie"}/${tmdbId}?append_to_response=external_ids&language=en-US`,
+	)
 	if (isLookupError(details)) return details
-	return { imdbId: details?.external_ids?.imdb_id || null, miniseries: details?.type === "Miniseries" }
+	return {
+		imdbId: details?.external_ids?.imdb_id || null,
+		miniseries: mediaType === "tv" && details?.type === "Miniseries",
+		englishTitle: details?.title || details?.name || null,
+	}
 }
 
 // title: as the card wrote it (the Letterboxd guess is keyed by it); name: TMDb's, which other sites are searched by
@@ -98,7 +100,7 @@ export type TitleRef = { tmdbId: number; mediaType: string; title: string; name:
 async function scoreFrom(
 	source: ExternalRating["source"],
 	ref: TitleRef,
-	ids: () => Promise<{ imdbId: string | null; miniseries: boolean } | LookupError>,
+	ids: () => Promise<TitleIds | LookupError>,
 	imdb: () => Promise<ImdbScores | LookupError | null>,
 	friends: boolean,
 ): Promise<ExternalRating | null | LookupError> {
@@ -110,8 +112,12 @@ async function scoreFrom(
 		if (isLookupError(found)) return found
 		return found.imdbId ? sendMessage("letterboxdSeries", { imdbId: found.imdbId, friends }, "background") : null
 	}
-	if (source === "rottentomatoes")
-		return sendMessage("rottenTomatoes", { title: ref.name, year: ref.year, mediaType: ref.mediaType }, "background")
+	if (source === "rottentomatoes") {
+		const found = await ids()
+		if (isLookupError(found)) return found
+		const title = found.englishTitle ?? ref.name
+		return sendMessage("rottenTomatoes", { title, year: ref.year, mediaType: ref.mediaType }, "background")
+	}
 	const scores = await imdb()
 	if (!scores || isLookupError(scores)) return scores
 	return source === "imdb" ? scores.imdb : scores.metacritic
@@ -156,16 +162,23 @@ export async function getExternalRating(
 }
 
 // Every score the hover card shows, besides the one already on the poster. Asked for only when the card opens.
+// transient: a site failed for a moment, so the scores may be incomplete and shouldn't be kept
 export type AllScores = Partial<Record<ExternalRating["source"], ExternalRating>>
-export async function getAllScores(ref: TitleRef, known: ExternalRating["source"] | "tmdb"): Promise<AllScores> {
-	if (ref.mediaType !== "movie" && ref.mediaType !== "tv") return {}
-	const wantsLetterboxd = known !== "letterboxd"
+export async function getAllScores(
+	ref: TitleRef,
+	known: ExternalRating["source"] | "tmdb",
+): Promise<{ scores: AllScores; transient: boolean }> {
+	if (ref.mediaType !== "movie" && ref.mediaType !== "tv") return { scores: {}, transient: false }
 	const found = await titleIds(ref.mediaType, ref.tmdbId)
-	if (isLookupError(found)) return {}
+	if (isLookupError(found)) return { scores: {}, transient: true }
 	const [imdb, rt, letterboxd] = await Promise.all([
 		found.imdbId ? sendMessage("imdbScores", { imdbId: found.imdbId }, "background") : null,
-		sendMessage("rottenTomatoes", { title: ref.name, year: ref.year, mediaType: ref.mediaType }, "background"),
-		!wantsLetterboxd
+		sendMessage(
+			"rottenTomatoes",
+			{ title: found.englishTitle ?? ref.name, year: ref.year, mediaType: ref.mediaType },
+			"background",
+		),
+		known === "letterboxd"
 			? null
 			: ref.mediaType === "tv" && found.miniseries && found.imdbId
 				? sendMessage("letterboxdSeries", { imdbId: found.imdbId, friends: false }, "background")
@@ -174,14 +187,10 @@ export async function getAllScores(ref: TitleRef, known: ExternalRating["source"
 					: null,
 	])
 	const scores: AllScores = {}
-	for (const rating of [
-		letterboxd,
-		imdb && !isLookupError(imdb) ? imdb.imdb : null,
-		rt,
-		imdb && !isLookupError(imdb) ? imdb.metacritic : null,
-	])
+	const imdbScores = imdb && !isLookupError(imdb) ? imdb : null
+	for (const rating of [letterboxd, imdbScores?.imdb, rt, imdbScores?.metacritic])
 		if (rating && !isLookupError(rating) && hasScore(rating.source, rating.rating)) scores[rating.source] = rating
-	return scores
+	return { scores, transient: [imdb, rt, letterboxd].some(isLookupError) }
 }
 
 // A show's last episode gets the pill when Letterboxd has a page for the show, which it only has for limited series.

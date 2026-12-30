@@ -70,20 +70,23 @@ function lookupFailed(error: unknown) {
 // Benchmarked on a 40-card homepage, a cap of 8 made badges slower than no cap (1.44s vs 0.90s average) and 32 was
 // within noise of uncapped (0.92s). The cap stays at 8 so a page of cards never floods Letterboxd; the cache absorbs
 // repeat visits.
-const MAX_LETTERBOXD_LOOKUPS = 8
-let activeLetterboxdLookups = 0
-const waitingLetterboxdLookups: Array<() => void> = []
-async function withLetterboxdSlot<T>(task: () => Promise<T>): Promise<T> {
-	if (activeLetterboxdLookups >= MAX_LETTERBOXD_LOOKUPS)
-		await new Promise<void>((resolve) => waitingLetterboxdLookups.push(resolve))
-	activeLetterboxdLookups++
-	try {
-		return await task()
-	} finally {
-		activeLetterboxdLookups--
-		waitingLetterboxdLookups.shift()?.()
+function limiter(max: number) {
+	let active = 0
+	const waiting: Array<() => void> = []
+	return async <T>(task: () => Promise<T>): Promise<T> => {
+		if (active >= max) await new Promise<void>((resolve) => waiting.push(resolve))
+		active++
+		try {
+			return await task()
+		} finally {
+			active--
+			waiting.shift()?.()
+		}
 	}
 }
+const withLetterboxdSlot = limiter(8)
+// each Rotten Tomatoes search is a ~100 KB page, so a row of posters scored by it goes a few at a time
+const withRottenTomatoesSlot = limiter(4)
 
 // Speculative lookups: the content script sends the card's title as soon as it sees it, and the guessed
 // Letterboxd page (plus friends) downloads while TMDb is searching. Kept for 30s for the real request to claim.
@@ -137,9 +140,12 @@ onMessage("rottenTomatoes", async (message) => {
 	try {
 		const { settings } = await browser.storage.sync.get("settings")
 		const enabled = (settings as { General?: { rottenTomatoes?: boolean } } | undefined)?.General?.rottenTomatoes
-		if (!enabled || !(await browser.permissions.contains({ origins: [ROTTEN_TOMATOES_ORIGIN] }))) return null
+		if (!enabled) return null
+		// switched on in a browser that synced the setting but never granted the site: a gap, not "no score",
+		// so the fill-in isn't cached and the Tomatometer appears once access is allowed
+		if (!(await browser.permissions.contains({ origins: [ROTTEN_TOMATOES_ORIGIN] }))) return { error: "no-permission" }
 		const { title, year, mediaType } = message.data
-		return await fetchRottenTomatoes(title, year, mediaType)
+		return await withRottenTomatoesSlot(() => fetchRottenTomatoes(title, year, mediaType))
 	} catch (error) {
 		return lookupFailed(error)
 	}

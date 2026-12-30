@@ -112,7 +112,7 @@ function loadProviders(data: MovieInfo): Promise<Availability | null> {
 
 // every other site's score for this title, asked for the first time its card opens under the current settings
 function loadScores(data: MovieInfo): Promise<AllScores> {
-	const key = `${data.media_type}|${data.id}|${ratingSources()}`
+	const key = `${data.media_type}|${data.id}|${data.source}|${ratingSources()}`
 	let pending = scoreCache.get(key)
 	if (!pending) {
 		pending = getAllScores(
@@ -125,10 +125,10 @@ function loadScores(data: MovieInfo): Promise<AllScores> {
 			},
 			data.source,
 		)
-			.catch((): AllScores => ({}))
-			.then((scores) => {
-				// nothing came back, perhaps for a moment: ask again next time the card opens
-				if (!Object.keys(scores).length) scoreCache.delete(key)
+			.catch(() => ({ scores: {}, transient: true }))
+			.then(({ scores, transient }) => {
+				// a site failed for a moment: show what came back, and ask again next time the card opens
+				if (transient) scoreCache.delete(key)
 				return scores
 			})
 		scoreCache.set(key, pending)

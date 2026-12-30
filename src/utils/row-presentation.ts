@@ -1,5 +1,5 @@
 import type { RatingSource } from "./ratings"
-import { getScoreBand } from "./rating-sources"
+import { getScoreBand, hasScore } from "./rating-sources"
 
 export function isBelowRatingCutoff(
 	source: RatingSource,
@@ -8,7 +8,7 @@ export function isBelowRatingCutoff(
 	votes: number,
 	tmdbCutoff: number,
 ) {
-	if (!Number.isFinite(rating) || rating <= 0) return false
+	if (!Number.isFinite(rating) || !hasScore(source, rating)) return false
 	return source === "tmdb" ? votes >= 50 && rating < tmdbCutoff : getScoreBand(source, rating) < band
 }
 

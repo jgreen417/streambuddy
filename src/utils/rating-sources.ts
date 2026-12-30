@@ -124,9 +124,10 @@ export function isFallback(sources: RatingSources, mediaType: string, source: Ra
 // 0 means "not rated yet" on Letterboxd, IMDb and TMDb, but a 0% Tomatometer or a Metascore of 0 is a real score
 export const hasScore = (source: RatingSource, rating: number | null | undefined): rating is number =>
 	rating != null && (rating > 0 || RATING_SOURCES[source].max === 100)
-// whether films can get a Letterboxd score at all, so the friends settings know if they apply
+// whether badges lead with Letterboxd, so the friends settings know if they apply: friends' ratings come with a
+// Letterboxd score, which otherwise shows only as a fill-in
 export const letterboxdInUse = (sources: RatingSources) =>
-	scoreOrder(sources, "movie").includes("letterboxd") || scoreOrder(sources, "tv", true).includes("letterboxd")
+	scoreOrder(sources, "movie")[0] === "letterboxd" || scoreOrder(sources, "tv", true)[0] === "letterboxd"
 
 // red, orange, yellow, light green, green (src/design/tokens.ts)
 export const SCORE_COLORS = scoreScale

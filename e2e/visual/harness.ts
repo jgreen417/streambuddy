@@ -206,7 +206,7 @@ export async function handle(route: Route) {
 	const external = /^\/3\/(movie|tv)\/(\d+)(\/external_ids)?$/.exec(url.pathname)
 	if (url.hostname === "api.themoviedb.org" && external) {
 		const ids = { imdb_id: `tt${2000000 + Number(external[2])}` }
-		return route.fulfill({ json: external[1] === "tv" && !external[3] ? { type: "Scripted", external_ids: ids } : ids })
+		return route.fulfill({ json: external[3] ? ids : { type: "Scripted", external_ids: ids } })
 	}
 	if (url.hostname === "caching.graphql.imdb.com") {
 		const { query } = JSON.parse(request.postData() ?? "{}")

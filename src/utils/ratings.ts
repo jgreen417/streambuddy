@@ -135,7 +135,9 @@ export function parseFriendRatings(html: string): number[] {
 }
 function decodeEntities(text: string) {
 	return text
-		.replaceAll("&#039;", "'")
+		.replaceAll(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+		.replaceAll(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16)))
+		.replaceAll("&apos;", "'")
 		.replaceAll("&quot;", '"')
 		.replaceAll("&lt;", "<")
 		.replaceAll("&gt;", ">")
@@ -274,14 +276,15 @@ export async function fetchImdbScores(imdbId: string): Promise<ImdbScores> {
 					url: `https://www.imdb.com/title/${imdbId}/`,
 				}
 			: null,
-		metacritic: metascore?.score
-			? {
-					source: "metacritic",
-					rating: metascore.score,
-					rating_count: metascore.reviewCount ?? 0,
-					url: title?.metacritic?.url?.split("?")[0] ?? `https://www.metacritic.com/`,
-				}
-			: null,
+		metacritic:
+			metascore?.score != null
+				? {
+						source: "metacritic",
+						rating: metascore.score,
+						rating_count: metascore.reviewCount ?? 0,
+						url: title?.metacritic?.url?.split("?")[0] ?? `https://www.metacritic.com/`,
+					}
+				: null,
 	}
 }
 
@@ -309,17 +312,22 @@ export function parseRottenTomatoesSearch(
 	).exec(html)?.[1]
 	if (!section) return null
 	const wanted = normalTitle(title)
-	for (const [, attributes, body] of section.matchAll(RT_ROW_RE)) {
+	// a title in another script loses its letters here, and would then match rows by a number alone
+	if (!/[a-z]/.test(wanted)) return null
+	const rows = Array.from(section.matchAll(RT_ROW_RE)).flatMap(([, attributes, body]) => {
 		const url = /href="(https:\/\/www\.rottentomatoes\.com\/(?:m|tv)\/[^"]+)"[^>]*slot="title"/.exec(body)?.[1]
 		const name = /slot="title"[^>]*>([\s\S]*?)<\/a>/.exec(body)?.[1] ?? ""
-		if (!url || normalTitle(name) !== wanted) continue
-		const rowYear = Number(attribute(attributes, mediaType === "tv" ? "start-year" : "release-year"))
-		if (year && rowYear && Math.abs(rowYear - year) > 1) continue
-		const score = Number(attribute(attributes, "tomatometer-score"))
-		if (!attribute(attributes, "tomatometer-score") || !Number.isFinite(score)) return null
-		return { source: "rottentomatoes", rating: score, rating_count: 0, url }
-	}
-	return null
+		const scored = attribute(attributes, "tomatometer-score")
+		if (!url || scored === "" || !Number.isFinite(Number(scored)) || normalTitle(name) !== wanted) return []
+		const rowYear = Number(attribute(attributes, mediaType === "tv" ? "start-year" : "release-year")) || null
+		return [{ url, rowYear, score: Number(scored) }]
+	})
+	// the same year first, then a year either side (release dates differ by country), then a row with no year
+	const distance = (rowYear: number | null) => (!year ? 0 : rowYear ? Math.abs(rowYear - year) : 1.5)
+	const best = rows
+		.filter((row) => distance(row.rowYear) <= 1.5)
+		.sort((a, b) => distance(a.rowYear) - distance(b.rowYear))[0]
+	return best ? { source: "rottentomatoes", rating: best.score, rating_count: 0, url: best.url } : null
 }
 export async function fetchRottenTomatoes(title: string, year: number | null, mediaType: string) {
 	const html = await request(

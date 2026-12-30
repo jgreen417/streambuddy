@@ -212,6 +212,15 @@ describe("Rotten Tomatoes search", () => {
 		expect(parseRottenTomatoesSearch(page, "Past Lives", 2010, "movie")).toBeNull()
 	})
 
+	it("matches titles with apostrophes and prefers the exact year among remakes", () => {
+		const rows = `<search-page-result type="movie">
+<search-page-media-row release-year="1994" tomatometer-score="70"><a href="https://www.rottentomatoes.com/m/a" slot="title">Schindler&#39;s List</a></search-page-media-row>
+<search-page-media-row release-year="1993" tomatometer-score="98"><a href="https://www.rottentomatoes.com/m/b" slot="title">Schindler&#39;s List</a></search-page-media-row>
+</search-page-result>`
+		expect(parseRottenTomatoesSearch(rows, "Schindler's List", 1993, "movie")?.rating).toBe(98)
+		expect(parseRottenTomatoesSearch(rows, "シンドラーのリスト", 1993, "movie")).toBeNull()
+	})
+
 	it("keeps a 0% Tomatometer as a real score", () => {
 		const zero = page.replace('tomatometer-score="95"', 'tomatometer-score="0"')
 		const rating = parseRottenTomatoesSearch(zero, "Past Lives", 2023, "movie")!
