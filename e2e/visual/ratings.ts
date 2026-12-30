@@ -7,6 +7,7 @@ import { isFallback, ratingSourcesKey } from "@/utils/rating-sources"
 type Friend = { name: string; rating: number }
 export type Seed = {
 	source: "letterboxd" | "imdb" | "tmdb"
+	genres?: number[]
 	rating?: number
 	score?: number
 	votes?: number
@@ -28,7 +29,7 @@ const friends = (n: number, rating: number) => ({
 
 export const SEEDS: Record<string, Seed> = {
 	// Netflix
-	"Past Lives": { source: "letterboxd", rating: 3.94, ...friends(7, 4.2) },
+	"Past Lives": { source: "letterboxd", rating: 3.94, genres: [18, 10749], ...friends(7, 4.2) },
 	"Dune: Part Two": { source: "letterboxd", rating: 4.36, ...friends(3, 4.1) },
 	Wednesday: { source: "imdb", rating: 8.1, media: "tv" },
 	"Squid Game": { source: "imdb", rating: 8, media: "tv" },
@@ -124,6 +125,7 @@ export function dbCache(
 					vote_count: seed.votes ?? 5000,
 					release_date: "2023-06-02",
 					media_type: seed.media ?? "movie",
+					genres: seed.genres,
 					poster_path: null,
 					date: today,
 					db: "tmdb",
