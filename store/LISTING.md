@@ -51,7 +51,7 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 > Private by design
 > No streamBuddy account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and IMDb, and to Rotten Tomatoes only if you switch it on. Settings, your optional Letterboxd username and optional TMDb key use your browser's sync storage; watch-time stats stay on your device.
 >
-> streamBuddy is free and open source (GPL-3.0). It started from the Streaming enhanced extension by Dreamlinerm. If it helps you pick better films, you can support it at ko-fi.com/joshgreen48454. It is an independent project, not affiliated with or endorsed by Letterboxd, IMDb, Rotten Tomatoes, Metacritic, Netflix, Amazon or Warner Bros. Discovery. This product uses the TMDb API but is not endorsed or certified by TMDb.
+> streamBuddy is free and open source (GPL-3.0). It started from the Streaming enhanced extension by Dreamlinerm. If it helps you pick better films, you can support it at ko-fi.com/joshgreen48454. It is an independent project, not affiliated with or endorsed by Letterboxd, IMDb, Rotten Tomatoes, Metacritic, Netflix, Disney, Amazon or Warner Bros. Discovery. This product uses the TMDb API but is not endorsed or certified by TMDb.
 
 **Graphics:**
 
@@ -114,7 +114,7 @@ Then tick all three certifications: data isn't sold, isn't used for unrelated pu
 
 ## Reviewer notes (test instructions field)
 
-> To see ratings, the extension needs a free TMDb API key, which the welcome page explains how to get. A Letterboxd username is optional. A test key can be supplied on request. Ratings appear on title cards on netflix.com, primevideo.com, play.hbomax.com, disneyplus.com and crunchyroll.com once signed in to those services.
+> Ratings work straight after install with streamBuddy's built-in TMDb key; no account or setup is needed. A Letterboxd username is optional (any public profile works). Ratings appear on title cards on netflix.com, primevideo.com, play.hbomax.com, disneyplus.com, crunchyroll.com and tubitv.com (Tubi is free, no sign-in). The hover card appears when you hover a score. Rotten Tomatoes is off by default: switch it on in settings under the score choices, and Chrome asks for access to rottentomatoes.com. The beta sites (Apple TV+, Paramount+, Hulu, Peacock, Stan, Binge, Mubi, the Criterion Channel, Plex) show only a small "Try the beta" card until it is turned on for that site.
 
 ---
 
@@ -130,7 +130,7 @@ Submit at https://addons.mozilla.org/developers/addon/submit/ and choose "On thi
 
 **Name** (50 max, from the manifest, 39): streamBuddy - Letterboxd & IMDb Ratings
 
-**Add-on URL:** `streambuddy`
+**Add-on URL:** `streambuddy-ratings` (`streambuddy` was taken)
 
 **Summary** (250 max):
 > Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more: your friends' scores on every poster, an IMDb rating on every episode, and optional skipping of intros, recaps and credits. Free, open source, no tracking.
