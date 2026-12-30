@@ -14,7 +14,7 @@ const POSTER = "https://image.tmdb.org/t/p/w342/"
 
 type Item = { title: string; detail: string }
 type Question = { q: string; a: string }
-type Badge = { poster: string; score: string; band: 3 | 4 | 5; src?: "IMDb"; friends?: string; you?: string }
+type Badge = { poster: string; score: string; band: 3 | 4 | 5; friends?: string; you?: string }
 
 type ServicePage = {
 	slug: string
@@ -55,24 +55,24 @@ const posters = {
 const demos: Badge[][] = [
 	[
 		{ poster: posters.a, score: "4.1", band: 5, friends: "4.2", you: "4.5" },
-		{ poster: posters.b, score: "8.7", band: 5, src: "IMDb" },
+		{ poster: posters.b, score: "8.7", band: 5 },
 		{ poster: posters.c, score: "4.2", band: 5 },
-		{ poster: posters.d, score: "8.5", band: 4, src: "IMDb" },
+		{ poster: posters.d, score: "8.5", band: 4 },
 		{ poster: posters.f, score: "3.7", band: 4 },
 	],
 	[
 		{ poster: posters.e, score: "4.3", band: 5, friends: "4.1", you: "watchlist" },
-		{ poster: posters.g, score: "8.8", band: 5, src: "IMDb" },
+		{ poster: posters.g, score: "8.8", band: 5 },
 		{ poster: posters.h, score: "4.1", band: 5, friends: "4.0", you: "seen" },
-		{ poster: posters.j, score: "8.7", band: 5, src: "IMDb" },
+		{ poster: posters.j, score: "8.7", band: 5 },
 		{ poster: posters.l, score: "4.0", band: 5 },
 	],
 	[
 		{ poster: posters.i, score: "3.9", band: 4, friends: "3.6", you: "watchlist" },
 		{ poster: posters.k, score: "4.2", band: 5 },
-		{ poster: posters.d, score: "8.5", band: 4, src: "IMDb" },
+		{ poster: posters.d, score: "8.5", band: 4 },
 		{ poster: posters.a, score: "4.1", band: 5, friends: "4.2", you: "4.5" },
-		{ poster: posters.b, score: "8.7", band: 5, src: "IMDb" },
+		{ poster: posters.b, score: "8.7", band: 5 },
 	],
 ]
 
@@ -402,13 +402,13 @@ const services: ServicePage[] = [
 type Guide = { slug: string; title: string; label: string }
 const guides: Guide[] = [...services.map((s) => ({ slug: s.slug, title: `Ratings on ${s.name}`, label: s.name }))]
 
+// the 1.4.0 badge: a capsule with a dot in the score's band colour, and no site name (a site is named only when it fills in)
 function badge(b: Badge) {
 	const col =
 		b.friends !== undefined
 			? `<span class="col"><span>friends <b>${b.friends}</b></span><span>you <b${/\d/.test(b.you ?? "") ? "" : ' class="wl"'}>${b.you}</b></span></span>`
 			: ""
-	const src = b.src ? `<span class="src">${b.src}</span>` : ""
-	return `<div class="card"><img src="${POSTER}${b.poster}" alt="" loading="lazy" /><span class="badge"><span class="score s${b.band}">${b.score}</span>${src}${col}</span></div>`
+	return `<div class="card"><img src="${POSTER}${b.poster}" alt="" loading="lazy" /><span class="badge s${b.band}"><span class="score">${b.score}</span>${col}</span></div>`
 }
 
 const items = (list: Item[], className = "feats") =>
@@ -531,10 +531,10 @@ function servicePage(s: ServicePage) {
 <h1>${esc(h1)}</h1>
 <p class="answer">${rich(s.answer)}</p>
 ${ctas(s.slug)}
-<p class="updated">Checked against streamBuddy 1.3.0 on ${CHECKED.text}.</p>
+<p class="updated">Checked against streamBuddy 1.4.0 on ${CHECKED.text}.</p>
 <figure class="demo">
 <div class="row">${s.demo.map(badge).join("")}</div>
-<figcaption>How the badges look: a score alone, an IMDb score on a series, and a film with your friends' average and your own mark.</figcaption>
+<figcaption>How the badges look: the Letterboxd average on a film, the IMDb rating on a series, and a film with your friends' average and your own mark. Hover one for every site's score.</figcaption>
 </figure>
 <section>
 <h2>Set it up in a minute</h2>

@@ -19,7 +19,7 @@
 	--surface: rgba(251, 244, 236, 0.06);
 	--hairline: rgba(251, 244, 236, 0.07);
 	--line-raised: rgba(251, 244, 236, 0.12);
-	--badge-bg: rgba(21, 19, 18, 0.74);
+	--badge-bg: rgba(21, 19, 18, 0.64);
 	--score-3: #d3bc7b;
 	--score-4: #aec88f;
 	--score-5: #97ccaa;
@@ -185,69 +185,88 @@ h1 {
 	height: 100%;
 	object-fit: cover;
 }
+/* the rating badge (src/content-script/badge.ts): a smoked capsule with a dot in the score's band colour and a faint
+   wash of it, then the score, then friends' average and your own mark in a small labelled column */
 .badge {
 	position: absolute;
-	top: 3px;
-	right: 3px;
-	display: inline-flex;
-	padding: 3px;
-	border-radius: 5px;
-	background: var(--badge-bg);
-	-webkit-backdrop-filter: blur(10px) saturate(1.3);
-	backdrop-filter: blur(10px) saturate(1.3);
+	top: 6px;
+	right: 6px;
+	display: flex;
+	align-items: center;
+	max-width: calc(100% - 12px);
+	padding: 2px 0.2em 2px 2px;
+	border-radius: 999px;
+	background:
+		linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--band) 26%, transparent),
+			color-mix(in srgb, var(--band) 8%, transparent) 60%,
+			transparent
+		),
+		var(--badge-bg);
+	-webkit-backdrop-filter: blur(12px) saturate(1.28);
+	backdrop-filter: blur(12px) saturate(1.28);
 	box-shadow: var(--shadow-badge);
-	font-size: 12px;
+	color: var(--popcorn);
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.53);
+	font-size: 13px;
+	font-weight: 700;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
 }
+.badge:has(.col) {
+	padding-right: 0.4em;
+}
 .score {
-	display: flex;
+	display: inline-flex;
 	align-items: center;
-	padding: 0.28em 0.6em;
-	border-radius: 3px;
+	gap: 0.32em;
+	padding: 0.28em 0.3em 0.28em 0.45em;
 	font-size: 1.15em;
 	font-weight: 800;
 	letter-spacing: -0.02em;
-	color: var(--couch);
+	white-space: nowrap;
 }
-.badge .src {
-	display: flex;
-	align-items: center;
-	padding: 0 0.5em 0 0.45em;
-	font-size: max(10px, 0.72em);
-	font-weight: 800;
-	color: rgba(251, 244, 236, 0.85);
+.score::before {
+	content: "";
+	flex: none;
+	width: 0.46em;
+	height: 0.46em;
+	border-radius: 50%;
+	background: var(--band);
 }
 .badge .col {
-	display: flex;
+	display: inline-flex;
 	flex-direction: column;
-	justify-content: center;
 	gap: 0.2em;
-	min-width: 6.2em;
-	padding: 0 0.5em;
-	font-size: max(10px, 0.78em);
-	font-weight: 700;
+	padding: 0 0.46em;
+	font-size: max(10px, 0.72em);
+	font-weight: 800;
+	white-space: nowrap;
 }
 .badge .col span {
 	display: flex;
 	justify-content: space-between;
-	gap: 0.6em;
-	color: rgba(251, 244, 236, 0.85);
+	align-items: center;
+	gap: 0.5em;
+	color: rgba(255, 255, 255, 0.86);
+	font-weight: 600;
 }
 .badge .col b {
 	color: var(--popcorn);
+	font-weight: 800;
 }
 .badge .col b.wl {
 	color: var(--sky);
 }
 .s3 {
-	background: var(--score-3);
+	--band: var(--score-3);
 }
 .s4 {
-	background: var(--score-4);
+	--band: var(--score-4);
 }
 .s5 {
-	background: var(--score-5);
+	--band: var(--score-5);
 }
 
 /* sections */
@@ -408,6 +427,6 @@ footer a {
 		display: none;
 	}
 	.badge {
-		font-size: 10px;
+		font-size: 11px;
 	}
 }
