@@ -9,7 +9,7 @@ Paste these into the Developer Dashboard. Character limits are noted where the s
 Keep service names out of the title: Chrome's keyword-spam policy covers titles, and 1.1.0 was already rejected for keyword-heavy copy. The services go in the summary and description instead.
 
 **Summary** (132 max, currently 123; name a few services, not all of them: Chrome rejected 1.1.0's full list as excessive keywords):
-> Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: friends' scores, episode ratings and intro skipping.
+> Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more: friends' scores, episode ratings and intro skipping.
 
 **Category:** Entertainment
 
@@ -17,30 +17,30 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 
 **Description:**
 
-> streamBuddy shows Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more of the streaming sites you already use: the Letterboxd average on films, the IMDb rating on series, and your friends' scores on the same chip. Watch what they loved before you press play.
+> streamBuddy shows Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more of the streaming sites you already use. Every title card gets one clear score, with your friends' ratings beside it. Hover for the rest: Letterboxd, IMDb, Rotten Tomatoes and Metacritic side by side, with the year and genres.
 >
-> Every supported title card gets a small colour-coded chip, where a matching rating is available. Connect your Letterboxd and the same chip shows how your friends rated it and whether you've seen it or saved it for later.
+> Scores your way
+> • One score on every poster: the Letterboxd average on films and the IMDb rating on series, unless you pick another
+> • Choose the score for films and for series separately: Letterboxd, IMDb, Rotten Tomatoes, Metacritic or TMDb
+> • Letterboxd for limited series, if you like
+> • Rotten Tomatoes is off until you switch it on, and only then asks for access to that site
+> • IMDb ratings for every episode of a season
+> • An optional cut-off that hides low-rated titles, and sort-by-rating on search pages
 >
 > Your friends, on the poster (connect Letterboxd, optional)
 > • Friends' average rating on matched films, and who rated them
 > • Your own stars on films you've logged, with watchlisted films marked
 > • A review pill as the credits roll: your friends' ratings and a one-click Rate on Letterboxd
 >
-> Find the good stuff faster
-> • IMDb ratings for every episode of a season
-> • An optional cut-off that hides low-rated titles
-> • Ratings and sort-by-rating on search pages
-> • Watched films can fade back so new ones stand out
-> • Pick your scores: Letterboxd, IMDb, TMDb, or Letterboxd for films and IMDb for series
-> • Two badge looks: the classic cream chip, or Liquid Glass from clear to frosted
->
 > Watch without the fiddly bits
-> • Optional automatic skipping of supported intro, recap and credits controls, with a notice and one-tap Undo
-> • Optional handling of "Still watching?" prompts; available controls vary by service and title
-> • "Keep intros" keeps a theme song you love; optionally hear episode 1's intro
-> • Speed that sticks: remembered per service and kept on the next episode, with Shift + < / > shortcuts, and speeds in the time pill on services whose own speed menu stops at 1x
-> • Optional pause after a few episodes autoplay in a row
-> • Hides Netflix's mobile-games rows, and optionally Prime titles that cost extra
+> • Optional automatic skipping of supported intro, recap and credits controls, with a short notice, Undo, and Stop skipping for a show whose intro you love
+> • Optional skipping of ads on services that show an ad timer
+> • Speed that sticks: remembered per service and kept on the next episode, with Shift + < / > shortcuts
+> • A time pill that shows when the episode ends, with a sleep timer
+> • Optional handling of "Still watching?" prompts, and an optional pause after a few episodes autoplay in a row; available controls vary by service and title
+>
+> Trying other sites (beta)
+> • On a few streaming sites streamBuddy doesn't fully support yet, a small card offers to try ratings and speed control there. It stays off until you turn it on for that site, and some posters may be missed.
 >
 > Stats
 > • Weekly watch time by service, plus watchlist films that are streaming now
@@ -49,24 +49,25 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 > Ratings work straight after install. Add your Letterboxd username (optional) to see friends' ratings, and your own free TMDb key if you like. Both stay in your browser.
 >
 > Private by design
-> No streamBuddy account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and IMDb. Settings, your optional Letterboxd username and optional TMDb key use your browser's sync storage; watch-time stats stay on your device.
+> No streamBuddy account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and IMDb, and to Rotten Tomatoes only if you switch it on. Settings, your optional Letterboxd username and optional TMDb key use your browser's sync storage; watch-time stats stay on your device.
 >
-> streamBuddy is free and open source (GPL-3.0). It started from the Streaming enhanced extension by Dreamlinerm. If it helps you pick better films, you can support it at ko-fi.com/joshgreen48454. It is an independent project, not affiliated with or endorsed by Letterboxd, IMDb, Netflix, Amazon or Warner Bros. Discovery. This product uses the TMDb API but is not endorsed or certified by TMDb.
+> streamBuddy is free and open source (GPL-3.0). It started from the Streaming enhanced extension by Dreamlinerm. If it helps you pick better films, you can support it at ko-fi.com/joshgreen48454. It is an independent project, not affiliated with or endorsed by Letterboxd, IMDb, Rotten Tomatoes, Metacritic, Netflix, Amazon or Warner Bros. Discovery. This product uses the TMDb API but is not endorsed or certified by TMDb.
 
 **Graphics:**
 
 | Asset | Size | Status |
 |---|---|---|
 | Store icon | 128×128 PNG | Ready: `src/assets/Logo/icon-128.png` (96×96 mark with 16px transparent padding, as the store asks) |
-| Screenshots | 1280×800 PNG | Ready: the four files below, in this order |
+| Screenshots | 1280×800 PNG | Ready: the five files below, in this order |
 | Small promo tile | 440×280 PNG | Ready: `store/promo-small.png` (source: `promo-small.svg`, set in Bricolage Grotesque) |
 | Marquee promo tile (optional) | 1400×560 PNG | Ready: `store/promo-marquee.png` (source: `promo-marquee.svg`) |
 
-**Screenshots** (1280×800, upload in this order, replacing the 1.0.0 one):
-1. `store/screenshots/netflix-ratings.png`: live Netflix home rows with the Buddy badge
-2. `store/screenshots/review-pill.png`: the review card over Netflix's end credits (the shipped pill, opened, rendered by the visual-check harness at 1280×800 with fuller credits and player controls drawn in)
-3. `store/screenshots/badge-looks.png`: Classic and Liquid Glass badges side by side
-4. `store/screenshots/popup-settings.png`: the toolbar popup with the main switches
+**Screenshots** (1280×800, upload in this order, replacing the current ones). Rendered from the extension in the visual-check harness over saved service pages, with real Letterboxd, IMDb and Rotten Tomatoes scores; the files are kept outside the repo:
+1. `1-ratings.png`: "Letterboxd and IMDb ratings on every title", Netflix rows with the score badge and friends' ratings
+2. `2-hover-card.png`: "Hover for every score", the hover card on Netflix
+3. `3-episodes.png`: "Scores for every episode", a Netflix season with IMDb episode ratings
+4. `4-skip-speed.png`: "Skip intros and ads, and set your own speed", the player controls, skip notice and popup
+5. `5-services.png`: "Works on Prime Video, HBO Max, Tubi and more"
 
 **Links:**
 - Homepage: https://github.com/jgreen417/streambuddy
@@ -84,7 +85,8 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 | `storage` | Saves the user's settings, Letterboxd username and TMDb key, and a local cache of ratings so titles aren't looked up repeatedly. |
 | `activeTab` | Lets the toolbar popup see which streaming service the current tab is on, so it can show that service's settings. |
 | Host: `letterboxd.com` | Fetches public film pages for ratings and, if the user enters a username, their public diary, watchlist and friends' ratings. |
-| Host: `caching.graphql.imdb.com` | Fetches IMDb ratings for series and episodes. |
+| Host: `caching.graphql.imdb.com` | Fetches IMDb ratings and Metascores for titles, and IMDb ratings for episodes. |
+| Optional host: `www.rottentomatoes.com` | Asked for only when the user switches Rotten Tomatoes on. Searches Rotten Tomatoes for a title's Tomatometer score. |
 | Beta hosts: Apple TV+, Paramount+, Hulu, Peacock, Stan, Binge, Mubi, the Criterion Channel, Plex | A beta for streaming services streamBuddy doesn't fully support yet. It is off by default: on these sites a small card offers to turn it on, and "No thanks" stops it asking on that site for good. Until the user turns it on for a site, nothing is read or changed there. Once on, it reads title names under posters to show ratings and adds speed control to the playing video. |
 | Content scripts on Netflix, Prime Video/Amazon, HBO Max, Disney+, Crunchyroll and Tubi | Reads title names to place rating badges, and finds the player's skip buttons and ad timer to skip intros, credits and ads. Prime Video is hosted on Amazon's domains, so those are included. On HBO Max, Prime Video and Disney+ a small page script reads the service's own playback responses for the end-credits time, so the review pill appears as the credits start; it only reads those responses, changes nothing and sends nothing anywhere. On Crunchyroll it reads Crunchyroll's public skip-times file for the episode playing, the same one Crunchyroll's player loads. On Tubi it reads the credits and ad-break times from the data Tubi writes into its own page, loading that page again from tubitv.com once Tubi has moved on to the next title. |
 
@@ -92,7 +94,7 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 
 **Data usage** (tick these boxes):
 - **Personally identifiable information:** yes. The optional Letterboxd username is stored in browser sync storage and used to request that public profile from Letterboxd.
-- **Website content:** yes. Title names on streaming pages are sent to TMDb, Letterboxd and IMDb to look up ratings.
+- **Website content:** yes. Title names on streaming pages are sent to TMDb, Letterboxd and IMDb to look up ratings, and to Rotten Tomatoes if the user switches it on.
 - **Authentication information:** yes. streamBuddy's built-in TMDb key, or the user's own if they add one, is sent only to api.themoviedb.org.
 - **Web history:** yes. The extension keeps a local record of recently displayed streaming titles and their URLs for its Stats tab, and reads the current streaming tab to select service settings. It does not read general browser history.
 - **User activity:** yes. Watch time by day and service is recorded locally for the Stats tab. It is never sent to the developer.
@@ -131,7 +133,7 @@ Submit at https://addons.mozilla.org/developers/addon/submit/ and choose "On thi
 **Add-on URL:** `streambuddy`
 
 **Summary** (250 max):
-> Letterboxd and IMDb ratings on Netflix, Prime Video, HBO Max and more: your friends' scores on every poster, an IMDb rating on every episode, and optional skipping of intros, recaps and credits. Free, open source, no tracking.
+> Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more: your friends' scores on every poster, an IMDb rating on every episode, and optional skipping of intros, recaps and credits. Free, open source, no tracking.
 
 **Description:** reuse the Chrome description above. AMO supports basic Markdown, so the sentence-case headings can become `**bold**`.
 
@@ -155,7 +157,7 @@ Submit at https://addons.mozilla.org/developers/addon/submit/ and choose "On thi
 >
 > Release builds embed streamBuddy's shared TMDb key from the `STREAMBUDDY_TMDB_KEY` environment variable (given in these notes); `.env` is not used. Ratings work without setup. A Letterboxd username is optional (any public profile works). Ratings appear on title cards on netflix.com, primevideo.com, play.hbomax.com, disneyplus.com and crunchyroll.com once signed in.
 >
-> Permissions: storage and activeTab, plus host access to letterboxd.com and caching.graphql.imdb.com for ratings, and content scripts on Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi. On HBO Max, Prime Video and Disney+ a page script reads only the service's own playback responses, for the end-credits time; on Crunchyroll the content script reads Crunchyroll's public skip-times file; on Tubi it reads the credits and ad-break times from Tubi's own page data, loading that page again from tubitv.com once Tubi has moved on to the next title. Data collection: website content (title names sent to TMDb, Letterboxd and IMDb to look up ratings) and authentication info (the built-in or user's own TMDb key and the Letterboxd username, sent only to those services). Nothing goes to the developer.
+> Permissions: storage and activeTab, plus host access to letterboxd.com and caching.graphql.imdb.com for ratings, optional access to www.rottentomatoes.com (asked for only when the user switches Rotten Tomatoes on), and content scripts on Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi, plus an off-by-default beta on nine more streaming sites (listed in the manifest) that reads only title names under posters and the playing video's speed once the user turns it on for a site. On HBO Max, Prime Video and Disney+ a page script reads only the service's own playback responses, for the end-credits time; on Crunchyroll the content script reads Crunchyroll's public skip-times file; on Tubi it reads the credits and ad-break times from Tubi's own page data, loading that page again from tubitv.com once Tubi has moved on to the next title. Data collection: website content (title names sent to TMDb, Letterboxd and IMDb to look up ratings) and authentication info (the built-in or user's own TMDb key and the Letterboxd username, sent only to those services). Nothing goes to the developer.
 >
 > The single linter warning (innerHTML) is in Vue's runtime (`runtime-dom.esm-bundler.js`), not in streamBuddy's code.
 
