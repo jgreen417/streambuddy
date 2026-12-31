@@ -14,6 +14,8 @@ export type Seed = {
 	media?: "movie" | "tv"
 	friends?: Friend[]
 	friendsCount?: number
+	// the card's own year, where the service shows one: a cached title from years apart is looked up again
+	year?: string | null
 }
 
 const FRIENDS: Friend[] = [
@@ -123,7 +125,8 @@ export function dbCache(
 					title,
 					score: seed.score ?? (seed.rating ? (letterboxd ? seed.rating * 2 : seed.rating) : 0),
 					vote_count: seed.votes ?? 5000,
-					release_date: "2023-06-02",
+					// a saved page's title with no year of its own gets none, so any card's year fits it
+					release_date: seed.year === undefined ? "2023-06-02" : seed.year ? `${seed.year}-06-02` : "",
 					media_type: seed.media ?? "movie",
 					genres: seed.genres,
 					poster_path: null,
@@ -154,7 +157,13 @@ export function dbCache(
 
 // Ratings for a saved page's real titles, which SEEDS can't know: the same rating for a title every run, IMDb for
 // shows and Letterboxd for films, with every few films rated by friends, so a saved page shows each kind of badge.
-export function seedsFor(titles: { title: string; mediaType: "tv" | "movie" | null }[]): Record<string, Seed> {
+export function seedsFor(
+	titles: { title: string; mediaType: "tv" | "movie" | null; year?: string | null }[],
+): Record<string, Seed> {
+	// a title on several cards with different years (a film and its remake) is seeded without one
+	const years = new Map<string, string | null>()
+	for (const { title, year } of titles)
+		years.set(title, years.has(title) && years.get(title) !== year ? null : (year ?? null))
 	return Object.fromEntries(
 		titles.map(({ title, mediaType }) => {
 			let hash = 0
@@ -163,7 +172,7 @@ export function seedsFor(titles: { title: string; mediaType: "tv" | "movie" | nu
 				mediaType === "tv"
 					? { source: "imdb", rating: 5.5 + (hash % 40) / 10, media: "tv" }
 					: { source: "letterboxd", rating: 2 + (hash % 220) / 100, ...(hash % 3 ? {} : friends(1 + (hash % 6), 3.5)) }
-			return [title, seed]
+			return [title, { ...seed, year: years.get(title) }]
 		}),
 	)
 }
