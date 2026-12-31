@@ -1006,6 +1006,8 @@ export function attachInspector(
 	badge.addEventListener("pointerenter", (event) => {
 		if (event.pointerType === "touch") return
 		clearTimeout(openTimer)
+		// the other scores start loading now, during the open delay, so the card usually opens with them in
+		void loadScores(data)
 		openTimer = setTimeout(() => {
 			// Hovering another score must not erase an active correction.
 			if (document.activeElement?.hasAttribute("data-sb-inspector")) return

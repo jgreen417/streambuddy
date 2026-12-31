@@ -237,18 +237,15 @@ function useDBCache(entry: MovieInfo, title: string, card: HTMLElement, media_ty
 	}
 }
 // "Visible" includes one screen ahead (below, and to the right for rows), so the next row is usually rated
-// before you scroll to it instead of starting its lookups only once it's on screen.
+// before you scroll to it instead of starting its lookups only once it's on screen. Cards on screen go first.
 const LOOKAHEAD_SCREENS = 1
-function isElementVisible(el: HTMLElement): boolean {
+function visibility(el: HTMLElement): "on screen" | "ahead" | "off" {
 	const rect = el.getBoundingClientRect()
 	const height = window.innerHeight || document.documentElement.clientHeight
 	const width = window.innerWidth || document.documentElement.clientWidth
-	return (
-		rect.bottom > 0 &&
-		rect.right > 0 &&
-		rect.top < height * (1 + LOOKAHEAD_SCREENS) &&
-		rect.left < width * (1 + LOOKAHEAD_SCREENS)
-	)
+	if (rect.bottom <= 0 || rect.right <= 0) return "off"
+	if (rect.top < height && rect.left < width) return "on screen"
+	return rect.top < height * (1 + LOOKAHEAD_SCREENS) && rect.left < width * (1 + LOOKAHEAD_SCREENS) ? "ahead" : "off"
 }
 
 async function addRating() {
@@ -259,6 +256,11 @@ async function addRating() {
 	let lastTitle = ""
 	// for each is not going in order on chrome
 	let updateDBCache = false
+	// Cached ratings are drawn after the loop: measuring a card (isElementVisible) right after a badge went into the
+	// page makes the browser lay out the whole page again, once per card
+	const draws: (() => void)[] = []
+	// lookups for cards a screen ahead start after those on screen, so theirs aren't queued behind
+	const ahead: (() => void)[] = []
 	for (let type = 0; type < AllTitleCardsTypes.length; type++) {
 		const titleCards = AllTitleCardsTypes[type]
 		for (let i = 0; i < titleCards.length; i++) {
@@ -290,16 +292,22 @@ async function addRating() {
 				// a remake sharing the title: look up the card's own year rather than reuse the other one
 				(override || sameYear(card, entry))
 			) {
-				useDBCache(entry, title, card, media_type)
-			}
-			// if element is not visible skip it
-			else if (!isElementVisible(card)) marker?.classList.remove("sb-seen")
-			else {
-				getMovieInfo(title, card, media_type, site.titleYear?.(card))
-				updateDBCache = true
+				draws.push(() => useDBCache(entry, title, card, media_type))
+			} else {
+				const seen = visibility(card)
+				// not near the screen yet: picked up again once it's scrolled closer
+				if (seen === "off") marker?.classList.remove("sb-seen")
+				else {
+					const lookup = () => getMovieInfo(title, card, media_type, site?.titleYear?.(card) ?? null)
+					if (seen === "on screen") lookup()
+					else ahead.push(lookup)
+					updateDBCache = true
+				}
 			}
 		}
 	}
+	ahead.forEach((lookup) => lookup())
+	draws.forEach((draw) => draw())
 	if (updateDBCache) scheduleCacheSave()
 }
 // a card that names its year (the beta's) and a match from years apart are different titles; a year or two off is

@@ -10,6 +10,7 @@ export type MediaType = "tv" | "movie" | null
 
 // where a card's badge goes: the box it's appended to and the corner of the artwork it sits in
 export type BadgeHost = {
+	// the badge's positioned parent; made relative when the site leaves it static
 	host: HTMLElement
 	corner: "top" | "bottom"
 	// a bottom badge sits this fraction of the artwork's height higher (Prime's channel logo)

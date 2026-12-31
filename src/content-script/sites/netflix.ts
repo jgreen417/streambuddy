@@ -49,7 +49,6 @@ export const netflixSite: RatingsSite = {
 	badgeHost(card) {
 		const host = card.closest<HTMLElement>("div[data-virtual-slot]") ?? card.parentElement
 		if (!host) return null
-		if (getComputedStyle(host).position === "static") host.style.position = "relative"
 		return { host, corner: "top" }
 	},
 	rowItem: (card) => card.closest<HTMLElement>("[data-virtual-slot]") ?? card.parentElement ?? card,
