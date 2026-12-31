@@ -38,8 +38,10 @@ export const netflixSite: RatingsSite = {
 	],
 	seenMarker: (card) => card,
 	cleanTitle(card) {
-		if (isEpisodeCard(card)) return videoOf(card)?.show || undefined
-		return card.getAttribute("aria-label")?.split(" (")[0]
+		const video = videoOf(card)
+		if (isEpisodeCard(card)) return video?.show || undefined
+		// held back until Netflix says whether it's a film or a show, and when (see titlePending)
+		return video === undefined ? undefined : card.getAttribute("aria-label")?.split(" (")[0]
 	},
 	mediaType(card, url) {
 		if (isEpisodeCard(card) || url.includes("genre/83")) return "tv"
