@@ -65,6 +65,8 @@ function watchSettings() {
 			() => settings.value.General.badgeDetail,
 			() => settings.value.General.glassFrost,
 			() => settings.value.General.markWatched,
+			() => settings.value.Video?.dimLowRatings,
+			() => settings.value.General.dimBelowBand,
 		],
 		() => {
 			clearTimeout(badgeRedrawTimer)
