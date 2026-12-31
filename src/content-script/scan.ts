@@ -183,6 +183,7 @@ function startShowRatingInterval() {
 	const observer = new MutationObserver(scheduleTick)
 	observer.observe(document.body, { childList: true, subtree: true })
 	globalThis.addEventListener("scroll", scheduleTick, { passive: true, capture: true })
+	site?.onTitlesKnown?.(scheduleTick)
 	const RatingInterval = setInterval(function () {
 		refreshRowPresentation()
 		if (!ratingsEnabled()) {

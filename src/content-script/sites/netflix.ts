@@ -50,6 +50,9 @@ export const netflixSite: RatingsSite = {
 	},
 	titleYear: (card) => (isEpisodeCard(card) ? undefined : (videoOf(card)?.year ?? undefined)),
 	titlePending: (card) => videoOf(card) === undefined,
+	onTitlesKnown(callback) {
+		videos.onAnswer = callback
+	},
 	badgeHost(card) {
 		const host = card.closest<HTMLElement>("div[data-virtual-slot]") ?? card.parentElement
 		if (!host) return null
