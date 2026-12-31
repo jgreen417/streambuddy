@@ -265,9 +265,11 @@ function line(name: string, rows: Graded[]) {
 	const [right, wrong, blank] = [n("right"), n("wrong"), n("blank")]
 	const checked = right + wrong + blank
 	const matched = rows.filter((row) => row.got).length
+	// only matches that drew a badge: a card rightly left without one isn't a shown match
+	const rightShown = rows.filter((row) => row.grade === "right" && row.got).length
 	const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : "-")
 	const score = checked ? ((right - 2 * wrong) / checked).toFixed(3) : "-"
-	return `| ${name} | ${rows.length} | ${pct(matched, rows.length)} | ${checked} | ${right} | ${wrong} | ${blank} | ${pct(right, right + wrong)} | ${score} |`
+	return `| ${name} | ${rows.length} | ${pct(matched, rows.length)} | ${checked} | ${right} | ${wrong} | ${blank} | ${pct(rightShown, rightShown + wrong)} | ${score} |`
 }
 
 function summary(graded: Graded[]) {

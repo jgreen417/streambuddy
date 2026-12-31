@@ -143,7 +143,7 @@ export function dbCache(
 					friends_count: seed.friendsCount,
 					friends: seed.friends,
 					// must match CACHE_VERSION in src/content-script/cache.ts, or the seeded ratings count as stale
-					cacheVersion: 4,
+					cacheVersion: 5,
 					sources,
 					fallback: isFallback(sources, seed.media ?? "movie", seed.source) || undefined,
 				},
