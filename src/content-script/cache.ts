@@ -139,7 +139,9 @@ async function compileMovie(
 	const release = match.release_date || match.first_air_date || ""
 	const name = match.title || match.original_title || match.name || match.original_name || title
 	const earlier = DBCache[title]
-	const ids = earlier?.id === match.id && earlier.media_type === mediaType ? earlier.ids : undefined
+	// a missing IMDb id is asked for again, TMDb may have it by now
+	const ids =
+		earlier?.id === match.id && earlier.media_type === mediaType && earlier.ids?.imdbId ? earlier.ids : undefined
 	const external = await getExternalRating(
 		{ tmdbId: match.id, mediaType, title, name, year: Number(release.slice(0, 4)) || null, ids },
 		sources,

@@ -77,7 +77,7 @@ export class NetflixVideos {
 		if (!this.store || this.saveTimer) return
 		this.saveTimer = setTimeout(() => {
 			this.saveTimer = undefined
-			const kept = [...this.videos].filter(([, video]) => video !== UNKNOWN).slice(-KEPT_VIDEOS)
+			const kept = [...this.videos].filter(([, video]) => video.mediaType || video.show).slice(-KEPT_VIDEOS)
 			void this.store?.save(kept).catch(() => {})
 		}, SAVE_DELAY_MS)
 	}

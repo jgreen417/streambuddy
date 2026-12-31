@@ -312,13 +312,16 @@ function sameYear(card: HTMLElement, data: MovieInfo) {
 	const year = Number(data.release_date?.slice(0, 4))
 	return !cardYear || !year || Math.abs(cardYear - year) <= 2
 }
-// what a badge shows; a refresh that changes none of it leaves the badge alone
+// what a badge shows and how; a refresh that changes none of it leaves the badge alone
 const sameBadge = (a: MovieInfo | undefined, b: MovieInfo) =>
 	!!a &&
 	a.id === b.id &&
 	a.source === b.source &&
 	a.rating === b.rating &&
 	a.score === b.score &&
+	// the counts decide the colour, dimming and rank of a low-vote title
+	a.vote_count === b.vote_count &&
+	a.rating_count === b.rating_count &&
 	a.friends_rating === b.friends_rating &&
 	a.friends_count === b.friends_count
 async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string) {
@@ -338,7 +341,7 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 	// a card picked up again while its lookup was in flight waits on the same lookup; draw its badge only once, and
 	// again only when a background refresh changed the rating
 	if (rowCardTitles.get(card) === title && rowCardDecorations.get(card)?.[0]?.isConnected) {
-		if (sameBadge(rowCardData.get(card), data)) return
+		if (sameBadge(rowCardData.get(card), data)) return void rowCardData.set(card, data)
 		rowCardDecorations.get(card)?.forEach((decoration) => decoration.remove())
 	}
 	// nothing to say about this title: show nothing rather than a "?" or a meaningless 0.0

@@ -81,7 +81,7 @@ describe("Netflix cards", () => {
 		expect(videos.get("81786721")).toEqual({ mediaType: "movie", year: "2026", show: null })
 	})
 
-	it("remembers what Netflix said for the next visit, but not a failed request", async () => {
+	it("remembers what Netflix said for the next visit, but not a failed request or a video it left out", async () => {
 		vi.useFakeTimers()
 		let up = false
 		const fetcher = vi.fn(async () =>
@@ -99,7 +99,9 @@ describe("Netflix cards", () => {
 		const first = new NetflixVideos(fetcher, store)
 		await first.load()
 		first.get("81786721")
+		first.get("123")
 		await vi.runAllTimersAsync()
+		expect(kept?.map(([id]) => id)).toEqual(["81786721"])
 		const next = new NetflixVideos(fetcher, store)
 		await next.load()
 		expect(next.get("81786721")).toEqual({ mediaType: "movie", year: "2026", show: null })
