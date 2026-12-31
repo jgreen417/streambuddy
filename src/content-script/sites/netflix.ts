@@ -1,9 +1,13 @@
 import { fetchNetflixMetadata, parseNetflixCredits, type NetflixCredits } from "@/utils/netflix-credits"
-import { NetflixVideos, getVideoId } from "@/utils/netflix-videos"
+import { NetflixVideos, getVideoId, type NetflixVideo } from "@/utils/netflix-videos"
 import type { RatingsSite } from "./types"
 
 // whether a card is a film or a show, its year, and an episode's series, as Netflix tells it (see netflix-videos.ts)
-const videos = new NetflixVideos()
+const VIDEOS_KEY = "netflixVideos"
+const videos = new NetflixVideos(undefined, {
+	load: async () => (await browser.storage.local.get(VIDEOS_KEY))[VIDEOS_KEY] as [string, NetflixVideo][] | undefined,
+	save: (kept) => browser.storage.local.set({ [VIDEOS_KEY]: kept }),
+})
 const videoOf = (card: HTMLElement) => {
 	const id = getVideoId(card.getAttribute("href"))
 	return id ? videos.get(id) : null
@@ -50,6 +54,7 @@ export const netflixSite: RatingsSite = {
 	},
 	titleYear: (card) => (isEpisodeCard(card) ? undefined : (videoOf(card)?.year ?? undefined)),
 	titlePending: (card) => videoOf(card) === undefined,
+	ready: () => videos.load(),
 	onTitlesKnown(callback) {
 		videos.onAnswer = callback
 	},

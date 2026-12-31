@@ -36,6 +36,8 @@ export type RatingsSite = {
 	exactTitles?: boolean
 	// true while a card's title is still being worked out elsewhere, so it's picked up again on a later pass
 	titlePending?(card: HTMLElement): boolean
+	// what the site's code keeps between visits, loaded before the first scan
+	ready?(): Promise<void>
 	// calls back when titles that were pending become known, so their cards are picked up at once, not on the next tick
 	onTitlesKnown?(callback: () => void): void
 	// false on pages that list titles which aren't recommendations (Prime's extras and trailers)

@@ -20,7 +20,7 @@ const OUT = path.resolve(process.env.SPEED_OUT ?? "e2e/.results/speed")
 type Badge = { t: number; inView: boolean }
 type Visit = { first: number; t50: number; t90: number; last: number; badges: number; inView: number; allT90: number }
 type Hover = { open: number; full: number; cells: number }
-type Run = { cold: Visit; warm: Visit; hover: Hover[]; requests: Record<string, number>; peak: Record<string, number> }
+type Run = { cold: Visit; warm: Visit; late: Visit; hover: Hover[]; requests: Record<string, number>; peak: Record<string, number> }
 
 // timestamps (epoch ms) of every badge the extension adds, and whether it sits in the window once things settle
 function recordBadges() {
@@ -34,6 +34,18 @@ function recordBadges() {
 				times.push({ t: performance.timeOrigin + performance.now(), el })
 			}
 	}).observe(document, { childList: true, subtree: true })
+	// a live site draws its rows with its own scripts, after the page has loaded: the cards are taken out once the
+	// page is parsed and put back 1.5 s later, and that visit is timed from then
+	if (sessionStorage.getItem("sbLate") !== "1") return
+	sessionStorage.removeItem("sbLate")
+	document.addEventListener("DOMContentLoaded", () => {
+		const rows = document.createDocumentFragment()
+		rows.append(...Array.from(document.body.children))
+		setTimeout(() => {
+			Object.assign(globalThis, { __sbShown: performance.timeOrigin + performance.now() })
+			document.body.append(rows)
+		}, 1500)
+	})
 }
 
 async function badgesSettled(page: Page) {
@@ -48,7 +60,9 @@ async function badgesSettled(page: Page) {
 		} else if (Date.now() - stableSince > 2500) break
 		await page.waitForTimeout(250)
 	}
-	const start = await page.evaluate(() => performance.timeOrigin)
+	const start = await page.evaluate(
+		() => (globalThis as unknown as { __sbShown?: number }).__sbShown ?? performance.timeOrigin,
+	)
 	const badges: Badge[] = await page.evaluate(() =>
 		(globalThis as unknown as { __sbBadges: { t: number; el: Element }[] }).__sbBadges
 			.filter(({ el }) => el.isConnected)
@@ -162,6 +176,9 @@ for (const name of PAGES)
 			await page.waitForTimeout(3500)
 			await page.reload()
 			const warm = await badgesSettled(page)
+			await page.evaluate(() => sessionStorage.setItem("sbLate", "1"))
+			await page.reload()
+			const late = await badgesSettled(page)
 			const hover: Hover[] = []
 			// hover cards for three titles the page hasn't opened yet; a reload forgets the card's own scores
 			await page.reload()
@@ -177,7 +194,7 @@ for (const name of PAGES)
 				const timed = await hoverCard(page, index)
 				if (timed) hover.push(timed)
 			}
-			runs.push({ cold, warm, hover, ...traffic })
+			runs.push({ cold, warm, late, hover, ...traffic })
 			await context.close()
 		}
 		mkdirSync(OUT, { recursive: true })

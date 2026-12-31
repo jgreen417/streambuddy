@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { NetflixVideos, getVideoId } from "../../utils/netflix-videos"
+import { NetflixVideos, getVideoId, type NetflixVideo } from "../../utils/netflix-videos"
 
 // trimmed from a real pathEvaluator response for the "Super Buzzy Pilot Episodes" row
 const jsonGraph = {
@@ -79,5 +79,30 @@ describe("Netflix cards", () => {
 		// a show's year is its latest season, so it only bounds when the show began
 		expect(videos.get("81771822")).toEqual({ mediaType: "tv", year: "by 2025", show: null })
 		expect(videos.get("81786721")).toEqual({ mediaType: "movie", year: "2026", show: null })
+	})
+
+	it("remembers what Netflix said for the next visit, but not a failed request", async () => {
+		vi.useFakeTimers()
+		let up = false
+		const fetcher = vi.fn(async () =>
+			up ? ({ ok: true, json: async () => ({ jsonGraph }) } as Response) : ({ ok: false, status: 503 } as Response),
+		)
+		let kept: [string, NetflixVideo][] | undefined
+		const store = { load: async () => kept, save: async (videos: typeof kept) => void (kept = videos) }
+		const down = new NetflixVideos(fetcher, store)
+		await down.load()
+		down.get("81786721")
+		await vi.runAllTimersAsync()
+		expect(kept).toBeUndefined()
+
+		up = true
+		const first = new NetflixVideos(fetcher, store)
+		await first.load()
+		first.get("81786721")
+		await vi.runAllTimersAsync()
+		const next = new NetflixVideos(fetcher, store)
+		await next.load()
+		expect(next.get("81786721")).toEqual({ mediaType: "movie", year: "2026", show: null })
+		expect(fetcher).toHaveBeenCalledTimes(2)
 	})
 })

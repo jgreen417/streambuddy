@@ -41,11 +41,13 @@ export function createStub(t0: () => number) {
 				const id = idFor(slug)
 				slugs.set(id, slug)
 				const type = search[1] === "multi" ? (isShow(slug) ? "tv" : "movie") : search[1]
+				// the card's own year when it names one, so the cached match isn't rejected as another title next visit
+				const year = url.searchParams.get("year") ?? url.searchParams.get("first_air_date_year") ?? "2021"
 				const result = {
 					id,
 					media_type: type,
 					[type === "tv" ? "name" : "title"]: title,
-					[type === "tv" ? "first_air_date" : "release_date"]: "2021-05-04",
+					[type === "tv" ? "first_air_date" : "release_date"]: `${year}-05-04`,
 					vote_average: 7.1,
 					vote_count: 2400,
 					genre_ids: [18],

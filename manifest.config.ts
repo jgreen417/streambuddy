@@ -29,7 +29,13 @@ export default {
 		default_popup: "src/ui/action-popup/index.html",
 	},
 	content_scripts: [
-		...Object.values(SERVICES).map(({ script, matches }) => ({ js: [script], matches: [...matches] })),
+		// once the page's HTML is parsed rather than once its images and scripts have loaded, so posters already in
+		// the page get their badges a moment sooner
+		...Object.values(SERVICES).map(({ script, matches }) => ({
+			js: [script],
+			matches: [...matches],
+			run_at: "document_end" as const,
+		})),
 		{
 			js: ["src/content-script/credits-marker-start.ts"],
 			matches: [

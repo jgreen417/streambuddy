@@ -15,6 +15,7 @@ const COLUMNS = {
 	"first visit, on screen 90%": (run: Run) => run.cold.t90,
 	"first visit, all 90%": (run: Run) => run.cold.allT90,
 	"repeat visit 90%": (run: Run) => run.warm.t90,
+	"repeat, after cards appear 90%": (run: Run) => run.late?.t90 ?? Number.NaN,
 	"hover card full": (run: Run) => median(run.hover.map((hover) => hover.full)),
 	badges: (run: Run) => run.cold.badges,
 	"TMDb requests": (run: Run) => run.requests["api.themoviedb.org"] ?? 0,
@@ -35,5 +36,5 @@ const overall = Object.fromEntries(
 console.table([...rows, { name: "MEDIAN", ...overall }])
 console.log(
 	`score (median ms, lower is faster): first visit on screen ${overall["first visit, on screen 90%"]}, ` +
-		`first visit all ${overall["first visit, all 90%"]}, repeat ${overall["repeat visit 90%"]}, hover card ${overall["hover card full"]}`,
+		`first visit all ${overall["first visit, all 90%"]}, repeat ${overall["repeat visit 90%"]}, after cards appear ${overall["repeat, after cards appear 90%"]}, hover card ${overall["hover card full"]}`,
 )

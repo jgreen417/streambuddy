@@ -168,17 +168,18 @@ let stopRatingLoop: (() => void) | undefined
 function startShowRatingInterval() {
 	if (stopRatingLoop) return
 	if (showRating()) addRating()
-	// New cards get rated on the next frame after they appear instead of on the next 1s tick. Player pages mutate
+	// New cards get rated in the frame they appear in instead of on the next 1s tick. Player pages mutate
 	// constantly and have no cards, so they're ignored; the interval stays as a safety net and to stop when switched off.
 	let stopped = false
 	let tickScheduled = false
 	const scheduleTick = () => {
-		if (stopped || tickScheduled || document.hidden || site?.isPlayerPage()) return
+		if (stopped || tickScheduled || document.hidden) return
 		tickScheduled = true
-		setTimeout(() => {
+		// before the next frame is drawn, so a poster that's already rated never shows without its badge
+		requestAnimationFrame(() => {
 			tickScheduled = false
-			if (!stopped && showRating()) addRating()
-		}, 16)
+			if (!stopped && !site?.isPlayerPage() && showRating()) addRating()
+		})
 	}
 	const observer = new MutationObserver(scheduleTick)
 	observer.observe(document.body, { childList: true, subtree: true })

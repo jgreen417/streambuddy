@@ -109,7 +109,11 @@ export const primeSite: RatingsSite = {
 	},
 	rowItem: (card) => card.closest<HTMLElement>("li") ?? card,
 	searchGrids: () => gridsAround('article[data-card-title], article[data-testid*="-card"]', "article"),
-	isPlayerPage: () => Array.from(document.querySelectorAll(PRIME_PLAYER)).some((root) => root.querySelector("video")),
+	// the player sits in every page, hidden (display: none) until something plays
+	isPlayerPage: () =>
+		Array.from(document.querySelectorAll(PRIME_PLAYER)).some(
+			(root) => root.querySelector("video") && root.getClientRects().length > 0,
+		),
 	creditsFromEnd: markedCreditsFromEnd,
 	playingTitle: () => document.title,
 	playingEpisode: () => episodeFromPlayer(episodeInfo() ?? undefined, prime.showTitle()),

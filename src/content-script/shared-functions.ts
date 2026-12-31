@@ -20,9 +20,8 @@ export async function startSharedFunctions(site: RatingsSite) {
 	startWatchTimer(site)
 	watchLetterboxdProfile(refreshRowPresentation)
 
-	await settingsReady
-	await loadOverrides()
-	await loadCache()
+	// the cache's clean-up reads a setting, so it loads once the settings are in; title fixes load alongside
+	await Promise.all([settingsReady.then(loadCache), loadOverrides(), site.ready?.()])
 	startCards(site)
 	listenForRatingsShortcut(site.service)
 	startPageFeatures(site)
