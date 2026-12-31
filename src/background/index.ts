@@ -77,8 +77,8 @@ function lookupFailed(error: unknown) {
 
 // A homepage can ask for dozens of titles at once and Letterboxd copes fine (40 parallel requests finish in ~1.3s).
 // Benchmarked on a 40-card homepage, a cap of 8 made badges slower than no cap (1.44s vs 0.90s average) and 32 was
-// within noise of uncapped (0.92s). The cap stays at 8 so a page of cards never floods Letterboxd; the cache absorbs
-// repeat visits.
+// within noise of uncapped (0.92s). The cap is 12 so a page of cards never floods Letterboxd; on-screen cards are
+// asked for first (scan.ts), so the cap mostly sets how soon the screen ahead is ready. The cache absorbs repeat visits.
 function limiter(max: number) {
 	let active = 0
 	const waiting: Array<() => void> = []
@@ -93,7 +93,7 @@ function limiter(max: number) {
 		}
 	}
 }
-const withLetterboxdSlot = limiter(8)
+const withLetterboxdSlot = limiter(12)
 // each Rotten Tomatoes search is a ~100 KB page, so a row of posters scored by it goes a few at a time
 const withRottenTomatoesSlot = limiter(4)
 
