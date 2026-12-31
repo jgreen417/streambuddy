@@ -37,10 +37,20 @@ type PromptCard = {
 	text: string
 	// the first is the main action; every button, and the ×, closes the card
 	actions: { label: string; onClick: () => void }[]
+	closeLabel?: string
 	onClose?: () => void
 }
 
-export function showPromptCard({ id, label, title, tag, text, actions, onClose = () => {} }: PromptCard) {
+export function showPromptCard({
+	id,
+	label,
+	title,
+	tag,
+	text,
+	actions,
+	closeLabel = "Not now",
+	onClose = () => {},
+}: PromptCard) {
 	installPageFont()
 	const host = document.createElement("div")
 	host.id = id
@@ -86,8 +96,8 @@ export function showPromptCard({ id, label, title, tag, text, actions, onClose =
 	row.className = "actions"
 	row.append(...actions.map((action, index) => button(action.label, index === 0 ? "on" : "", action.onClick)))
 	const close = button("×", "close", onClose)
-	close.setAttribute("aria-label", "Not now")
-	close.title = "Not now"
+	close.setAttribute("aria-label", closeLabel)
+	close.title = closeLabel
 
 	card.append(top, paragraph, row, close)
 	root.append(style, card)
