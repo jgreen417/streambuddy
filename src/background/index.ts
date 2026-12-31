@@ -22,18 +22,27 @@ import {
 const is_DEV = process.env.NODE_ENV === "development"
 
 // first install: open the two-step welcome page. An update leaves a "what's new" note for the popup.
+// Both, the first time from before 1.4's score choices, leave the one-time card pointing to settings.
 browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 	if (is_DEV) return
 	const { version } = browser.runtime.getManifest()
 	if (reason === "update" && previousVersion !== version) browser.storage.local.set({ whatsNew: version })
+	if (reason === "update" && previousVersion && isBefore(previousVersion, [1, 4]))
+		browser.storage.local.set({ settingsTip: true })
 	if (reason === "update") await migrateRatingSources()
 	if (reason !== "install") return
 	await browser.storage.local.clear()
+	await browser.storage.local.set({ settingsTip: true })
 	browser.tabs.create({
 		active: true,
 		url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/install"),
 	})
 })
+
+function isBefore(version: string, [major, minor]: [number, number]) {
+	const [vMajor = 0, vMinor = 0] = version.split(".").map(Number)
+	return vMajor < major || (vMajor === major && vMinor < minor)
+}
 
 // Up to 1.3 one "Ratings from" choice covered films and series. Its IMDb-only and TMDb-only choices carry over;
 // Letterboxd & IMDb and Letterboxd-only become the new defaults (Letterboxd for films, IMDb for series).
@@ -205,6 +214,10 @@ const syncLetterboxdProfile = createProfileSync(async () => (await getAccount())
 // the credits review's "Connect" button: open settings at the Letterboxd account step
 onMessage("openAccountSetup", () => {
 	browser.tabs.create({ url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/Account") })
+})
+// the first-use card's "Open settings": the page with the score choices
+onMessage("openSettings", () => {
+	browser.tabs.create({ url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/Experience") })
 })
 onMessage("letterboxdProfile", async (message) => syncLetterboxdProfile(!!message.data?.force))
 

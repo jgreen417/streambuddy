@@ -10,6 +10,7 @@ import { loadOverrides } from "./overrides"
 import { forgetCards, refreshRowPresentation, startCards, updateSearchSorting } from "./scan"
 import { settings, settingsReady } from "@/stores/settings"
 import { ratingSources } from "./settings"
+import { startSettingsTip } from "./settings-tip"
 import { listenForRatingsShortcut } from "./shortcut"
 import type { RatingsSite } from "./sites/types"
 import { startWatchTimer } from "./watch-stats"
@@ -25,6 +26,8 @@ export async function startSharedFunctions(site: RatingsSite) {
 	startCards(site)
 	listenForRatingsShortcut(site.service)
 	startPageFeatures(site)
+	// beta sites have their own card
+	if (site.service !== "Beta") void startSettingsTip(site)
 	// a corrected match, or the cache or fixes cleared from settings, here or in another tab: look everything up again
 	browser.storage.onChanged.addListener((changes, area) => {
 		if (area !== "local" || !((changes.DBCache && !changes.DBCache.newValue) || changes.titleOverrides)) return

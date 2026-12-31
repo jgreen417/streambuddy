@@ -1,6 +1,6 @@
 import { watch } from "vue"
 import { betaSiteForHost } from "@/constants/streamingServices"
-import { showBetaPrompt } from "@/content-script/beta-prompt"
+import { showPromptCard } from "@/content-script/prompt-card"
 import { startSharedFunctions } from "@/content-script/shared-functions"
 import { betaSite, hasArtwork } from "@/content-script/sites/beta"
 import { generic } from "@/playback/sites/generic"
@@ -39,9 +39,20 @@ async function startBeta() {
 		}
 		if (++checks > MAX_CHECKS || !hasArtwork(MIN_POSTERS)) return
 		clearInterval(offer)
-		hide = showBetaPrompt(site, (on) => {
-			const key = on ? "on" : "dismissed"
+		const answer = (key: "on" | "dismissed") => {
 			settings.value.Beta[key] = [...settings.value.Beta[key], site.name]
+		}
+		// the × only hides the card until the next visit
+		hide = showPromptCard({
+			id: "sb-beta-prompt",
+			label: `streamBuddy beta on ${site.name}`,
+			title: `streamBuddy on ${site.name}`,
+			tag: "Beta",
+			text: "Adds ratings and speed control here. Some posters may be missed.",
+			actions: [
+				{ label: "Try the beta", onClick: () => answer("on") },
+				{ label: "No thanks", onClick: () => answer("dismissed") },
+			],
 		})
 	}, 1_000)
 	if (isOn()) start()

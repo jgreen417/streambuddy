@@ -9,6 +9,7 @@ Choose your scores, and see every one when you hover.
 - The poster badge is a softer capsule with a coloured dot, and search results sort by how each score compares on its own site.
 - The hover card shows every score side by side, the year and the genres, and opens out of the score pill over its own poster instead of beside it.
 - Episode scores match the new badge. On Netflix the score sits on the episode's title row, next to its length.
+- The first streaming page after installing or updating shows a small card once: which scores you're seeing, and a button to settings to change them, add friends, skip intros and more.
 - Beta: on Apple TV+, Paramount+, Hulu, Peacock, Stan, Binge, Mubi, the Criterion Channel and Plex, a small card offers to try ratings and speed control. It stays off until you turn it on for that site, and some posters may be missed.
 
 # streamBuddy 1.3.0
