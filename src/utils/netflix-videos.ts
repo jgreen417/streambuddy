@@ -40,6 +40,8 @@ export class NetflixVideos {
 	private queued = new Set<string>()
 	private inFlight = new Set<string>()
 	private timer: ReturnType<typeof setTimeout> | undefined
+	// told once each reply is in, so the cards waiting on it are rated straight away
+	onAnswer: () => void = () => {}
 
 	constructor(private fetcher: typeof fetch = pageFetch) {}
 
@@ -80,5 +82,6 @@ export class NetflixVideos {
 			this.videos.set(id, videos.get(id) ?? UNKNOWN)
 			this.inFlight.delete(id)
 		}
+		this.onAnswer()
 	}
 }

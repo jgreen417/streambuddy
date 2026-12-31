@@ -183,6 +183,7 @@ function startShowRatingInterval() {
 	const observer = new MutationObserver(scheduleTick)
 	observer.observe(document.body, { childList: true, subtree: true })
 	globalThis.addEventListener("scroll", scheduleTick, { passive: true, capture: true })
+	site?.onTitlesKnown?.(scheduleTick)
 	const RatingInterval = setInterval(function () {
 		refreshRowPresentation()
 		if (!ratingsEnabled()) {
@@ -267,10 +268,9 @@ async function addRating() {
 			marker?.classList.add("sb-seen")
 			const media_type = site.mediaType(card, url)
 			const title = site.cleanTitle(card, type)
-			// a card whose title, or what kind of title it is, is still being worked out gets another pass once it's known
-			const pending = site.titlePending?.(card)
-			if (!title || pending) {
-				if (pending) card.classList.remove("sb-seen")
+			if (!title) {
+				// a card whose title is still being worked out gets another pass once it's known
+				if (site.titlePending?.(card)) card.classList.remove("sb-seen")
 				continue
 			}
 			if (checkedCards.isChecked(card, checkedKey(title))) continue

@@ -38,8 +38,10 @@ export const netflixSite: RatingsSite = {
 	],
 	seenMarker: (card) => card,
 	cleanTitle(card) {
-		if (isEpisodeCard(card)) return videoOf(card)?.show || undefined
-		return card.getAttribute("aria-label")?.split(" (")[0]
+		const video = videoOf(card)
+		if (isEpisodeCard(card)) return video?.show || undefined
+		// held back until Netflix says whether it's a film or a show, and when (see titlePending)
+		return video === undefined ? undefined : card.getAttribute("aria-label")?.split(" (")[0]
 	},
 	mediaType(card, url) {
 		if (isEpisodeCard(card) || url.includes("genre/83")) return "tv"
@@ -48,6 +50,9 @@ export const netflixSite: RatingsSite = {
 	},
 	titleYear: (card) => (isEpisodeCard(card) ? undefined : (videoOf(card)?.year ?? undefined)),
 	titlePending: (card) => videoOf(card) === undefined,
+	onTitlesKnown(callback) {
+		videos.onAnswer = callback
+	},
 	badgeHost(card) {
 		const host = card.closest<HTMLElement>("div[data-virtual-slot]") ?? card.parentElement
 		if (!host) return null
