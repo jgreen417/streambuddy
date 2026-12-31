@@ -122,6 +122,7 @@ function loadScores(data: MovieInfo): Promise<AllScores> {
 				title: data.title,
 				name: data.title,
 				year: Number(data.release_date?.slice(0, 4)) || null,
+				ids: data.ids,
 			},
 			data.source,
 		)

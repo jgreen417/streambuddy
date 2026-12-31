@@ -82,7 +82,7 @@ async function imdbIdFor(mediaType: string, tmdbId: number): Promise<string | nu
 	if (isLookupError(ids)) return ids
 	return ids?.imdb_id || null
 }
-type TitleIds = { imdbId: string | null; miniseries: boolean; englishTitle: string | null }
+export type TitleIds = { imdbId: string | null; miniseries: boolean; englishTitle: string | null }
 // a title's IMDb id, its English title (Rotten Tomatoes is searched in English), and for a show whether TMDb calls
 // it a miniseries, in one request
 async function titleIds(mediaType: string, tmdbId: number): Promise<TitleIds | LookupError> {
@@ -97,8 +97,16 @@ async function titleIds(mediaType: string, tmdbId: number): Promise<TitleIds | L
 	}
 }
 
-// title: as the card wrote it (the Letterboxd guess is keyed by it); name: TMDb's, which other sites are searched by
-export type TitleRef = { tmdbId: number; mediaType: string; title: string; name: string; year: number | null }
+// title: as the card wrote it (the Letterboxd guess is keyed by it); name: TMDb's, which other sites are searched by;
+// ids: what an earlier lookup learned of the title (titleIds), which saves asking TMDb again
+export type TitleRef = {
+	tmdbId: number
+	mediaType: string
+	title: string
+	name: string
+	year: number | null
+	ids?: TitleIds
+}
 // one score from one site, or null; a LookupError means the site failed for a moment
 async function scoreFrom(
 	source: ExternalRating["source"],
@@ -135,12 +143,18 @@ export async function getExternalRating(
 	ref: TitleRef,
 	sources: RatingSources,
 	friends: boolean,
-): Promise<{ rating: ExternalRating | null; fallback: boolean; transient: boolean }> {
+): Promise<{ rating: ExternalRating | null; fallback: boolean; transient: boolean; ids?: TitleIds }> {
 	let transient = false
 	const { tmdbId, mediaType } = ref
 	if (mediaType !== "movie" && mediaType !== "tv") return { rating: null, fallback: true, transient }
+	let known = ref.ids
 	try {
-		const ids = once(() => titleIds(mediaType, tmdbId))
+		const ids = once(async () => {
+			if (known) return known
+			const found = await titleIds(mediaType, tmdbId)
+			if (!isLookupError(found)) known = found
+			return found
+		})
 		const imdb = once(async () => {
 			const found = await ids()
 			if (isLookupError(found)) return found
@@ -154,10 +168,15 @@ export async function getExternalRating(
 			if (isLookupError(rating)) transient = true
 			else if (rating && hasScore(source, rating.rating)) {
 				const partial = source === "letterboxd" && !!(rating as LetterboxdFilm).friends_unavailable
-				return { rating, fallback: isFallback(sources, mediaType, source), transient: transient || partial }
+				return {
+					rating,
+					fallback: isFallback(sources, mediaType, source),
+					transient: transient || partial,
+					ids: known,
+				}
 			}
 		}
-		return { rating: null, fallback: isFallback(sources, mediaType, "tmdb"), transient }
+		return { rating: null, fallback: isFallback(sources, mediaType, "tmdb"), transient, ids: known }
 	} catch (error) {
 		logLookupFailure("getExternalRating failed", error, tmdbId, mediaType)
 		return { rating: null, fallback: true, transient: true }
@@ -172,7 +191,7 @@ export async function getAllScores(
 	known: ExternalRating["source"] | "tmdb",
 ): Promise<{ scores: AllScores; transient: boolean }> {
 	if (ref.mediaType !== "movie" && ref.mediaType !== "tv") return { scores: {}, transient: false }
-	const found = await titleIds(ref.mediaType, ref.tmdbId)
+	const found = ref.ids ?? (await titleIds(ref.mediaType, ref.tmdbId))
 	if (isLookupError(found)) return { scores: {}, transient: true }
 	const [imdb, rt, letterboxd] = await Promise.all([
 		found.imdbId ? sendMessage("imdbScores", { imdbId: found.imdbId }, "background") : null,

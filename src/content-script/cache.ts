@@ -1,7 +1,7 @@
 // Ratings already looked up, kept in local storage for up to three months so a title isn't looked up on every page
 import { sendMessage } from "webext-bridge/content-script"
 import { debugLog } from "@/utils/log"
-import { getExternalRating, prefetchLetterboxd, searchTitle } from "@/utils/lookup"
+import { getExternalRating, prefetchLetterboxd, searchTitle, type TitleIds } from "@/utils/lookup"
 import { scoreOrder, type RatingSources } from "@/utils/rating-sources"
 import type { FriendRating, RatingSource } from "@/utils/ratings"
 import { settings } from "@/stores/settings"
@@ -33,6 +33,8 @@ export type MovieInfo = {
 	cacheVersion?: number
 	// the poster-score settings this was looked up under (ratingSourcesKey)
 	sources?: RatingSources
+	// the title's IMDb id and the like, so a refresh or the hover card needn't ask TMDb for them again
+	ids?: TitleIds
 }
 // bump when lookups change (and the seeded cacheVersion in e2e/visual/ratings.ts) so older entries (wrong matches, fallbacks saved during an outage) are refetched once
 const CACHE_VERSION = 5
@@ -136,8 +138,10 @@ async function compileMovie(
 ): Promise<MovieInfo> {
 	const release = match.release_date || match.first_air_date || ""
 	const name = match.title || match.original_title || match.name || match.original_name || title
+	const earlier = DBCache[title]
+	const ids = earlier?.id === match.id && earlier.media_type === mediaType ? earlier.ids : undefined
 	const external = await getExternalRating(
-		{ tmdbId: match.id, mediaType, title, name, year: Number(release.slice(0, 4)) || null },
+		{ tmdbId: match.id, mediaType, title, name, year: Number(release.slice(0, 4)) || null, ids },
 		sources,
 		friends,
 	)
@@ -163,6 +167,7 @@ async function compileMovie(
 		cacheVersion: CACHE_VERSION,
 		retryAfter: external.transient ? Date.now() + 30_000 : undefined,
 		sources,
+		ids: external.ids,
 	}
 }
 

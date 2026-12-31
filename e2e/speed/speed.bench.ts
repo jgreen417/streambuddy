@@ -20,7 +20,14 @@ const OUT = path.resolve(process.env.SPEED_OUT ?? "e2e/.results/speed")
 type Badge = { t: number; inView: boolean }
 type Visit = { first: number; t50: number; t90: number; last: number; badges: number; inView: number; allT90: number }
 type Hover = { open: number; full: number; cells: number }
-type Run = { cold: Visit; warm: Visit; late: Visit; hover: Hover[]; requests: Record<string, number>; peak: Record<string, number> }
+type Run = {
+	cold: Visit
+	warm: Visit
+	late: Visit
+	hover: Hover[]
+	requests: Record<string, number>
+	peak: Record<string, number>
+}
 
 // timestamps (epoch ms) of every badge the extension adds, and whether it sits in the window once things settle
 function recordBadges() {
