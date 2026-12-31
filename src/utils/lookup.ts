@@ -62,10 +62,12 @@ export async function searchTitle(
 	locale: string,
 ): Promise<TMDBMovie | null> {
 	const query = `search/${mediaType ?? "multi"}?query=${encodeURIComponent(title)}&include_adult=false&language=${locale}&page=1`
-	const data = await tmdb<TMDBResponse>(year ? `${query}&year=${year}` : query)
+	let data = await tmdb<TMDBResponse>(year ? `${query}&year=${year}` : query)
+	// a service's year can be a year off TMDb's (a festival run, a late release here): search again without it
+	if (year && data && !isLookupError(data) && !data.results?.length) data = await tmdb<TMDBResponse>(query)
 	if (!data || isLookupError(data)) return null
 	const results = data.results?.filter((item) => item.media_type?.toLowerCase() !== "person")
-	const movie = pickBestMatch(results, title)
+	const movie = pickBestMatch(results, title, year)
 	return movie?.id ? movie : null
 }
 

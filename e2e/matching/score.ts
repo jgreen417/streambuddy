@@ -142,6 +142,7 @@ async function askWikidata(cards: Card[], answers: Record<string, Answer>) {
 const TRIMMED = [
 	"id",
 	"media_type",
+	"original_language",
 	"title",
 	"name",
 	"original_title",

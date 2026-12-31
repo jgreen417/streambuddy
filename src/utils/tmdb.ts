@@ -8,6 +8,8 @@ type TMDBTitled = {
 	original_name?: string
 	vote_count?: number
 	popularity?: number
+	release_date?: string
+	first_air_date?: string
 }
 const normalizeTitle = (title: string | undefined) =>
 	(title ?? "")
@@ -18,6 +20,8 @@ const normalizeTitle = (title: string | undefined) =>
 		// "Accountant²" -> "accountant 2", same as "Accountant 2"
 		.replaceAll(/([a-z])(\d)/g, "$1 $2")
 		.replaceAll(/[^a-z0-9]+/g, " ")
+		// "Titanic II" -> "titanic 2", same as "Titanic 2"
+		.replaceAll(/\b(ii|iii|iv)\b/g, (numeral) => String({ ii: 2, iii: 3, iv: 4 }[numeral]))
 		.trim()
 const words = (title: string) => new Set(title.split(" ").filter(Boolean))
 // the titles share at least two words, most of the shorter title, and a good part of the card's own title
@@ -38,13 +42,33 @@ export function sameTitle(a: string | undefined, b: string | undefined) {
 	return !!bare(a) && bare(a) === bare(b)
 }
 const REMAKE_OVERRIDE_RATIO = 3
+const SUBTITLE_OVERRIDE_RATIO = 10
 const reach = (item: TMDBTitled) => ((item.vote_count ?? 0) + 1) * (item.popularity ?? 0)
-export function pickBestMatch<T extends TMDBTitled>(results: T[] | undefined, query: string): T {
+const releaseYear = (item: TMDBTitled) => Number((item.release_date || item.first_air_date || "").slice(0, 4))
+const names = (item: TMDBTitled) => [item.title, item.original_title, item.name, item.original_name]
+// a title without its subtitle: services list "DAHMER - Monster: The Jeffrey Dahmer Story" as "DAHMER"
+const mainTitle = (name: string | undefined) => normalizeTitle(name?.split(/\s+[-–]\s+|:\s+/)[0])
+const hasAllWords = (item: TMDBTitled, wanted: string) =>
+	[item.title, item.name].some((name) => {
+		const other = words(normalizeTitle(name))
+		return [...words(wanted)].every((word) => other.has(word))
+	})
+// year: the card's own, when the service names it; it tells a remake from the title it remakes
+export function pickBestMatch<T extends TMDBTitled>(results: T[] | undefined, query: string, year?: string | null): T {
 	const wanted = normalizeTitle(query)
 	const candidates = results ?? []
-	const exact = candidates.filter((item) =>
-		[item.title, item.original_title, item.name, item.original_name].some((name) => normalizeTitle(name) === wanted),
-	)
+	const titled = candidates.filter((item) => names(item).some((name) => normalizeTitle(name) === wanted))
+	// a title the card's language shows over one that only matches a foreign original ("Hamilton" the film, not the
+	// Swedish series TMDb calls Agent Hamilton)
+	const shown = titled.filter((item) => [item.title, item.name].some((name) => normalizeTitle(name) === wanted))
+	let exact = shown.length ? shown : titled
+	if (year) {
+		const inYear = (item: T) => Math.abs(releaseYear(item) - Number(year)) <= 1
+		// the card's year rules out the namesakes; a title TMDb lists with more words ("Marvel's Daredevil") still fits
+		const sameYear = exact.filter(inYear)
+		const longer = candidates.filter((item) => inYear(item) && hasAllWords(item, wanted))
+		exact = sameYear.length ? sameYear : longer.length ? longer.slice(0, 1) : exact
+	}
 	// No exact title: TMDb's first result can be an unrated fan film or an unreleased show ("Cardboard Star Wars: A
 	// New Hope" before Star Wars, the 2026 Harry Potter series before the film). Pass over an unrated first result only
 	// for a rated one whose title shares most of its words with the card's, so a new release listed under another
@@ -54,7 +78,14 @@ export function pickBestMatch<T extends TMDBTitled>(results: T[] | undefined, qu
 		if (!first || (first.vote_count ?? 0) > 0) return first
 		return candidates.find((item) => (item.vote_count ?? 0) > 0 && sharesMostWords(item, wanted)) ?? first
 	}
-	return exact.reduce((pick, item) => (reach(item) > REMAKE_OVERRIDE_RATIO * reach(pick) ? item : pick))
+	const pick = exact.reduce((best, item) => (reach(item) > REMAKE_OVERRIDE_RATIO * reach(best) ? item : best))
+	if (year) return pick
+	// a far better known title that the card names without its subtitle, and that TMDb itself ranks higher, beats a
+	// namesake ("DAHMER" is Netflix's series, not the 2002 film; "The Huntsman" stays the new film TMDb puts first)
+	const subtitled = candidates
+		.slice(0, candidates.indexOf(pick))
+		.filter((item) => [item.title, item.name].some((name) => mainTitle(name) === wanted))
+	return subtitled.reduce((best, item) => (reach(item) > SUBTITLE_OVERRIDE_RATIO * reach(best) ? item : best), pick)
 }
 
 // A card labelled only "Season 1" (Prime lists seasons as their own cards) names no show, and searching TMDb for it
