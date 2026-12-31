@@ -12,6 +12,8 @@
 // The data lives in the private streambuddy-sites repo (matching/), since the card titles come from signed-in pages:
 //   answers.json  service id -> TMDb title, from Wikidata or checked by hand
 //   tmdb.json     TMDb's replies to the searches, recorded once so every run sees the same answers
+//   netflix.json  what Netflix's pathEvaluator says of each Netflix card (film or show, releaseYear), which the
+//                 extension asks for live; saved pages can't answer it
 // --answers asks Wikidata again for cards with no answer yet; --record asks TMDb for searches not yet recorded (needs
 // TMDB_TOKEN, a v4 read token, or TMDB_KEY, a v3 key). Without them the run is offline and repeatable.
 import { build } from "esbuild"
@@ -21,6 +23,7 @@ import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import type { ProbeReport } from "../sites/probe"
+import { readNetflixFacts } from "../../src/utils/netflix-facts"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const REPORTS = path.join(ROOT, "e2e/.sites")
@@ -58,6 +61,15 @@ const readJson = <T>(file: string, fallback: T): T =>
 	existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : fallback
 const writeJson = (file: string, data: unknown) => writeFile(file, `${JSON.stringify(data, null, "\t")}\n`)
 
+// what Netflix's pathEvaluator said of each card's video id (netflix.json), read the way the extension reads it
+const netflix = readJson<Record<string, { type?: string; releaseYear?: number }>>(path.join(DATA, "netflix.json"), {})
+function withNetflixFacts(service: string, id: string | undefined, mediaType: string | null, year: string | null) {
+	const said = service === "Netflix" && id ? netflix[id] : undefined
+	if (!said) return { mediaType, year }
+	const facts = readNetflixFacts(said.type, said.releaseYear)
+	return { mediaType: mediaType ?? facts.mediaType, year: year ?? facts.year }
+}
+
 // one entry per title per service, however many rows and pages it appears in
 function readCards(): { cards: Card[]; unread: number } {
 	const byKey = new Map<string, Card>()
@@ -86,8 +98,7 @@ function readCards(): { cards: Card[]; unread: number } {
 				service: report.service,
 				id: id ?? "",
 				title: card.title,
-				mediaType: card.mediaType,
-				year: card.year ?? null,
+				...withNetflixFacts(report.service, id, card.mediaType, card.year ?? null),
 				lang: report.lang || "en-US",
 				states: [file.replace(/\.json$/, "")],
 			})

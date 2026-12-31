@@ -20,6 +20,10 @@ Every card is graded right, wrong or blank (no match, so no badge). A wrong rati
 score can't be raised by showing fewer badges. Cards are split for good into a tuning set and a held-back set (30%)
 by a hash of their service id: work from the tuning set's list of wrong cards, and judge a change on the held-back set.
 
+Netflix cards carry no year or type, so the extension asks Netflix's pathEvaluator for each card (see
+`src/utils/netflix-videos.ts`). Saved pages can't answer that, so the answers are in `matching/netflix.json`
+(video id -> `type`, `releaseYear`), fetched once in a signed-in browser with the same request.
+
 TMDb's replies are recorded in `matching/tmdb.json` (only the fields the pick reads), so a run is offline and gives
 the same answer every time. A change that sends new searches needs `--record` with `TMDB_TOKEN` (a v4 read token) or
 `TMDB_KEY` set; `--answers` asks Wikidata about cards with no answer yet. Behind a proxy, Node's fetch also needs

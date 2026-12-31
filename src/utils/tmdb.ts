@@ -53,8 +53,17 @@ const hasAllWords = (item: TMDBTitled, wanted: string) =>
 		const other = words(normalizeTitle(name))
 		return [...words(wanted)].every((word) => other.has(word))
 	})
+// "by 2025": a show that had begun by then, where the service dates a show by its latest season (Netflix)
+export const begunBy = (year: number) => `by ${year}`
+const BEGUN_BY = /^by (\d{4})$/
+// a card year that is the title's own release year, as TMDb's search takes it
+export const releaseYearOf = (year: string | null | undefined) => (year && !BEGUN_BY.test(year) ? year : null)
 // year: the card's own, when the service names it; it tells a remake from the title it remakes
-export function pickBestMatch<T extends TMDBTitled>(results: T[] | undefined, query: string, year?: string | null): T {
+export function pickBestMatch<T extends TMDBTitled>(
+	results: T[] | undefined,
+	query: string,
+	cardYear?: string | null,
+): T {
 	const wanted = normalizeTitle(query)
 	const candidates = results ?? []
 	const titled = candidates.filter((item) => names(item).some((name) => normalizeTitle(name) === wanted))
@@ -65,7 +74,14 @@ export function pickBestMatch<T extends TMDBTitled>(results: T[] | undefined, qu
 		return shown.length ? shown : items
 	}
 	let exact = preferShown(titled)
-	if (year) {
+	const year = releaseYearOf(cardYear)
+	const by = Number(BEGUN_BY.exec(cardYear ?? "")?.[1])
+	if (by) {
+		// the newest namesake that had begun by its latest season: Netflix's "Bad Boy" is the 2025 series, not 2010's
+		const begun = titled.filter((item) => releaseYear(item) && releaseYear(item) <= by)
+		const newest = Math.max(...begun.map(releaseYear))
+		if (begun.length) exact = preferShown(begun.filter((item) => releaseYear(item) === newest))
+	} else if (year) {
 		const inYear = (item: T) => Math.abs(releaseYear(item) - Number(year)) <= 1
 		// the card's year rules out the namesakes, before a foreign original is passed over for one; a title TMDb lists
 		// with more words ("Marvel's Daredevil") still fits

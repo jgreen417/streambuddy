@@ -5,7 +5,7 @@ import { settings } from "../../stores/settings"
 import { titleFromLabel as Disney_titleFromLabel } from "../../content-script/sites/disney"
 import { fixTitle as HBO_fixTitle } from "../../content-script/sites/max"
 import { titleLink as Amazon_titleLink } from "../../content-script/sites/prime"
-import { CheckedCards, isSeasonOnlyTitle, pickBestMatch } from "../../utils/tmdb"
+import { CheckedCards, begunBy, isSeasonOnlyTitle, pickBestMatch } from "../../utils/tmdb"
 
 describe("Disney_titleFromLabel", () => {
 	// labels from Disney+'s home, title and brand pages
@@ -103,6 +103,15 @@ describe("pickBestMatch", () => {
 			{ id: 2, title: "Home", release_date: "2015-03-27" },
 		]
 		expect(pickBestMatch(results, "Home", "2020").id).toBe(1)
+	})
+
+	it("takes the newest show that had begun by its latest season", () => {
+		const results = [
+			{ id: 1, name: "Bad Boy", first_air_date: "2010-01-01" },
+			{ id: 2, name: "Bad Boy", first_air_date: "2025-05-01" },
+			{ id: 3, name: "Bad Boy", first_air_date: "2027-01-01" },
+		]
+		expect(pickBestMatch(results, "Bad Boy", begunBy(2025)).id).toBe(2)
 	})
 
 	it("ignores case, accents and punctuation", () => {
