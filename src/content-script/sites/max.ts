@@ -7,9 +7,22 @@ import type { RatingsSite } from "./types"
 export function fixTitle(label: string | null | undefined): string | undefined {
 	if (!label) return undefined
 	const firstPart = label.includes("⁩") ? label.slice(0, label.indexOf("⁩")) : label
-	const title = firstPart.replaceAll(/[⁦-⁩‎‏]/g, "").trim()
+	const title = firstPart
+		.replaceAll(/[⁦-⁩‎‏]/g, "")
+		// a Top 10 row's place ("Number 2: Lanterns") and a year some titles carry ("Friday The 13Th (2009)")
+		.replace(/^Number \d+:\s*/, "")
+		.replace(/\s*\(\d{4}\)$/, "")
+		.trim()
 	return title || undefined
 }
+
+// the label's title part as Max wrote it, year included
+const rawTitle = (card: HTMLElement) =>
+	card
+		.getAttribute("aria-label")
+		?.split("⁩")[0]
+		.replaceAll(/[⁦-⁩‎‏]/g, "")
+		.trim()
 
 const TITLE_PAGES = ["show", "series", "movie", "topical", "standalone"]
 
@@ -23,6 +36,7 @@ export const maxSite: RatingsSite = {
 		if (!TITLE_PAGES.some((page) => href.includes(page))) return undefined
 		return fixTitle(card.getAttribute("aria-label")) ?? card.querySelector("p[class*='md_strong-']")?.textContent ?? ""
 	},
+	titleYear: (card) => /\((\d{4})\)\s*$/.exec(rawTitle(card) ?? "")?.[1],
 	mediaType(card) {
 		const href = card.getAttribute("href") || ""
 		if (href.includes("show") || href.includes("series")) return "tv"

@@ -12,17 +12,22 @@ export function titleLink(card: HTMLElement) {
 	return link?.href?.includes("detail") ? link : undefined
 }
 function fixTitle(title: string | undefined) {
-	return title
-		?.split(" - ")[0]
-		.split(" – ")[0]
-		.replaceAll(/(S\d+)/g, "")
-		.replaceAll(/ \[.*\]/g, "")
-		.replaceAll(/\s\(.*\)/g, "")
-		.replaceAll(/:?\sStaffel-?\s\d+/g, "")
-		.replaceAll(/:?\sSeason-?\s\d+/g, "")
-		.replaceAll(/ \/ \d/g, "")
-		.split(": Die komplette")[0]
-		.split(": The complete")[0]
+	return (
+		title
+			?.split(" - ")[0]
+			.split(" – ")[0]
+			.replaceAll(/(S\d+)/g, "")
+			.replaceAll(/ \[.*\]/g, "")
+			.replaceAll(/\s\(.*\)/g, "")
+			.replaceAll(/:?\sStaffel-?\s\d+/g, "")
+			.replaceAll(/:?\sSeason-?\s\d+/g, "")
+			.replaceAll(/ \/ \d/g, "")
+			.split(": Die komplette")[0]
+			.split(/: The complete/i)[0]
+			// "Reign," and "Downton Abbey |": what's left of a label that went on to name a season
+			.replace(/[\s,|]+$/, "")
+			.trim()
+	)
 }
 function entityMediaType(type: string): MediaType {
 	if (!type) return null

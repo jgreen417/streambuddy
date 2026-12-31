@@ -27,7 +27,9 @@ for (const { name } of states) {
 		// a page saved for a service this branch doesn't support yet has nothing drawn on it
 		if (!(meta.service in SERVICES)) return test.skip(true, `no site code for ${meta.service} on this branch`)
 		const probe: ProbeReport = JSON.parse(readFileSync(path.join(capture.dir, "probe.json"), "utf8"))
-		const titled = probe.cards.flatMap((card) => (card.title ? [{ title: card.title, mediaType: card.mediaType }] : []))
+		const titled = probe.cards.flatMap((card) =>
+			card.title ? [{ title: card.title, mediaType: card.mediaType, year: card.year }] : [],
+		)
 		const page = await open(meta.url, {
 			seeds: seedsFor(titled),
 			viewport: meta.viewport,

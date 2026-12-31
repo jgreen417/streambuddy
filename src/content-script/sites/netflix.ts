@@ -1,10 +1,15 @@
 import { fetchNetflixMetadata, parseNetflixCredits, type NetflixCredits } from "@/utils/netflix-credits"
-import { NetflixShowTitles, getEpisodeId } from "@/utils/netflix-shows"
+import { NetflixVideos, getVideoId } from "@/utils/netflix-videos"
 import type { RatingsSite } from "./types"
 
-const showTitles = new NetflixShowTitles()
+// whether a card is a film or a show, its year, and an episode's series, as Netflix tells it (see netflix-videos.ts)
+const videos = new NetflixVideos()
+const videoOf = (card: HTMLElement) => {
+	const id = getVideoId(card.getAttribute("href"))
+	return id ? videos.get(id) : null
+}
 
-// labelled with the episode name, so the series title is looked up (see netflix-shows.ts)
+// labelled with the episode name, so the series title is looked up
 const isEpisodeCard = (card: HTMLElement) => card.dataset.uia === "episodic-card"
 
 // Netflix's metadata for the title on /watch/{id}, which marks when its credits start
@@ -33,19 +38,16 @@ export const netflixSite: RatingsSite = {
 	],
 	seenMarker: (card) => card,
 	cleanTitle(card) {
-		if (isEpisodeCard(card)) {
-			const episodeId = getEpisodeId(card.getAttribute("href"))
-			return (episodeId && showTitles.get(episodeId)) || undefined
-		}
+		if (isEpisodeCard(card)) return videoOf(card)?.show || undefined
 		return card.getAttribute("aria-label")?.split(" (")[0]
 	},
 	mediaType(card, url) {
 		if (isEpisodeCard(card) || url.includes("genre/83")) return "tv"
 		if (url.includes("genre/34399")) return "movie"
-		return null
+		return videoOf(card)?.mediaType ?? null
 	},
-	titlePending: (card) =>
-		isEpisodeCard(card) && showTitles.get(getEpisodeId(card.getAttribute("href")) ?? "") === undefined,
+	titleYear: (card) => (isEpisodeCard(card) ? undefined : (videoOf(card)?.year ?? undefined)),
+	titlePending: (card) => videoOf(card) === undefined,
 	badgeHost(card) {
 		const host = card.closest<HTMLElement>("div[data-virtual-slot]") ?? card.parentElement
 		if (!host) return null

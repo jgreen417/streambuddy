@@ -35,7 +35,7 @@ export type MovieInfo = {
 	sources?: RatingSources
 }
 // bump when lookups change (and the seeded cacheVersion in e2e/visual/ratings.ts) so older entries (wrong matches, fallbacks saved during an outage) are refetched once
-const CACHE_VERSION = 4
+const CACHE_VERSION = 5
 // cached under the current lookup rules and the current choice of sources
 export const isCacheCurrent = (entry: MovieInfo | undefined) =>
 	!entry?.retryAfter && entry?.cacheVersion === CACHE_VERSION && entry.sources === ratingSources()

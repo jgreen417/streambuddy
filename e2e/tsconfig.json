@@ -11,5 +11,5 @@
 		"esModuleInterop": true,
 		"paths": { "@/*": ["../src/*"] }
 	},
-	"include": ["visual/**/*.ts", "sites/**/*.ts", "../src/**/*.d.ts", "../playwright.config.ts"]
+	"include": ["visual/**/*.ts", "sites/**/*.ts", "matching/**/*.ts", "../src/**/*.d.ts", "../playwright.config.ts"]
 }

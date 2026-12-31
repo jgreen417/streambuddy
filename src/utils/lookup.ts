@@ -3,7 +3,7 @@
 // background/index.ts), which holds the API key and isn't blocked by CORS.
 import { sendMessage } from "webext-bridge/content-script"
 import { logLookupFailure } from "./log"
-import { pickBestMatch } from "./tmdb"
+import { pickBestMatch, releaseYearOf } from "./tmdb"
 import { isLastEpisode, type PlayingEpisode } from "./series-finale"
 import { hasScore, isFallback, scoreOrder, type RatingSources } from "./rating-sources"
 import type { ExternalRating, ImdbEpisodeRating, ImdbScores, LetterboxdFilm } from "./ratings"
@@ -62,10 +62,13 @@ export async function searchTitle(
 	locale: string,
 ): Promise<TMDBMovie | null> {
 	const query = `search/${mediaType ?? "multi"}?query=${encodeURIComponent(title)}&include_adult=false&language=${locale}&page=1`
-	const data = await tmdb<TMDBResponse>(year ? `${query}&year=${year}` : query)
+	const released = releaseYearOf(year)
+	let data = await tmdb<TMDBResponse>(released ? `${query}&year=${released}` : query)
+	// a service's year can be a year off TMDb's (a festival run, a late release here): search again without it
+	if (released && data && !isLookupError(data) && !data.results?.length) data = await tmdb<TMDBResponse>(query)
 	if (!data || isLookupError(data)) return null
 	const results = data.results?.filter((item) => item.media_type?.toLowerCase() !== "person")
-	const movie = pickBestMatch(results, title)
+	const movie = pickBestMatch(results, title, year)
 	return movie?.id ? movie : null
 }
 
