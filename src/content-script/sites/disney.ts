@@ -6,8 +6,10 @@ import type { MediaType, RatingsSite } from "./types"
 // the tags Disney+ puts before or after a title in a card's label: badges ("New Badge", "Season Finale Badge"), and the
 // network or brand it's from
 const BADGE = /^(?:[A-Z][\w-]*\s+){1,3}Badge\s+/
+// a Top 10 row's place, read out before the title: "Number 8 Moana"
+const RANK = /^Number \d+\s+/
 const NETWORKS =
-	/^(?:(?:Disney\+|Hulu|Star) Original(?: Series| Movie)?|FX|ESPN\+?|ESPN2|ABC News|National Geographic)\s+|\s+(?:(?:Disney\+|Hulu|Star) Original(?: Series| Movie)?|FX|ESPN\+?|ESPN2|ABC News|National Geographic)$/
+	/^(?:(?:Disney\+|Hulu|Star) Original(?: Series| Movie)?|FX|Freeform|ESPN\+?|ESPN2|ABC News|National Geographic)\s+|\s+(?:(?:Disney\+|Hulu|Star) Original(?: Series| Movie)?|FX|ESPN\+?|ESPN2|ABC News|National Geographic)$/
 // where the title in a label ends: the rating, year, call to action, or what's left of a part-watched title
 const AFTER_TITLE =
 	/\s+(?:Rated\s|Released\s\d{4}|Select (?:for details|to watch)|Season \d+ Episode \d+|(?:\d+ hours? )?\d+ minutes? remaining|Less than 1 minute remaining|Watch Next Episode)[\s\S]*$/
@@ -17,7 +19,7 @@ export function titleFromLabel(label: string | null | undefined): string | undef
 	let title = (label ?? "").replaceAll("\u00a0", " ").replace(AFTER_TITLE, "").trim()
 	for (let before = ""; before !== title;) {
 		before = title
-		title = title.replace(BADGE, "").replace(NETWORKS, "").trim()
+		title = title.replace(RANK, "").replace(BADGE, "").replace(NETWORKS, "").trim()
 	}
 	return title || undefined
 }
@@ -55,10 +57,14 @@ export const disneySite: RatingsSite = {
 		const label = card.getAttribute("aria-label") ?? ""
 		if (/\bSeason \d+ Episode \d+\b|New (?:Series|Episode|Season) Badge|\bDocuseries\b/.test(label)) return "tv"
 		if (/New Movie Badge/.test(label)) return "movie"
+		// a cinema rating is a film's (a TV rating isn't a show's: TV films carry one too)
+		if (/\bRated (?:G|PG|PG-13|R|NC-17)\s/.test(label)) return "movie"
 		if (/\/browse\/series\b/.test(url)) return "tv"
 		if (/\/browse\/movies\b/.test(url)) return "movie"
 		return null
 	},
+	// "Released 2016", which tells a remake from the film it remakes
+	titleYear: (card) => /\bReleased (\d{4})\b/.exec(card.getAttribute("aria-label") ?? "")?.[1],
 	// the artwork box, first thing in the card; the card itself also holds a part-watched title's progress bar
 	badgeHost(card) {
 		const host = card.firstElementChild

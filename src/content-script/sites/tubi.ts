@@ -28,6 +28,11 @@ export const tubiSite: RatingsSite = {
 			undefined
 		)
 	},
+	// the year under a film's poster tile, which tells a remake from the film it remakes (a show's is its latest season's)
+	titleYear: (card) =>
+		isTile(card) && /^\/movies\//.test(link(card) ?? "")
+			? /^\d{4}$/.exec(card.querySelector(".web-content-tile__year")?.textContent?.trim() ?? "")?.[0]
+			: undefined,
 	mediaType(card): MediaType {
 		const href = link(card) ?? ""
 		if (href.startsWith("/movies/")) return "movie"

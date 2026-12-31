@@ -24,7 +24,8 @@ const SITE_CODE = [
 	"src/content-script/sites/",
 	"src/playback/sites/",
 	"src/utils/page-features.ts",
-	"src/utils/netflix-shows.ts",
+	"src/utils/netflix-videos.ts",
+	"src/utils/netflix-facts.ts",
 	"src/utils/netflix-credits.ts",
 ]
 
