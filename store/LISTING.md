@@ -17,20 +17,21 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 
 **Description:**
 
-> streamBuddy shows Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more of the streaming sites you already use. Every title card gets one clear score, with your friends' ratings beside it. Hover for the rest: Letterboxd, IMDb, Rotten Tomatoes and Metacritic side by side, with the year and genres.
+Keep lists of brand names out of the description, including the not-affiliated line. Chrome rejected 1.4.0 for excessive keywords (Yellow Argon) over a disclaimer that named eight brands in a row, as it rejected 1.1.0 for listing every service. Name a few services once, in the first sentence, and say "ratings sites" or "streaming services" elsewhere.
+
+> streamBuddy shows Letterboxd and IMDb ratings on Netflix, Disney+, Prime Video and more of the streaming sites you already use. Every title card gets one clear score, with your friends' ratings beside it. Hover to see the other scores side by side, with the year and genres.
 >
 > Scores your way
-> • One score on every poster: the Letterboxd average on films and the IMDb rating on series, unless you pick another
-> • Choose the score for films and for series separately: Letterboxd, IMDb, Rotten Tomatoes, Metacritic or TMDb
-> • Letterboxd for limited series, if you like
+> • One score on every poster, with separate choices for films and for series
+> • Audience or critic scores, whichever you trust more
 > • Rotten Tomatoes is off until you switch it on, and only then asks for access to that site
-> • IMDb ratings for every episode of a season
+> • Ratings for every episode of a season
 > • An optional cut-off that hides low-rated titles, and sort-by-rating on search pages
 >
-> Your friends, on the poster (connect Letterboxd, optional)
-> • Friends' average rating on matched films, and who rated them
+> Your friends, on the poster (optional)
+> • Connect your Letterboxd profile to see friends' average rating on matched films, and who rated them
 > • Your own stars on films you've logged, with watchlisted films marked
-> • A review pill as the credits roll: your friends' ratings and a one-click Rate on Letterboxd
+> • A review pill as the credits roll, with your friends' ratings and a one-click way to add your own
 >
 > Watch without the fiddly bits
 > • Optional automatic skipping of supported intro, recap and credits controls, with a short notice, Undo, and Stop skipping for a show whose intro you love
@@ -46,12 +47,12 @@ Keep service names out of the title: Chrome's keyword-spam policy covers titles,
 > • Weekly watch time by service, plus watchlist films that are streaming now
 >
 > Setup takes two minutes
-> Ratings work straight after install. Add your Letterboxd username (optional) to see friends' ratings, and your own free TMDb key if you like. Both stay in your browser.
+> Ratings work straight after install. Adding your profile name to see friends' ratings is optional.
 >
 > Private by design
-> No streamBuddy account, no developer server and no analytics. Ratings requests go directly to TMDb, Letterboxd and IMDb, and to Rotten Tomatoes only if you switch it on. Settings, your optional Letterboxd username and optional TMDb key use your browser's sync storage; watch-time stats stay on your device.
+> No streamBuddy account, no developer server and no analytics. Ratings requests go straight from your browser to the ratings sites. Your settings use your browser's sync storage, and watch-time stats stay on your device.
 >
-> streamBuddy is free and open source (GPL-3.0). It started from the Streaming enhanced extension by Dreamlinerm. If it helps you pick better films, you can support it at ko-fi.com/joshgreen48454. It is an independent project, not affiliated with or endorsed by Letterboxd, IMDb, Rotten Tomatoes, Metacritic, Netflix, Disney, Amazon or Warner Bros. Discovery. This product uses the TMDb API but is not endorsed or certified by TMDb.
+> streamBuddy is free and open source (GPL-3.0). It started from the Streaming enhanced extension by Dreamlinerm. If it helps you pick better films, you can support it at ko-fi.com/joshgreen48454. It is an independent project, not affiliated with or endorsed by any streaming service or ratings site. This product uses the TMDb API but is not endorsed or certified by TMDb.
 
 **Graphics:**
 
