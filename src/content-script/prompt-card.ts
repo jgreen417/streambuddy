@@ -1,8 +1,7 @@
-// The card a beta site shows until the viewer answers it: what the beta does, and a way to turn it on or say no for
-// good. It lives in a shadow root at the bottom right, so the site's CSS can't reach it and it covers little.
+// A small card at the bottom right of a streaming page that asks the viewer one thing: the beta offer, and the
+// first-use pointer to settings. It lives in a shadow root, so the site's CSS can't reach it and it covers little.
 import { cssDeclarations } from "@/design/tokens"
 import { installPageFont } from "@/utils/page-feature-styles"
-import type { BetaSite } from "@/constants/streamingServices"
 import logo from "@/assets/Logo/icon.svg?raw"
 
 const STYLE = `
@@ -30,18 +29,28 @@ button:focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 2px; 
 .close:hover { background: var(--sb-surface-raised); }
 `
 
-// answer: true to turn the beta on, false for "No thanks" (the × only hides the card until the next visit)
-export function showBetaPrompt(site: BetaSite, answer: (on: boolean) => void) {
+type PromptCard = {
+	id: string
+	label: string
+	title: string
+	tag?: string
+	text: string
+	// the first is the main action; every button, and the ×, closes the card
+	actions: { label: string; onClick: () => void }[]
+	onClose?: () => void
+}
+
+export function showPromptCard({ id, label, title, tag, text, actions, onClose = () => {} }: PromptCard) {
 	installPageFont()
 	const host = document.createElement("div")
-	host.id = "sb-beta-prompt"
+	host.id = id
 	const root = host.attachShadow({ mode: "open" })
 	const style = document.createElement("style")
 	style.textContent = `:host { all: initial; ${cssDeclarations()} } ${STYLE}`
 	const card = document.createElement("section")
 	card.className = "card"
 	card.setAttribute("role", "dialog")
-	card.setAttribute("aria-label", `streamBuddy beta on ${site.name}`)
+	card.setAttribute("aria-label", label)
 
 	const top = document.createElement("div")
 	top.className = "top"
@@ -49,38 +58,38 @@ export function showBetaPrompt(site: BetaSite, answer: (on: boolean) => void) {
 	const icon = document.createElement("span")
 	icon.className = "logo"
 	icon.innerHTML = logo
-	const title = document.createElement("strong")
-	title.textContent = `streamBuddy on ${site.name}`
-	const tag = document.createElement("span")
-	tag.className = "tag"
-	tag.textContent = "Beta"
-	top.append(icon, title, tag)
+	const heading = document.createElement("strong")
+	heading.textContent = title
+	top.append(icon, heading)
+	if (tag) {
+		const badge = document.createElement("span")
+		badge.className = "tag"
+		badge.textContent = tag
+		top.append(badge)
+	}
 
-	const text = document.createElement("p")
-	text.textContent = "Adds ratings and speed control here. Some posters may be missed."
+	const paragraph = document.createElement("p")
+	paragraph.textContent = text
 
-	const actions = document.createElement("div")
-	actions.className = "actions"
-	const button = (label: string, className: string, onClick: () => void) => {
+	const button = (buttonLabel: string, className: string, onClick: () => void) => {
 		const element = document.createElement("button")
 		element.type = "button"
 		element.className = className
-		element.textContent = label
+		element.textContent = buttonLabel
 		element.addEventListener("click", () => {
 			hide()
 			onClick()
 		})
 		return element
 	}
-	actions.append(
-		button("Try the beta", "on", () => answer(true)),
-		button("No thanks", "no", () => answer(false)),
-	)
-	const close = button("×", "close", () => {})
+	const row = document.createElement("div")
+	row.className = "actions"
+	row.append(...actions.map((action, index) => button(action.label, index === 0 ? "on" : "", action.onClick)))
+	const close = button("×", "close", onClose)
 	close.setAttribute("aria-label", "Not now")
 	close.title = "Not now"
 
-	card.append(top, text, actions, close)
+	card.append(top, paragraph, row, close)
 	root.append(style, card)
 	// a site that renders its page again after loading (Binge) throws the card out with it: put it back
 	const keep = setInterval(() => {

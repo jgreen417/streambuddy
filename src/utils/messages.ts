@@ -26,6 +26,7 @@ declare module "webext-bridge" {
 		>
 		imdbEpisodes: ProtocolWithReturn<{ imdbId: string; season: number }, ImdbEpisodeRating[] | LookupError>
 		openAccountSetup: ProtocolWithReturn<Record<string, never>, void>
+		openSettings: ProtocolWithReturn<Record<string, never>, void>
 		// the hide/show ratings shortcut was pressed on the tab; shortcut is how the browser writes the keys, if any
 		toggleRatings: ProtocolWithReturn<{ shortcut: string }, void>
 		letterboxdProfile: ProtocolWithReturn<{ force?: boolean }, LetterboxdProfile | null | LookupError>

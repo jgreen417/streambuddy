@@ -304,6 +304,8 @@ export async function launch(options: OpenOptions) {
 			local: {
 				DBCache: dbCache(today, options.settings?.General?.filmScore as Parameters<typeof dbCache>[1], options.seeds),
 				...(letterboxd ? { letterboxdProfile: { ...PROFILE, fetchedAt: Date.now() } } : {}),
+				// the first-use card, which install leaves on; a test that wants it passes it back
+				settingsTip: false,
 				...options.local,
 			},
 			sync: {
