@@ -97,6 +97,14 @@ describe("pickBestMatch", () => {
 		expect(pickBestMatch(results, "Dune").id).toBe(2)
 	})
 
+	it("keeps the card's year over a localized namesake from another year", () => {
+		const results = [
+			{ id: 1, title: "Heimat", original_title: "Home", release_date: "2020-03-01" },
+			{ id: 2, title: "Home", release_date: "2015-03-27" },
+		]
+		expect(pickBestMatch(results, "Home", "2020").id).toBe(1)
+	})
+
 	it("ignores case, accents and punctuation", () => {
 		const results = [
 			{ id: 1, name: "Something Else" },

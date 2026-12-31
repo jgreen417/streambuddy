@@ -60,14 +60,18 @@ export function pickBestMatch<T extends TMDBTitled>(results: T[] | undefined, qu
 	const titled = candidates.filter((item) => names(item).some((name) => normalizeTitle(name) === wanted))
 	// a title the card's language shows over one that only matches a foreign original ("Hamilton" the film, not the
 	// Swedish series TMDb calls Agent Hamilton)
-	const shown = titled.filter((item) => [item.title, item.name].some((name) => normalizeTitle(name) === wanted))
-	let exact = shown.length ? shown : titled
+	const preferShown = (items: T[]) => {
+		const shown = items.filter((item) => [item.title, item.name].some((name) => normalizeTitle(name) === wanted))
+		return shown.length ? shown : items
+	}
+	let exact = preferShown(titled)
 	if (year) {
 		const inYear = (item: T) => Math.abs(releaseYear(item) - Number(year)) <= 1
-		// the card's year rules out the namesakes; a title TMDb lists with more words ("Marvel's Daredevil") still fits
-		const sameYear = exact.filter(inYear)
+		// the card's year rules out the namesakes, before a foreign original is passed over for one; a title TMDb lists
+		// with more words ("Marvel's Daredevil") still fits
+		const sameYear = titled.filter(inYear)
 		const longer = candidates.filter((item) => inYear(item) && hasAllWords(item, wanted))
-		exact = sameYear.length ? sameYear : longer.length ? longer.slice(0, 1) : exact
+		exact = sameYear.length ? preferShown(sameYear) : longer.length ? longer.slice(0, 1) : exact
 	}
 	// No exact title: TMDb's first result can be an unrated fan film or an unreleased show ("Cardboard Star Wars: A
 	// New Hope" before Star Wars, the 2026 Harry Potter series before the film). Pass over an unrated first result only
