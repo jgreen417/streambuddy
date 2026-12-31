@@ -105,6 +105,7 @@ export function pickBestMatch<T extends TMDBTitled>(
 	const subtitled = candidates
 		.slice(0, candidates.indexOf(pick))
 		.filter((item) => [item.title, item.name].some((name) => mainTitle(name) === wanted))
+		.filter((item) => !by || (releaseYear(item) && releaseYear(item) <= by))
 	return subtitled.reduce((best, item) => (reach(item) > SUBTITLE_OVERRIDE_RATIO * reach(best) ? item : best), pick)
 }
 
