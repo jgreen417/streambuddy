@@ -44,6 +44,18 @@ function describe(el: Element | null | undefined) {
 	return el.tagName.toLowerCase() + (id ?? (el.id ? `#${el.id}` : ""))
 }
 
+// the service's own id for the card's title, as its link or Netflix's data-videoid carries it, so a scorer can check
+// the title streamBuddy reads against an answer key that doesn't come from streamBuddy
+function cardLink(card: HTMLElement) {
+	const id = card.closest("[data-videoid]") ?? card.querySelector("[data-videoid]")
+	if (id) return `videoid:${id.getAttribute("data-videoid")}`
+	const link =
+		card.closest("a[href]") ??
+		card.querySelector("a[href]") ??
+		card.parentElement?.closest("li")?.querySelector("a[href]")
+	return link?.getAttribute("href") ?? null
+}
+
 function cards(site: RatingsSite) {
 	return site.titleCards().flatMap((list, kind) =>
 		Array.from(list as NodeListOf<HTMLElement>, (card) => {
@@ -53,6 +65,8 @@ function cards(site: RatingsSite) {
 				kind,
 				title: site.cleanTitle(card, kind) ?? null,
 				mediaType: site.mediaType(card, location.href),
+				year: site.titleYear?.(card) ?? null,
+				link: cardLink(card),
 				pending: site.titlePending?.(card) ?? false,
 				seenMarker: describe(site.seenMarker(card, kind)),
 				rowItem: describe(site.rowItem(card)),
@@ -116,6 +130,8 @@ function read(service: StreamingService) {
 	const onPlayer = ratings.isPlayerPage()
 	return {
 		url: location.href,
+		// the language TMDb is searched in, as settings.ts's locale() reads it
+		lang: document.documentElement.lang || null,
 		service,
 		ratesCards: ratings.ratesCards?.() ?? true,
 		cards: cards(ratings),
