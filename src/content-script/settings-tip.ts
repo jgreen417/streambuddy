@@ -19,30 +19,38 @@ function scoresLine() {
 // for a browse page, so it never sits over a player's controls.
 export async function startSettingsTip(site: RatingsSite) {
 	if (window !== window.top) return
-	await new Promise((resolve) => setTimeout(resolve, DELAY))
-	while (site.isPlayerPage()) await new Promise((resolve) => setTimeout(resolve, DELAY))
-	const { settingsTip } = await browser.storage.local.get("settingsTip")
-	if (settingsTip !== true) return
+	const wait = () => new Promise((resolve) => setTimeout(resolve, DELAY))
+	const pending = async () => (await browser.storage.local.get("settingsTip")).settingsTip === true
+	await wait()
+	let hide: (() => void) | undefined
 	const done = () => browser.storage.local.remove("settingsTip")
-	const hide = showPromptCard({
-		id: "sb-settings-tip",
-		label: "streamBuddy settings",
-		title: "streamBuddy is on",
-		text: `${scoresLine()} Make it yours in settings: switch to Rotten Tomatoes, add your Letterboxd friends, skip intros and ads, set playback speed and more.`,
-		actions: [
-			{
-				label: "Open settings",
-				onClick: () => {
-					done()
-					Promise.resolve(sendMessage("openSettings", {}, "background")).catch(() => {})
-				},
-			},
-			{ label: "Got it", onClick: done },
-		],
-		closeLabel: "Close",
-		onClose: done,
-	})
 	browser.storage.onChanged.addListener((changes, area) => {
-		if (area === "local" && changes.settingsTip && !changes.settingsTip.newValue) hide()
+		if (area === "local" && changes.settingsTip && !changes.settingsTip.newValue) hide?.()
 	})
+	// a site that moves to its player without a reload (Netflix) takes the card away until the next browse page
+	while (await pending()) {
+		if (site.isPlayerPage()) {
+			hide?.()
+			hide = undefined
+		} else if (!hide)
+			hide = showPromptCard({
+				id: "sb-settings-tip",
+				label: "streamBuddy settings",
+				title: "streamBuddy is on",
+				text: `${scoresLine()} Make it yours in settings: switch to Rotten Tomatoes, add your Letterboxd friends, skip intros and ads, set playback speed and more.`,
+				actions: [
+					{
+						label: "Open settings",
+						onClick: () => {
+							done()
+							Promise.resolve(sendMessage("openSettings", {}, "background")).catch(() => {})
+						},
+					},
+					{ label: "Got it", onClick: done },
+				],
+				closeLabel: "Close",
+				onClose: done,
+			})
+		await wait()
+	}
 }
