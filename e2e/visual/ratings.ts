@@ -164,8 +164,11 @@ export function seedsFor(
 	const years = new Map<string, string | null>()
 	for (const { title, year } of titles)
 		years.set(title, years.has(title) && years.get(title) !== year ? null : (year ?? null))
+	// and as the kind any of its cards names, since a card that names none takes either
+	const kinds = new Map<string, "tv" | "movie" | null>()
+	for (const { title, mediaType } of titles) kinds.set(title, kinds.get(title) ?? mediaType)
 	return Object.fromEntries(
-		titles.map(({ title, mediaType }) => {
+		[...kinds].map(([title, mediaType]) => {
 			let hash = 0
 			for (const char of title) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
 			const seed: Seed =
