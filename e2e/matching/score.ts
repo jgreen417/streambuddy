@@ -33,7 +33,7 @@ const option = (name: string) => (args.includes(name) ? args[args.indexOf(name) 
 const DATA = path.resolve(option("--data") ?? path.join(ROOT, "e2e/.sites-fixtures/matching"))
 const HELD_BACK_SHARE = 0.3
 
-type Service = ProbeReport["service"]
+type Service = string
 // what a title is on TMDb: "movie/603", "tv/1399", or "none" when it isn't there (a live channel, a promo)
 type TmdbRef = string
 type Answer = { tmdb: TmdbRef; from: "wikidata" | "hand"; label?: string; note?: string }
@@ -55,7 +55,25 @@ const IDS: Record<string, { parse: (link: string) => string | undefined; propert
 	Disney: { parse: (link) => /(entity-[0-9a-f-]{36})/.exec(link)?.[1], properties: ["P13902"] },
 	Tubi: { parse: (link) => /\/(?:movies|series|tv-shows)\/(\d+)/.exec(link)?.[1], properties: ["P7760", "P7761"] },
 	Crunchyroll: { parse: (link) => /\/(?:series|watch)\/([A-Z0-9]+)/.exec(link)?.[1], properties: ["P11330"] },
+	// the beta sites, one per host; those Wikidata has no id for are answered by hand, keyed by the link's path
+	"Beta tv.apple.com": { parse: (link) => /\/(umc\.cmc\.[a-z0-9]+)/.exec(link)?.[1], properties: ["P9586", "P9751"] },
+	"Beta www.paramountplus.com": { parse: (link) => /\/video\/([\w-]+)/.exec(link)?.[1], properties: ["P13147"] },
+	"Beta watch.plex.tv": { parse: betaPath, properties: [] },
+	"Beta www.stan.com.au": { parse: betaPath, properties: [] },
+	"Beta mubi.com": { parse: betaPath, properties: [] },
 }
+// a beta site's link less its language and query: /en-GB/movie/hush-2016 -> /movie/hush-2016
+function betaPath(link: string) {
+	return (
+		link
+			.replace(/^[a-z]+:\/\/[^/]+/i, "")
+			.replace(/[?#].*$/, "")
+			.replace(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)+/i, "/") || undefined
+	)
+}
+// the beta's cards are told apart by the site they're on
+const serviceOf = (report: ProbeReport) =>
+	report.service === "Beta" ? `Beta ${new URL(report.url).hostname}` : report.service
 
 const readJson = <T>(file: string, fallback: T): T =>
 	existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : fallback
@@ -76,14 +94,15 @@ function readCards(): { cards: Card[]; unread: number } {
 	let unread = 0
 	for (const file of readdirSync(REPORTS).filter((name) => name.endsWith(".json"))) {
 		const report = JSON.parse(readFileSync(path.join(REPORTS, file), "utf8")) as ProbeReport & { lang?: string | null }
-		const parse = IDS[report.service]?.parse
+		const service = serviceOf(report)
+		const parse = IDS[service]?.parse
 		if (!parse || !report.ratesCards) continue
 		for (const card of report.cards as Array<
 			ProbeReport["cards"][number] & { link?: string | null; year?: string | null }
 		>) {
 			const id = card.link ? parse(card.link) : undefined
 			// a card with no id of its own can't be checked; keyed by its title so it still counts once for coverage
-			const key = `${report.service}|${id ?? `title:${card.title}`}`
+			const key = `${service}|${id ?? `title:${card.title}`}`
 			if (!id && !card.title) {
 				unread++
 				continue
@@ -95,7 +114,7 @@ function readCards(): { cards: Card[]; unread: number } {
 				continue
 			}
 			byKey.set(key, {
-				service: report.service,
+				service,
 				id: id ?? "",
 				title: card.title,
 				...withNetflixFacts(report.service, id, card.mediaType, card.year ?? null),
@@ -124,6 +143,7 @@ async function sparql(query: string) {
 // Wikidata's TMDb id for each service id it knows; a title it links to both a film and a show is left out as unsure
 async function askWikidata(cards: Card[], answers: Record<string, Answer>) {
 	for (const [service, { properties }] of Object.entries(IDS)) {
+		if (!properties.length) continue
 		const ids = [
 			...new Set(cards.filter((c) => c.service === service && c.id && !answers[`${service}|${c.id}`]).map((c) => c.id)),
 		]

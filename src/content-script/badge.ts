@@ -54,10 +54,13 @@ const SOCIAL_LABEL = color.badgeSocialLabel
 const BADGE_TEXT = `var(--sb-badge-ink, ${color.badgeInk})`
 const BADGE_WATCHLIST = `var(--sb-badge-watchlist, ${color.badgeWatchlist})`
 const BADGE_CHIP = `var(--sb-badge-bg, ${color.badgeBg})`
+// The pieces inside a badge are an element of streamBuddy's own, not a <span>: a site's rules for its spans (Stan lays
+// every span in its card over the artwork's foot) would otherwise pull the badge apart
+const PART = "sb-part"
 // the small column beside the score: friends/you lines, or the IMDb/TMDb source name
 const LABEL_COLUMN_STYLE = { padding: "0 0.46em", fontSize: "max(10px, 0.72em)", fontWeight: "800" }
 function addBadgeSegment(div: HTMLElement, text: string, color = BADGE_TEXT) {
-	const segment = document.createElement("span")
+	const segment = document.createElement(PART)
 	Object.assign(segment.style, {
 		display: "inline-flex",
 		alignItems: "center",
@@ -74,10 +77,10 @@ function addBadgeSegment(div: HTMLElement, text: string, color = BADGE_TEXT) {
 }
 // a little stack of faces: one per friend, coloured by name so the same friend keeps the same colour
 function friendDots(colors: string[]) {
-	const dots = document.createElement("span")
+	const dots = document.createElement(PART)
 	dots.style.display = "inline-flex"
 	colors.forEach((color, i) => {
-		const dot = document.createElement("i")
+		const dot = document.createElement(PART)
 		Object.assign(dot.style, {
 			display: "block",
 			width: "1.05em",
@@ -113,7 +116,7 @@ function addLabelLine(
 	color = BADGE_TEXT,
 ) {
 	if (!column) {
-		column = document.createElement("span")
+		column = document.createElement(PART)
 		Object.assign(column.style, {
 			...LABEL_COLUMN_STYLE,
 			display: "inline-flex",
@@ -124,13 +127,13 @@ function addLabelLine(
 		})
 		div.appendChild(column)
 	}
-	const line = document.createElement("span")
+	const line = document.createElement(PART)
 	Object.assign(line.style, { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5em" })
-	const name = document.createElement("span")
+	const name = document.createElement(PART)
 	// the label steps back so the value beside it leads
 	Object.assign(name.style, { color: SOCIAL_LABEL, fontWeight: "600" })
 	name.append(label)
-	const score = document.createElement("span")
+	const score = document.createElement(PART)
 	score.style.color = color
 	score.append(value)
 	line.append(name, score)
@@ -141,7 +144,7 @@ const formatCount = (count = 0) =>
 	count >= 1e6 ? `${(count / 1e6).toFixed(1)}M` : count >= 1e3 ? `${Math.round(count / 1e3)}K` : String(count)
 function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["General"], personal: PersonalStatus) {
 	const votes = getRatingVoteCount(data)
-	const main = document.createElement("span")
+	const main = document.createElement(PART)
 	Object.assign(main.style, {
 		display: "inline-flex",
 		alignItems: "center",
@@ -166,7 +169,7 @@ function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["Gen
 			: ""
 		tooltip.push(`${descriptor.name} ${data.source === "letterboxd" ? rating.toFixed(2) : value}${scale}${count}`)
 	} else tooltip.push(`TMDb ${value}/10${data.fallback ? " (no rating from the chosen sites)" : ""}`)
-	const dot = document.createElement("span")
+	const dot = document.createElement(PART)
 	Object.assign(dot.style, {
 		flex: "none",
 		width: "0.46em",
@@ -179,7 +182,7 @@ function fillBadge(div: HTMLElement, data: MovieInfo, general: settingsType["Gen
 	div.style.background = `linear-gradient(90deg, ${hexAlpha(band, 0.26)}, ${hexAlpha(band, 0.08)} 60%, ${hexAlpha(band, 0)}), ${BADGE_CHIP}`
 	// a stand-in score says which site it's from
 	if (data.fallback) {
-		const source = document.createElement("span")
+		const source = document.createElement(PART)
 		Object.assign(source.style, { ...LABEL_COLUMN_STYLE, color: BADGE_LABEL })
 		source.append(descriptor.short)
 		div.appendChild(source)
@@ -354,6 +357,21 @@ export function renderBadge(data: MovieInfo, { general, look, personal, position
 	// smoked glass chip: score pill first, friends and your status beside it; wraps on narrow cards
 	Object.assign(div.style, {
 		position: "absolute",
+		// what a site's rules for the links in its cards may set (Stan sizes them to the card and clips them), put back
+		width: "max-content",
+		height: "auto",
+		minWidth: "0",
+		minHeight: "0",
+		maxHeight: "none",
+		margin: "0",
+		left: "auto",
+		float: "none",
+		overflow: "visible",
+		border: "0",
+		textTransform: "none",
+		pointerEvents: "auto",
+		top: "auto",
+		bottom: "auto",
 		[position.corner]: `${BADGE_INSET_PX}px`,
 		right: position.right ?? `${BADGE_INSET_PX}px`,
 		maxWidth: `calc(100% - ${2 * BADGE_INSET_PX}px)`,

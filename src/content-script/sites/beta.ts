@@ -11,6 +11,10 @@ const MIN_WIDTH = 72
 const MIN_HEIGHT = 40
 // streamBuddy's own badge, a link with a label of its own, is never a card or a card's title
 const OWN = ".sb-card-rating"
+// links around artwork that lead somewhere other than a title: a viewer's review or a discussion of one (Plex), a live
+// channel, a trailer (Plex's extras), a genre or collection page (Apple TV+'s rooms)
+const NOT_A_TITLE_LINK =
+	/\/(?:reviews?|discussions?|live-tv|channels?|trailers?|extras|clips?|rooms?|collections?|genres?)(?:[/?#]|$)|%2Fextras%2F/i
 const CHROME = 'header, nav, footer, [role="banner"], [role="navigation"], [role="contentinfo"], [role="dialog"]'
 
 // words that label artwork without naming the title
@@ -116,13 +120,12 @@ export function findCards(root: ParentNode = document): HTMLElement[] {
 		if (art.parentElement?.tagName === "PICTURE" || art.closest(CHROME) || !isArtwork(art)) continue
 		const card = cardFor(art)
 		if (!card || card.classList.contains("sb-seen") || found.has(card)) continue
+		const link = card.matches(CARD) ? card : (card.querySelector(`:is(${CARD}):not(${OWN} *, ${OWN})`) ?? card)
+		if (NOT_A_TITLE_LINK.test(link.getAttribute("href") ?? "")) continue
 		// the largest artwork in a card is its own; a second, smaller one is a logo or a channel mark
 		const known = cards.get(card)
 		if (known && known.art !== art && known.art.isConnected) continue
-		cards.set(card, {
-			art,
-			link: card.matches(CARD) ? card : (card.querySelector(`:is(${CARD}):not(${OWN} *, ${OWN})`) ?? card),
-		})
+		cards.set(card, { art, link })
 		found.add(card)
 	}
 	return [...found]
@@ -156,13 +159,14 @@ export function cardTitle(card: HTMLElement): CardTitle | undefined {
 		labelledBy && document.getElementById(labelledBy)?.textContent,
 		link.getAttribute("title"),
 	]
+	const slug = titleFromSlug(href)
 	const others = [
 		img?.getAttribute("alt"),
 		...textPieces(heading),
 		art?.getAttribute("aria-label"),
 		...textPieces(card),
-		// last, the title's own address, where a card names it nowhere else (Apple TV+'s Top 10): /au/show/slow-horses/umc...
-		/\/(?:movies?|films?|shows?|series|tv)\/([a-z0-9]+(?:-[a-z0-9]+)+)(?:[/?#]|$)/i.exec(href ?? "")?.[1],
+		// last, the title's own address, where a card names it nowhere else (Apple TV+'s Top 10)
+		slug,
 	]
 	for (const candidate of explicit) {
 		const title = titleFromLabel(candidate, true)
@@ -170,9 +174,43 @@ export function cardTitle(card: HTMLElement): CardTitle | undefined {
 	}
 	for (const candidate of others) {
 		const title = titleFromLabel(candidate)
-		if (title) return title
+		if (!title) continue
+		// artwork can be named for something other than the title its link is for (Mubi's Twin Peaks poster is
+		// "Northwest Passage", the pilot's working title): where the two share no word, the address is the surer of them
+		const fromSlug = candidate !== slug && titleFromLabel(slug)
+		return fromSlug && !sharesWord(title.title, fromSlug.title)
+			? { ...fromSlug, ...(title.year && { year: title.year }) }
+			: title
 	}
 	return undefined
+}
+
+// the title a page's address names: /au/show/slow-horses/umc..., /en-GB/movie/lionheart-1990, /watch/dune-2021.
+// A one-word name only where more of the address follows it (Apple TV+'s /movie/jaws/umc...), as a last segment on
+// its own is as likely to be a page's kind (/movies/video/ALVE...) as a title.
+export function titleFromSlug(href: string | null | undefined) {
+	const match =
+		/\/(?:movies?|films?|shows?|series|tv|watch)\/([a-z0-9]+(?:-[a-z0-9]+)+|(?!(?:video|videos|watch|play|episodes?|seasons?|all|browse|details?)\/)[a-z0-9]+(?=\/[^?#]))(?:[/?#]|$)/i.exec(
+			href ?? "",
+		)?.[1]
+	// less the year and the count sites add to tell namesakes apart: chaos-2005-2
+	return match?.replace(/-(?:19|20)\d{2}(?:-\d+)?$|-\d$/, "")
+}
+
+// whether two names for a title have a word in common, accents and plurals aside
+function sharesWord(a: string, b: string) {
+	const words = (text: string) =>
+		new Set(
+			text
+				.normalize("NFKD")
+				.replace(/\p{M}/gu, "")
+				.toLowerCase()
+				.match(/[a-z0-9]+/g)
+				?.filter((word) => word.length > 2 || /\d/.test(word))
+				.map((word) => word.replace(/s$/, "")),
+		)
+	const theirs = words(b)
+	return [...words(a)].some((word) => theirs.has(word))
 }
 
 // a year at the end of a title's address: /watch/the-dukes-of-hazzard-2005
