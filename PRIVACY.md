@@ -21,7 +21,7 @@ All of the following stays in your browser's extension storage. "Synced" items t
 | The name you put on "Share" images | This device | So the next image has it already |
 | Your playback speed for each service | This device | To keep the speed you chose |
 | Shows you've told not to skip ("Stop skipping" on a skip notice) | Synced | So those shows keep their intros or credits |
-| Small interface notes: your language and theme, which notices you've dismissed or opened, the last version's "what's new", whether TMDb turned a key away, and when a ratings site last asked streamBuddy to slow down | This device | So the settings pages and popup remember them |
+| Small interface notes: your language and theme, which notices and offers you've dismissed or opened, the last version's "what's new", whether TMDb turned a key away, and when a ratings site last asked streamBuddy to slow down | This device | So the settings pages and popup remember them |
 
 Uninstalling streamBuddy deletes all of it. You can also erase it with "Reset" on the Backup page in settings.
 
@@ -34,7 +34,7 @@ streamBuddy contacts these services directly from your browser, only to show rat
 - **The Movie Database (api.themoviedb.org):** the titles shown on the streaming page, with streamBuddy's built-in TMDb key or your own, to identify each film or show; when you open a badge's card inspector, that title's TMDb ID, to list where else it's streaming (TMDb returns every country's list; streamBuddy picks your region's from your browser language without sending it); anything you search for under "Not this title?"; and when you choose "Share" on the credits card, that film's TMDb ID, to fetch its director, poster and a still (from image.tmdb.org) for the image.
 - **Letterboxd (letterboxd.com):** requests for film pages, and for your public profile, diary, watchlist and friends' ratings if you've entered a username.
 - **IMDb (caching.graphql.imdb.com):** IMDb IDs, to fetch IMDb ratings, Metascores (IMDb carries Metacritic's score) and episode ratings.
-- **Rotten Tomatoes (www.rottentomatoes.com):** only if you switch Rotten Tomatoes on, which asks your browser for permission first: the title's name, to find its Tomatometer.
+- **Rotten Tomatoes (www.rottentomatoes.com):** only once you allow it, from streamBuddy's one-time offer or the switch in the toolbar popup, which asks your browser for permission first: the title's name, to find its Tomatometer.
 - **Crunchyroll (static.crunchyroll.com):** on a Crunchyroll player page, the ID of the episode or film playing, to fetch its intro and credits times, the same file Crunchyroll's own player loads.
 
 These requests go straight from your browser to those services, under their own privacy policies. streamBuddy doesn't send your browsing, watch history or any identifier to the developer or anyone else.

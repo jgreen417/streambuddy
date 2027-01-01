@@ -27,6 +27,8 @@ declare module "webext-bridge" {
 		imdbEpisodes: ProtocolWithReturn<{ imdbId: string; season: number }, ImdbEpisodeRating[] | LookupError>
 		openAccountSetup: ProtocolWithReturn<Record<string, never>, void>
 		openSettings: ProtocolWithReturn<Record<string, never>, void>
+		// the Rotten Tomatoes card's "Allow": opens the page whose button asks for the site permission
+		openRottenTomatoes: ProtocolWithReturn<Record<string, never>, void>
 		// the credits card's "Share": opens the share page for a film, its details in query (share-card.ts)
 		openShare: ProtocolWithReturn<{ query: string }, void>
 		// the hide/show ratings shortcut was pressed on the tab; shortcut is how the browser writes the keys, if any

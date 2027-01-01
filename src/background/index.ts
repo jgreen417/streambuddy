@@ -29,19 +29,22 @@ browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 	if (reason === "update" && previousVersion !== version) browser.storage.local.set({ whatsNew: version })
 	if (reason === "update" && previousVersion && isBefore(previousVersion, [1, 4]))
 		browser.storage.local.set({ settingsTip: true })
+	if (reason === "update" && previousVersion && isBefore(previousVersion, [1, 4, 1]))
+		browser.storage.local.set({ rottenTomatoesTip: true })
 	if (reason === "update") await migrateRatingSources()
 	if (reason !== "install") return
 	await browser.storage.local.clear()
-	await browser.storage.local.set({ settingsTip: true })
+	await browser.storage.local.set({ settingsTip: true, rottenTomatoesTip: true })
 	browser.tabs.create({
 		active: true,
 		url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/install"),
 	})
 })
 
-function isBefore(version: string, [major, minor]: [number, number]) {
-	const [vMajor = 0, vMinor = 0] = version.split(".").map(Number)
-	return vMajor < major || (vMajor === major && vMinor < minor)
+function isBefore(version: string, target: number[]) {
+	const parts = version.split(".").map(Number)
+	const i = target.findIndex((n, index) => (parts[index] ?? 0) !== n)
+	return i !== -1 && (parts[i] ?? 0) < target[i]
 }
 
 // Up to 1.3 one "Ratings from" choice covered films and series. Its IMDb-only and TMDb-only choices carry over;
@@ -218,6 +221,9 @@ onMessage("openAccountSetup", () => {
 // the first-use card's "Open settings": the page with the score choices
 onMessage("openSettings", () => {
 	browser.tabs.create({ url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/Experience") })
+})
+onMessage("openRottenTomatoes", () => {
+	browser.tabs.create({ url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/RottenTomatoes") })
 })
 onMessage("openShare", (message) => {
 	browser.tabs.create({

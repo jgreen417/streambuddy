@@ -7,8 +7,8 @@ const version = __VERSION__
 useFrontendStore()
 const router = useRouter()
 const hash = computed(() => router.currentRoute.value.path)
-// the share page is opened from a film's credits, not from settings, so it has the whole window
-const fullPage = computed(() => hash.value.endsWith("Share"))
+// the share and Rotten Tomatoes pages are opened from a streaming page, not from settings, so they have the whole window
+const fullPage = computed(() => hash.value.endsWith("Share") || hash.value.endsWith("RottenTomatoes"))
 </script>
 <template>
 	<div

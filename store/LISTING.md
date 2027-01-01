@@ -24,7 +24,7 @@ Keep lists of brand names out of the description, including the not-affiliated l
 > Scores your way
 > • One score on every poster, with separate choices for films and for series
 > • Audience or critic scores, whichever you trust more
-> • Rotten Tomatoes is off until you switch it on, and only then asks for access to that site
+> • Rotten Tomatoes critics' scores in the hover card, once you allow access to that site
 > • Ratings for every episode of a season
 > • An optional cut-off that hides low-rated titles, and sort-by-rating on search pages
 >
@@ -88,7 +88,7 @@ Keep lists of brand names out of the description, including the not-affiliated l
 | `activeTab` | Lets the toolbar popup see which streaming service the current tab is on, so it can show that service's settings. |
 | Host: `letterboxd.com` | Fetches public film pages for ratings and, if the user enters a username, their public diary, watchlist and friends' ratings. |
 | Host: `caching.graphql.imdb.com` | Fetches IMDb ratings and Metascores for titles, and IMDb ratings for episodes. |
-| Optional host: `www.rottentomatoes.com` | Asked for only when the user switches Rotten Tomatoes on. Searches Rotten Tomatoes for a title's Tomatometer score. |
+| Optional host: `www.rottentomatoes.com` | Asked for only when the user accepts streamBuddy's one-time Rotten Tomatoes offer or switches it on in the popup. Searches Rotten Tomatoes for a title's Tomatometer score. |
 | Beta hosts: Apple TV+, Paramount+, Hulu, Peacock, Stan, Binge, Mubi, the Criterion Channel, Plex | A beta for streaming services streamBuddy doesn't fully support yet. It is off by default: on these sites a small card offers to turn it on, and "No thanks" stops it asking on that site for good. Until the user turns it on for a site, nothing is read or changed there. Once on, it reads title names under posters to show ratings and adds speed control to the playing video. |
 | Content scripts on Netflix, Prime Video/Amazon, HBO Max, Disney+, Crunchyroll and Tubi | Reads title names to place rating badges, and finds the player's skip buttons and ad timer to skip intros, credits and ads. Prime Video is hosted on Amazon's domains, so those are included. On Netflix it asks Netflix's own site, the way Netflix's pages do, whether each card is a film or a show, its year and, for an episode, its series, and keeps those answers on the device. On HBO Max, Prime Video and Disney+ a small page script reads the service's own playback responses for the end-credits time, so the review pill appears as the credits start; it only reads those responses, changes nothing and sends nothing anywhere. On Crunchyroll it reads Crunchyroll's public skip-times file for the episode playing, the same one Crunchyroll's player loads. On Tubi it reads the credits and ad-break times from the data Tubi writes into its own page, loading that page again from tubitv.com once Tubi has moved on to the next title. |
 
@@ -96,7 +96,7 @@ Keep lists of brand names out of the description, including the not-affiliated l
 
 **Data usage** (tick these boxes):
 - **Personally identifiable information:** yes. The optional Letterboxd username is stored in browser sync storage and used to request that public profile from Letterboxd.
-- **Website content:** yes. Title names on streaming pages are sent to TMDb, Letterboxd and IMDb to look up ratings, and to Rotten Tomatoes if the user switches it on.
+- **Website content:** yes. Title names on streaming pages are sent to TMDb, Letterboxd and IMDb to look up ratings, and to Rotten Tomatoes if the user allows it.
 - **Authentication information:** yes. streamBuddy's built-in TMDb key, or the user's own if they add one, is sent only to api.themoviedb.org.
 - **Web history:** yes. The extension keeps a local record of recently displayed streaming titles and their URLs for its Stats tab, and reads the current streaming tab to select service settings. It does not read general browser history.
 - **User activity:** yes. Watch time by day and service is recorded locally for the Stats tab. It is never sent to the developer.
@@ -116,7 +116,7 @@ Then tick all three certifications: data isn't sold, isn't used for unrelated pu
 
 ## Reviewer notes (test instructions field)
 
-> Ratings work straight after install with streamBuddy's built-in TMDb key; no account or setup is needed. A Letterboxd username is optional (any public profile works). Ratings appear on title cards on netflix.com, primevideo.com, play.hbomax.com, disneyplus.com, crunchyroll.com and tubitv.com (Tubi is free, no sign-in). The hover card appears when you hover a score. Rotten Tomatoes is off by default: switch it on in settings under the score choices, and Chrome asks for access to rottentomatoes.com. The beta sites (Apple TV+, Paramount+, Hulu, Peacock, Stan, Binge, Mubi, the Criterion Channel, Plex) show only a small "Try the beta" card until it is turned on for that site.
+> Ratings work straight after install with streamBuddy's built-in TMDb key; no account or setup is needed. A Letterboxd username is optional (any public profile works). Ratings appear on title cards on netflix.com, primevideo.com, play.hbomax.com, disneyplus.com, crunchyroll.com and tubitv.com (Tubi is free, no sign-in). The hover card appears when you hover a score. Rotten Tomatoes is off until allowed: a one-time card on a streaming page offers it, and its Allow opens a streamBuddy page whose button makes Chrome ask for rottentomatoes.com. It can also be switched on in the toolbar popup. The beta sites (Apple TV+, Paramount+, Hulu, Peacock, Stan, Binge, Mubi, the Criterion Channel, Plex) show only a small "Try the beta" card until it is turned on for that site.
 
 ---
 
@@ -159,7 +159,7 @@ Submit at https://addons.mozilla.org/developers/addon/submit/ and choose "On thi
 >
 > Release builds embed streamBuddy's shared TMDb key from the `STREAMBUDDY_TMDB_KEY` environment variable (given in these notes); `.env` is not used. Ratings work without setup. A Letterboxd username is optional (any public profile works). Ratings appear on title cards on netflix.com, primevideo.com, play.hbomax.com, disneyplus.com and crunchyroll.com once signed in.
 >
-> Permissions: storage and activeTab, plus host access to letterboxd.com and caching.graphql.imdb.com for ratings, optional access to www.rottentomatoes.com (asked for only when the user switches Rotten Tomatoes on), and content scripts on Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi, plus an off-by-default beta on nine more streaming sites (listed in the manifest) that reads only title names under posters and the playing video's speed once the user turns it on for a site. On HBO Max, Prime Video and Disney+ a page script reads only the service's own playback responses, for the end-credits time; on Crunchyroll the content script reads Crunchyroll's public skip-times file; on Tubi it reads the credits and ad-break times from Tubi's own page data, loading that page again from tubitv.com once Tubi has moved on to the next title. Data collection: website content (title names sent to TMDb, Letterboxd and IMDb to look up ratings) and authentication info (the built-in or user's own TMDb key and the Letterboxd username, sent only to those services). Nothing goes to the developer.
+> Permissions: storage and activeTab, plus host access to letterboxd.com and caching.graphql.imdb.com for ratings, optional access to www.rottentomatoes.com (asked for only when the user allows Rotten Tomatoes), and content scripts on Netflix, Prime Video, HBO Max, Disney+, Crunchyroll and Tubi, plus an off-by-default beta on nine more streaming sites (listed in the manifest) that reads only title names under posters and the playing video's speed once the user turns it on for a site. On HBO Max, Prime Video and Disney+ a page script reads only the service's own playback responses, for the end-credits time; on Crunchyroll the content script reads Crunchyroll's public skip-times file; on Tubi it reads the credits and ad-break times from Tubi's own page data, loading that page again from tubitv.com once Tubi has moved on to the next title. Data collection: website content (title names sent to TMDb, Letterboxd and IMDb to look up ratings) and authentication info (the built-in or user's own TMDb key and the Letterboxd username, sent only to those services). Nothing goes to the developer.
 >
 > The single linter warning (innerHTML) is in Vue's runtime (`runtime-dom.esm-bundler.js`), not in streamBuddy's code.
 
