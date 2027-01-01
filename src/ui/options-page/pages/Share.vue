@@ -96,9 +96,14 @@ watch([card, style, canvas], () => {
 	if (card.value && canvas.value) drawShareCard(canvas.value, card.value, images, style.value)
 	status.value = ""
 })
-watch([card, thumbs], () => {
-	if (card.value) thumbs.value.forEach((thumb, index) => drawShareCard(thumb, card.value!, images, SHARE_STYLES[index]))
-})
+watch(
+	[card, thumbs],
+	() => {
+		if (card.value)
+			thumbs.value.forEach((thumb, index) => drawShareCard(thumb, card.value!, images, SHARE_STYLES[index]))
+	},
+	{ flush: "post" },
+)
 watch(name, (value) => browser.storage.local.set({ shareName: value }))
 
 const fileName = computed(() => `${request?.title.replace(/[^\w]+/g, "-").toLowerCase() ?? "rating"}-streambuddy.png`)
