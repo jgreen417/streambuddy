@@ -7,13 +7,18 @@ const version = __VERSION__
 useFrontendStore()
 const router = useRouter()
 const hash = computed(() => router.currentRoute.value.path)
+// the share page is opened from a film's credits, not from settings, so it has the whole window
+const fullPage = computed(() => hash.value.endsWith("Share"))
 </script>
 <template>
 	<div
 		class="wrapper"
 		style="height: calc(min(100vh, 1800px))"
 	>
-		<div class="sidenav flex flex-col">
+		<div
+			v-if="!fullPage"
+			class="sidenav flex flex-col"
+		>
 			<div class="IconBox">
 				<img
 					class="Logo"

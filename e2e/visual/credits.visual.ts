@@ -57,6 +57,19 @@ test("after-credits pill: expanded", async ({ open }) => {
 	await clearOfControls(page)
 })
 
+// "Share" opens the page that makes a story image of your rating, with the film and your diary rating in its address
+test("after-credits card: Share opens the share page", async ({ open }) => {
+	const page = await open(PAST_LIVES)
+	const root = await review(page)
+	await root.getByRole("button", { name: "Show details" }).click()
+	const opened = page.context().waitForEvent("page")
+	await root.locator(".sb-review-card").getByRole("button", { name: "Share" }).click()
+	const share = await opened
+	await expect.poll(() => share.url()).toContain("#/options-page/Share?")
+	const film = JSON.parse(new URLSearchParams(share.url().split("?")[1]).get("film") ?? "{}")
+	expect(film).toMatchObject({ title: "Past Lives", rating: 4.5, service: "Netflix" })
+})
+
 // after three films logged from the card, it asks once for a store rating
 test("after-credits card: asks for a rating", async ({ open }) => {
 	const page = await open(AFTERSUN, { local: { filmsLogged: 3 } })
