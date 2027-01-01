@@ -22,8 +22,9 @@ const textOf = (card: HTMLElement, selector: string) => card.querySelector(selec
 // says "movie" outright
 function browseMediaType(card: HTMLElement, url: string): MediaType {
 	if (/[?&]media=movies\b/.test(url)) return "movie"
-	const episodes = Number(/^\D*\d+\D+(\d+)/.exec(textOf(card, '[data-t="meta-info"]') ?? "")?.[1])
-	return episodes > 1 ? "tv" : null
+	const [, seasons, episodes] = (/^\D*(\d+)\D+(\d+)/.exec(textOf(card, '[data-t="meta-info"]') ?? "") ?? []).map(Number)
+	// a film is listed as a series whose every season (subbed, dubbed) holds one episode: "2 Seasons 2 Episodes"
+	return episodes > 1 && episodes !== seasons ? "tv" : null
 }
 
 export const crunchyrollSite: RatingsSite = {
