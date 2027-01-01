@@ -219,6 +219,11 @@ onMessage("openAccountSetup", () => {
 onMessage("openSettings", () => {
 	browser.tabs.create({ url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/Experience") })
 })
+onMessage("openShare", (message) => {
+	browser.tabs.create({
+		url: browser.runtime.getURL(`src/ui/options-page/index.html#/options-page/Share?${message.data.query}`),
+	})
+})
 onMessage("letterboxdProfile", async (message) => syncLetterboxdProfile(!!message.data?.force))
 
 // a key or username saved on the settings page takes effect here straight away, not on the next worker restart

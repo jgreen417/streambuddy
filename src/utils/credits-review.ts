@@ -163,6 +163,8 @@ export class CreditsRatingPrompt {
 	constructor(
 		private openSetup: () => void = () => {},
 		private rateAsk?: CardRateAsk,
+		// opens the page that makes an image of your rating; rating is yours from the diary, if logged
+		private share?: (data: FeatureRating, rating?: number) => void,
 	) {}
 
 	get showing() {
@@ -286,6 +288,12 @@ export class CreditsRatingPrompt {
 			})
 			buttons.append(connect)
 		} else buttons.append(filmLink("sb-review-primary", state === "logged" ? "Log again" : "Rate on Letterboxd"))
+		if (this.share && state !== "unlinked") {
+			const share = el("button", "sb-review-share", "Share")
+			share.type = "button"
+			share.addEventListener("click", () => this.share?.(data, viewer.watched || undefined))
+			buttons.append(share)
+		}
 		inner.append(buttons)
 		const rateLink = this.rateAsk?.due() ? link("", this.rateAsk.url, "Rate it") : undefined
 		let rateLine: HTMLElement | undefined

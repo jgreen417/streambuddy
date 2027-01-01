@@ -10,6 +10,8 @@ import { locale, ratingSources } from "./settings"
 import type { RatingsSite } from "./sites/types"
 import { setFilmEnded } from "@/utils/film-over"
 import type { RatingSources } from "@/utils/rating-sources"
+import { shareQuery, type ShareRequest } from "@/utils/share-card"
+import { SERVICES } from "@/constants/streamingServices"
 import { CARD_ASK_FILMS, reviewsUrl, saveRateAsk, watchRateAsk, type RateAsk } from "@/utils/rate-ask"
 
 const rateAsk: RateAsk = {}
@@ -25,7 +27,22 @@ const creditsPrompt = new CreditsRatingPrompt(
 		shown: () => saveRateAsk({ rateCardShown: true }),
 		opened: () => saveRateAsk({ rateLinkOpened: true }),
 	},
+	(data, rating) => {
+		const request: ShareRequest = {
+			id: data.id,
+			mediaType: data.media_type,
+			title: data.title,
+			rating,
+			service: playingService,
+			letterboxd: data.source === "letterboxd" ? data.rating : undefined,
+			friendsRating: data.friends_rating,
+			friends: data.friends ?? [],
+		}
+		Promise.resolve(sendMessage("openShare", { query: shareQuery(request) }, "background")).catch(() => {})
+	},
 )
+// the service's name on the share image
+let playingService: string | undefined
 let playerLookup: {
 	title: string
 	sources: RatingSources
@@ -42,6 +59,7 @@ let creditsShownFor: number | null = null
 let creditsShownAt = 0
 export function updateCreditsPrompt(site: RatingsSite) {
 	const enabled = settings.value.General.rateOnCredits
+	playingService = SERVICES[site.service]?.name
 	setFilmEnded(null)
 	if (!enabled) {
 		creditsPrompt.tick(null, null, false)
