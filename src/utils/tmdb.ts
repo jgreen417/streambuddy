@@ -109,6 +109,16 @@ export function pickBestMatch<T extends TMDBTitled>(
 	return subtitled.reduce((best, item) => (reach(item) > SUBTITLE_OVERRIDE_RATIO * reach(best) ? item : best), pick)
 }
 
+// What services add to a title that TMDb doesn't have: trademark signs ("Spider-Man™") and a version tag in brackets,
+// "Toy Story 5 (en Español)", "Undead Unluck (Eng)", "Night of the Living Dead (In Color)"
+const VERSION_TAG =
+	/\s*\((?:(?:english |eng |en )?(?:dub|dubbed|sub|subbed|subtitled)|eng|english|subtitulado|doblado|en espa[nñ]ol|in colou?r|colou?ri[sz]ed|shorts)\)\s*$/i
+export const searchableTitle = (title: string) => title.replaceAll(/[™®©]/g, "").replace(VERSION_TAG, "").trim()
+// a bracketed part at the end that may be a translation or a note rather than the title: "The Housemaid (La Sirvienta)"
+export const withoutBrackets = (title: string) => title.replace(/\s*\([^()]*\)\s*$/, "").trim()
+// a film series' own title before its film's: "Bokuai Kimiai Movie: To Every You I've Loved Before"
+export const filmOfSeries = (title: string) => /\bMovie:\s+(.+)$/.exec(title)?.[1]
+
 // A card labelled only "Season 1" (Prime lists seasons as their own cards) names no show, and searching TMDb for it
 // matches whatever happens to be called "... Season 1".
 const SEASON_ONLY = /^\s*(?:season|series|staffel|saison|temporada|stagione|seizoen|s)\s*-?\s*\d+\s*$/i
