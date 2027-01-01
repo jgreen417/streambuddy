@@ -37,7 +37,7 @@ export async function startSettingsTip(site: RatingsSite) {
 				id: "sb-settings-tip",
 				label: "streamBuddy settings",
 				title: "streamBuddy is on",
-				text: `${scoresLine()} Make it yours in settings: switch to Rotten Tomatoes, add your Letterboxd friends, skip intros and ads, set playback speed and more.`,
+				text: `${scoresLine()} Make it yours in settings: put Rotten Tomatoes on posters, add your Letterboxd friends, skip intros and ads, set playback speed and more.`,
 				actions: [
 					{
 						label: "Open settings",

@@ -96,13 +96,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/options-page/RottenTomatoes': RouteRecordInfo<
-      '/options-page/RottenTomatoes',
-      '/options-page/RottenTomatoes',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/options-page/Share': RouteRecordInfo<
       '/options-page/Share',
       '/options-page/Share',
@@ -190,14 +183,6 @@ declare module 'vue-router/auto-routes' {
     'src/ui/options-page/pages/Playback.vue': {
       routes:
         | '/options-page/Playback'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'src/ui/options-page/pages/RottenTomatoes.vue': {
-      routes:
-        | '/options-page/RottenTomatoes'
       views:
         | never
       pathParamNames:

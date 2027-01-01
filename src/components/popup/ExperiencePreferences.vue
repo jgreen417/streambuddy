@@ -71,8 +71,8 @@ const sourceOption = (value: PosterSource) => ({ value, label: RATING_SOURCES[va
 const filmOptions = (["letterboxd", "imdb", "rottentomatoes", "metacritic", "tmdb"] as const).map(sourceOption)
 // Letterboxd only lists limited series, which the switch below covers
 const seriesOptions = (["imdb", "rottentomatoes", "metacritic", "tmdb"] as const).map(sourceOption)
-// Rotten Tomatoes needs its own site permission, asked for here (from the click) the first time it's wanted.
-// The setting syncs between browsers but the permission doesn't, so the switch shows on only where both hold.
+// Rotten Tomatoes site access comes with the install, but Chrome lets people withhold it, so it's asked for again
+// here (from the click) when missing. The switch shows on only where the setting and the access both hold.
 const rtAllowed = ref(false)
 const rtOrigin = { origins: [ROTTEN_TOMATOES_ORIGIN] }
 const checkRottenTomatoes = () => browser.permissions.contains(rtOrigin).then((allowed) => (rtAllowed.value = allowed))
@@ -108,8 +108,6 @@ const rottenTomatoes = computed({
 		general.rottenTomatoes = false
 		if (general.filmScore === "rottentomatoes") general.filmScore = "letterboxd"
 		if (general.seriesScore === "rottentomatoes") general.seriesScore = "imdb"
-		rtAllowed.value = false
-		void browser.permissions.remove(rtOrigin).catch(() => {})
 	},
 })
 const badgeLooks = [
@@ -359,7 +357,7 @@ const updateMode = (event: Event) => {
 						:key="rtSwitch"
 						v-model="rottenTomatoes"
 						label="Rotten Tomatoes"
-						description="Critics’ scores in the hover card. Asks to read rottentomatoes.com."
+						description="Critics’ scores in the hover card."
 					/>
 					<p class="sb-help">When a site has no score, another fills in and the badge names it.</p>
 					<PopupToggle

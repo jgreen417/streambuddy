@@ -109,7 +109,7 @@ export function dbCache(
 		filmScore: film,
 		seriesScore: film === "tmdb" ? "tmdb" : "imdb",
 		miniseriesLetterboxd: true,
-		rottenTomatoes: false,
+		rottenTomatoes: true,
 	})
 	return Object.fromEntries(
 		Object.entries({ ...SEEDS, ...more }).map(([title, given], i) => {

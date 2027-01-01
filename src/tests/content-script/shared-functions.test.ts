@@ -232,7 +232,7 @@ describe("rating source policy", () => {
 		finishLetterboxd({ source: "letterboxd", rating: 4.1, rating_count: 10, url: "https://letterboxd.com/film/dune/" })
 		const info = await lookup
 		expect(info?.source).toBe("letterboxd")
-		expect(info?.sources).toBe("letterboxd|imdb|mini|")
+		expect(info?.sources).toBe("letterboxd|imdb|mini|rt")
 		expect(isCacheCurrent(info!)).toBe(false)
 		settings.value.General.filmScore = "letterboxd"
 	})

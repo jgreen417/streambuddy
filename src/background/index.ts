@@ -29,12 +29,11 @@ browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 	if (reason === "update" && previousVersion !== version) browser.storage.local.set({ whatsNew: version })
 	if (reason === "update" && previousVersion && isBefore(previousVersion, [1, 4]))
 		browser.storage.local.set({ settingsTip: true })
-	if (reason === "update" && previousVersion && isBefore(previousVersion, [1, 4, 1]))
-		browser.storage.local.set({ rottenTomatoesTip: true })
 	if (reason === "update") await migrateRatingSources()
+	if (reason === "update" && previousVersion && isBefore(previousVersion, [1, 4, 1])) await turnOnRottenTomatoes()
 	if (reason !== "install") return
 	await browser.storage.local.clear()
-	await browser.storage.local.set({ settingsTip: true, rottenTomatoesTip: true })
+	await browser.storage.local.set({ settingsTip: true })
 	browser.tabs.create({
 		active: true,
 		url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/install"),
@@ -57,6 +56,16 @@ async function migrateRatingSources() {
 	delete general.ratingSources
 	if (old === "imdb") general.filmScore = "imdb"
 	if (old === "tmdb") Object.assign(general, { filmScore: "tmdb", seriesScore: "tmdb" })
+	await browser.storage.sync.set({ settings })
+}
+
+// Rotten Tomatoes was opt-in in 1.4.0 and is on by default from 1.4.1. The saved setting can't tell a switch left
+// off from one turned off, and it was opt-in for under a week, so everyone coming from before 1.4.1 gets it on.
+async function turnOnRottenTomatoes() {
+	const { settings } = await browser.storage.sync.get("settings")
+	const general = (settings as { General?: Record<string, unknown> } | undefined)?.General
+	if (!general || general.rottenTomatoes === true) return
+	general.rottenTomatoes = true
 	await browser.storage.sync.set({ settings })
 }
 
@@ -221,9 +230,6 @@ onMessage("openAccountSetup", () => {
 // the first-use card's "Open settings": the page with the score choices
 onMessage("openSettings", () => {
 	browser.tabs.create({ url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/Experience") })
-})
-onMessage("openRottenTomatoes", () => {
-	browser.tabs.create({ url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/RottenTomatoes") })
 })
 onMessage("openShare", (message) => {
 	browser.tabs.create({

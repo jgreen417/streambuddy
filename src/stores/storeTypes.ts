@@ -108,7 +108,7 @@ export const defaultSettings: settingsType = {
 		filmScore: "letterboxd",
 		seriesScore: "imdb",
 		miniseriesLetterboxd: true,
-		rottenTomatoes: false,
+		rottenTomatoes: true,
 		friendsStyle: "labels",
 		badgeStyle: "classic",
 		badgeDetail: "full",
