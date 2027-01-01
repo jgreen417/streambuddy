@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest"
-import { hasArtwork, mediaTypeFromHref, titleFromLabel, yearFromHref } from "@/content-script/sites/beta"
+import {
+	cardTitle,
+	findCards,
+	hasArtwork,
+	mediaTypeFromHref,
+	titleFromLabel,
+	titleFromSlug,
+	yearFromHref,
+} from "@/content-script/sites/beta"
 
 // labels as the beta sites write them (Mubi, Plex, Stan, Paramount+), cut down to the title TMDb is asked for
 describe("beta site card labels", () => {
@@ -49,6 +57,48 @@ describe("beta site card labels", () => {
 		expect(yearFromHref("/watch/the-dukes-of-hazzard-2005")).toBe("2005")
 		expect(yearFromHref("/watch/blade-runner-2049")).toBeUndefined()
 		expect(yearFromHref("/watch/1917")).toBeUndefined()
+		expect(titleFromSlug("/en-GB/movie/chaos-2005-2")).toBe("chaos")
+		expect(titleFromSlug("/en-GB/show/patience-1/season/3")).toBe("patience")
+		expect(titleFromSlug("/movie/toy-story-3")).toBe("toy-story-3")
+		expect(titleFromSlug("/movie/blade-runner-2049")).toBe("blade-runner-2049")
+		expect(titleFromSlug("https://tv.apple.com/au/movie/jaws/umc.cmc.2bz6")).toBe("jaws")
+		expect(titleFromSlug("/au/movies/video/ALVE01M87SSMDYE9")).toBeUndefined()
+	})
+})
+
+// cards as the beta sites lay them out, each a link around its poster
+describe("beta site cards", () => {
+	const page = (cards: [href: string, alt: string][]) => {
+		document.body.innerHTML = cards.map(([href, alt]) => `<a href="${href}"><img alt="${alt}"></a>`).join("")
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 160, 240))
+		const found = findCards()
+		vi.restoreAllMocks()
+		return found
+	}
+
+	it("leaves out posters that link to a review, a discussion, a trailer, a live channel or a genre", () => {
+		const found = page([
+			["/en-GB/movie/hush-2016", "Hush"],
+			["/en-GB/movie/digger-2026/review/tyl33t", "Review of Digger by Ty Leet"],
+			["/en-GB/show/the-rookie/discussions/NTqbH-season-9", "The Rookie"],
+			[
+				"/en-GB/watch/video?uri=provider%3A%2F%2Ftv.plex.provider.discover%2Flibrary%2Fmetadata%2F1%2Fextras%2F2",
+				"Oswald",
+			],
+			["/en-GB/live-tv/channel/hells-kitchen-2", "Hell's Kitchen"],
+			["https://tv.apple.com/au/room/dramas/edt.item.6452", "Dramas"],
+			["https://tv.apple.com/au/movie/room/umc.cmc.1", "Room"],
+		])
+		expect(found.map((card) => cardTitle(card)?.title)).toEqual(["Hush", "Room"])
+	})
+
+	it("trusts the address over artwork named for something else", () => {
+		const [twinPeaks, portrait] = page([
+			["/en/au/series/twin-peaks", "Northwest Passage"],
+			["/en/au/films/portrait-de-la-jeune-fille-en-feu", "Portrait of a Lady on Fire"],
+		])
+		expect(cardTitle(twinPeaks)?.title).toBe("twin peaks")
+		expect(cardTitle(portrait)?.title).toBe("Portrait of a Lady on Fire")
 	})
 })
 
