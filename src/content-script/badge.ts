@@ -260,25 +260,47 @@ function findArtwork(host: HTMLElement) {
 export function fitBadgeToCorner(div: HTMLElement, host: HTMLElement, corner: BadgeCorner, raise = 0) {
 	badgeFits.set(div, { host, corner, raise })
 	watchBadgeResizes()
-	const art = findArtwork(host)
-	const box = div.offsetParent as HTMLElement | null
-	if (art && box) {
-		const outer = box.getBoundingClientRect()
-		const border = getComputedStyle(box)
-		// absolute offsets are measured from the containing block's padding box; clientWidth and clientHeight round
-		// to whole pixels, so take its edges from the fractional rect instead
-		const px = (value: number) => `${value.toFixed(2)}px`
-		const right = outer.right - Number.parseFloat(border.borderRightWidth)
-		div.style.right = px(right - art.rect.right + BADGE_INSET_PX)
-		if (corner === "top")
-			div.style.top = px(art.rect.top - (outer.top + Number.parseFloat(border.borderTopWidth)) + BADGE_INSET_PX)
-		else {
-			const bottom = outer.bottom - Number.parseFloat(border.borderBottomWidth)
-			div.style.bottom = px(bottom - art.rect.bottom + art.rect.height * raise + BADGE_INSET_PX)
-		}
-	}
 	// a capsule, whatever the artwork's corners
 	div.style.borderRadius = "999px"
+	if (!pendingFits.size) queueMicrotask(fitPendingBadges)
+	pendingFits.add(div)
+}
+// Badges drawn in one pass are fitted together, before the frame is drawn: every card is measured first, then every
+// badge moved. Measuring each card right after the previous badge went in made the browser lay out the whole page
+// again per badge, which on a long page (Crunchyroll's home) took a third of a second.
+const pendingFits = new Set<HTMLElement>()
+function fitPendingBadges() {
+	const fits = Array.from(pendingFits, (div) => {
+		const fit = badgeFits.get(div)
+		if (!fit || !div.isConnected) return null
+		// a host the site left unpositioned becomes the badge's containing block once it's made relative below
+		const unpositioned = getComputedStyle(fit.host).position === "static"
+		const box = unpositioned ? fit.host : (div.offsetParent as HTMLElement | null)
+		if (!box) return null
+		const border = getComputedStyle(box)
+		return {
+			div,
+			...fit,
+			unpositioned,
+			art: findArtwork(fit.host).rect,
+			outer: box.getBoundingClientRect(),
+			borderTop: Number.parseFloat(border.borderTopWidth),
+			borderRight: Number.parseFloat(border.borderRightWidth),
+			borderBottom: Number.parseFloat(border.borderBottomWidth),
+		}
+	})
+	pendingFits.clear()
+	// absolute offsets are measured from the containing block's padding box; clientWidth and clientHeight round
+	// to whole pixels, so take its edges from the fractional rect instead
+	const px = (value: number) => `${value.toFixed(2)}px`
+	for (const fit of fits) {
+		if (!fit) continue
+		const { div, corner, raise, art, outer } = fit
+		if (fit.unpositioned) fit.host.style.position = "relative"
+		div.style.right = px(outer.right - fit.borderRight - art.right + BADGE_INSET_PX)
+		if (corner === "top") div.style.top = px(art.top - (outer.top + fit.borderTop) + BADGE_INSET_PX)
+		else div.style.bottom = px(outer.bottom - fit.borderBottom - art.bottom + art.height * raise + BADGE_INSET_PX)
+	}
 }
 // lifts the badges drawn inside root that sit lower than raise
 export function raiseBadges(root: ParentNode, raise: number) {
@@ -389,6 +411,7 @@ export function placeBadge(div: HTMLElement, placement: BadgeHost | null, dimmed
 	if (raise) div.style.bottom = `calc(${(raise * 100).toFixed(1)}% + ${BADGE_INSET_PX}px)`
 	host.appendChild(div)
 	if (fit) fitBadgeToCorner(div, host, corner, raise)
+	else if (getComputedStyle(host).position === "static") host.style.position = "relative"
 	if (!dimmed) return [div]
 	const greyOverlay = document.createElement("div")
 	Object.assign(greyOverlay.style, {

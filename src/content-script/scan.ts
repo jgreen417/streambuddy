@@ -10,7 +10,7 @@ import { SERVICES } from "@/constants/streamingServices"
 import { localDateKey } from "@/utils/stats"
 import { TMDB_LOW_RATING, getRatingRank, getRatingVoteCount, isDimmed, placeBadge, renderBadge } from "./badge"
 import {
-	GCdiff,
+	REFRESH_DAYS,
 	cached,
 	getDiffInDays,
 	isCacheCurrent,
@@ -168,17 +168,18 @@ let stopRatingLoop: (() => void) | undefined
 function startShowRatingInterval() {
 	if (stopRatingLoop) return
 	if (showRating()) addRating()
-	// New cards get rated on the next frame after they appear instead of on the next 1s tick. Player pages mutate
+	// New cards get rated in the frame they appear in instead of on the next 1s tick. Player pages mutate
 	// constantly and have no cards, so they're ignored; the interval stays as a safety net and to stop when switched off.
 	let stopped = false
 	let tickScheduled = false
 	const scheduleTick = () => {
-		if (stopped || tickScheduled || document.hidden || site?.isPlayerPage()) return
+		if (stopped || tickScheduled || document.hidden) return
 		tickScheduled = true
-		setTimeout(() => {
+		// before the next frame is drawn, so a poster that's already rated never shows without its badge
+		requestAnimationFrame(() => {
 			tickScheduled = false
-			if (!stopped && showRating()) addRating()
-		}, 16)
+			if (!stopped && !site?.isPlayerPage() && showRating()) addRating()
+		})
 	}
 	const observer = new MutationObserver(scheduleTick)
 	observer.observe(document.body, { childList: true, subtree: true })
@@ -201,54 +202,43 @@ function startShowRatingInterval() {
 		stopRatingLoop = undefined
 	}
 }
-// DBCache logic
-// 1. Condition No Cached Rating -> Fetch Rating
-// 2. Condition No Rating but in Cache if cache older than 7 days -> Fetch Rating
-// 3. Condition Cached Rating older than 30 days -> Fetch Rating
-// 4. Condition Cached Rating older than 1 day, Vote count under 100 and Release date in the last 50 days -> Fetch Rating
-// 5. Condition if media_type is not matching -> Fetch Rating
+// A cached rating is drawn straight away. It's looked up again in the background, and redrawn if it changed, once
+// it's a month old, or a day old for a recent release with under 100 votes (its rating is still settling).
+// Titles without a rating, other media types and other years are looked up before drawing (addRating).
 function useDBCache(entry: MovieInfo, title: string, card: HTMLElement, media_type: string | null) {
 	entry.date ||= today()
-	const vote_count = entry.vote_count || 100
-	const diffInReleaseDate =
-		// under 100 votes the rating is still settling
-		vote_count < 100 &&
-		// not refreshed in the last day
-		getDiffInDays(entry.date, new Date()) > 1 &&
-		// released in the last 50 days
-		getDiffInDays(entry.release_date, new Date()) <= 50
-
-	// refresh rating if older than 30 days or release date is in last month and vote count is under 100
-	if (getDiffInDays(entry.date, new Date()) >= GCdiff || diffInReleaseDate) {
-		if (diffInReleaseDate)
-			debugLog(
-				"update recent movie:",
-				title,
-				",refresh:",
-				getDiffInDays(entry.date, new Date()),
-				",Age:",
-				getDiffInDays(entry.release_date, new Date()),
-				"Vote count:",
-				vote_count,
-			)
-		else debugLog("update old rating:", title, ",Age:", getDiffInDays(entry.date, new Date()))
+	const age = getDiffInDays(entry.date, new Date())
+	const settling = (entry.vote_count || 100) < 100 && age > 1 && getDiffInDays(entry.release_date, new Date()) <= 50
+	setRatingOnCard(card, entry, title)
+	if (age >= REFRESH_DAYS || settling) {
+		debugLog("refreshing:", title, "age:", age, settling ? "(recent release)" : "")
 		getMovieInfo(title, card, media_type, site?.titleYear?.(card))
-	} else {
-		setRatingOnCard(card, entry, title)
 	}
 }
 // "Visible" includes one screen ahead (below, and to the right for rows), so the next row is usually rated
-// before you scroll to it instead of starting its lookups only once it's on screen.
-const LOOKAHEAD_SCREENS = 1
-function isElementVisible(el: HTMLElement): boolean {
+// before you scroll to it instead of starting its lookups only once it's on screen. Cards on screen go first.
+// Once those are all in and the page is idle, the next three screens are looked up too, so scrolling finds them rated.
+let lookaheadScreens = 1
+const IDLE_LOOKAHEAD_SCREENS = 3
+function visibility(el: HTMLElement): "on screen" | "ahead" | "off" {
 	const rect = el.getBoundingClientRect()
 	const height = window.innerHeight || document.documentElement.clientHeight
 	const width = window.innerWidth || document.documentElement.clientWidth
-	return (
-		rect.bottom > 0 &&
-		rect.right > 0 &&
-		rect.top < height * (1 + LOOKAHEAD_SCREENS) &&
-		rect.left < width * (1 + LOOKAHEAD_SCREENS)
+	if (rect.bottom <= 0 || rect.right <= 0) return "off"
+	if (rect.top < height && rect.left < width) return "on screen"
+	return rect.top < height * (1 + lookaheadScreens) && rect.left < width * (1 + lookaheadScreens) ? "ahead" : "off"
+}
+let idleLookahead: number | undefined
+function lookFurtherWhenIdle() {
+	if (lookaheadScreens === IDLE_LOOKAHEAD_SCREENS || idleLookahead !== undefined) return
+	idleLookahead = requestIdleCallback(
+		() => {
+			idleLookahead = undefined
+			if (lookupsInFlight.size) return lookFurtherWhenIdle()
+			lookaheadScreens = IDLE_LOOKAHEAD_SCREENS
+			if (showRating()) addRating()
+		},
+		{ timeout: 3000 },
 	)
 }
 
@@ -260,6 +250,11 @@ async function addRating() {
 	let lastTitle = ""
 	// for each is not going in order on chrome
 	let updateDBCache = false
+	// Cached ratings are drawn after the loop: measuring a card (isElementVisible) right after a badge went into the
+	// page makes the browser lay out the whole page again, once per card
+	const draws: (() => void)[] = []
+	// lookups for cards a screen ahead start after those on screen, so theirs aren't queued behind
+	const ahead: (() => void)[] = []
 	for (let type = 0; type < AllTitleCardsTypes.length; type++) {
 		const titleCards = AllTitleCardsTypes[type]
 		for (let i = 0; i < titleCards.length; i++) {
@@ -291,16 +286,23 @@ async function addRating() {
 				// a remake sharing the title: look up the card's own year rather than reuse the other one
 				(override || sameYear(card, entry))
 			) {
-				useDBCache(entry, title, card, media_type)
-			}
-			// if element is not visible skip it
-			else if (!isElementVisible(card)) marker?.classList.remove("sb-seen")
-			else {
-				getMovieInfo(title, card, media_type, site.titleYear?.(card))
-				updateDBCache = true
+				draws.push(() => useDBCache(entry, title, card, media_type))
+			} else {
+				const seen = visibility(card)
+				// not near the screen yet: picked up again once it's scrolled closer
+				if (seen === "off") marker?.classList.remove("sb-seen")
+				else {
+					const lookup = () => getMovieInfo(title, card, media_type, site?.titleYear?.(card) ?? null)
+					if (seen === "on screen") lookup()
+					else ahead.push(lookup)
+					updateDBCache = true
+				}
 			}
 		}
 	}
+	ahead.forEach((lookup) => lookup())
+	lookFurtherWhenIdle()
+	draws.forEach((draw) => draw())
 	if (updateDBCache) scheduleCacheSave()
 }
 // a card that names its year (the beta's) and a match from years apart are different titles; a year or two off is
@@ -310,6 +312,18 @@ function sameYear(card: HTMLElement, data: MovieInfo) {
 	const year = Number(data.release_date?.slice(0, 4))
 	return !cardYear || !year || Math.abs(cardYear - year) <= 2
 }
+// what a badge shows and how; a refresh that changes none of it leaves the badge alone
+const sameBadge = (a: MovieInfo | undefined, b: MovieInfo) =>
+	!!a &&
+	a.id === b.id &&
+	a.source === b.source &&
+	a.rating === b.rating &&
+	a.score === b.score &&
+	// the counts decide the colour, dimming and rank of a low-vote title
+	a.vote_count === b.vote_count &&
+	a.rating_count === b.rating_count &&
+	a.friends_rating === b.friends_rating &&
+	a.friends_count === b.friends_count
 async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string) {
 	if (!card.isConnected || !site) return
 	// a lookup that finishes after ratings were switched off; released so switching back on rates the card
@@ -324,8 +338,12 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 		checkedCards.mark(card, checkedKey(title), Number.POSITIVE_INFINITY)
 		return
 	}
-	// a card picked up again while its lookup was in flight waits on the same lookup; draw its badge only once
-	if (rowCardTitles.get(card) === title && rowCardDecorations.get(card)?.[0]?.isConnected) return
+	// a card picked up again while its lookup was in flight waits on the same lookup; draw its badge only once, and
+	// again only when a background refresh changed the rating
+	if (rowCardTitles.get(card) === title && rowCardDecorations.get(card)?.[0]?.isConnected) {
+		if (sameBadge(rowCardData.get(card), data)) return void rowCardData.set(card, data)
+		rowCardDecorations.get(card)?.forEach((decoration) => decoration.remove())
+	}
 	// nothing to say about this title: show nothing rather than a "?" or a meaningless 0.0
 	const hasRating = (data.source !== "tmdb" && hasScore(data.source, data.rating)) || data.score > 0
 	if (!hasRating) {

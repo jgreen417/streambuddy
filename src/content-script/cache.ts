@@ -1,7 +1,7 @@
-// Ratings already looked up, kept in local storage for a month so a title isn't looked up on every page
+// Ratings already looked up, kept in local storage for up to three months so a title isn't looked up on every page
 import { sendMessage } from "webext-bridge/content-script"
 import { debugLog } from "@/utils/log"
-import { getExternalRating, prefetchLetterboxd, searchTitle } from "@/utils/lookup"
+import { getExternalRating, prefetchLetterboxd, searchTitle, type TitleIds } from "@/utils/lookup"
 import { scoreOrder, type RatingSources } from "@/utils/rating-sources"
 import type { FriendRating, RatingSource } from "@/utils/ratings"
 import { settings } from "@/stores/settings"
@@ -33,6 +33,8 @@ export type MovieInfo = {
 	cacheVersion?: number
 	// the poster-score settings this was looked up under (ratingSourcesKey)
 	sources?: RatingSources
+	// the title's IMDb id and the like, so a refresh or the hover card needn't ask TMDb for them again
+	ids?: TitleIds
 }
 // bump when lookups change (and the seeded cacheVersion in e2e/visual/ratings.ts) so older entries (wrong matches, fallbacks saved during an outage) are refetched once
 const CACHE_VERSION = 5
@@ -46,8 +48,10 @@ export function getDiffInDays(firstDate: string, secondDate: Date) {
 	if (!firstDate || !secondDate) return 31
 	return Math.round(Math.abs(new Date(secondDate).getTime() - new Date(firstDate).getTime()) / (1000 * 60 * 60 * 24))
 }
-// how long a record should be kept in the cache
-export const GCdiff = 30
+// a rating this old is still drawn, then looked up again in the background (scan.ts)
+export const REFRESH_DAYS = 30
+// a rating not seen for this long is dropped, so the cache doesn't fill with titles that left the services
+export const GCdiff = 90
 
 type DBCacheType = {
 	[title: string]: MovieInfo
@@ -64,7 +68,7 @@ export async function loadCache() {
 		await browser.storage.local.set({ DBCache: {} }).catch(console.error)
 		DBCache = {}
 	}
-	if (getDiffInDays(settings.value.General.GCdate, new Date()) >= GCdiff) garbageCollection()
+	if (getDiffInDays(settings.value.General.GCdate, new Date()) >= REFRESH_DAYS) garbageCollection()
 
 	browser.storage.onChanged.addListener(function (changes, areaName) {
 		if (areaName === "local" && changes?.DBCache) DBCache = (changes.DBCache.newValue as DBCacheType | undefined) ?? {}
@@ -93,7 +97,7 @@ export function scheduleCacheSave() {
 }
 
 async function garbageCollection() {
-	// clear every rating older than 30 days
+	// clear every rating older than GCdiff days
 	// clear every rating where db != tmdb
 	debugLog("garbageCollection started, deleting old ratings:")
 	const keys = Object.keys(DBCache)
@@ -134,8 +138,12 @@ async function compileMovie(
 ): Promise<MovieInfo> {
 	const release = match.release_date || match.first_air_date || ""
 	const name = match.title || match.original_title || match.name || match.original_name || title
+	const earlier = DBCache[title]
+	// a missing IMDb id is asked for again, TMDb may have it by now
+	const ids =
+		earlier?.id === match.id && earlier.media_type === mediaType && earlier.ids?.imdbId ? earlier.ids : undefined
 	const external = await getExternalRating(
-		{ tmdbId: match.id, mediaType, title, name, year: Number(release.slice(0, 4)) || null },
+		{ tmdbId: match.id, mediaType, title, name, year: Number(release.slice(0, 4)) || null, ids },
 		sources,
 		friends,
 	)
@@ -161,6 +169,7 @@ async function compileMovie(
 		cacheVersion: CACHE_VERSION,
 		retryAfter: external.transient ? Date.now() + 30_000 : undefined,
 		sources,
+		ids: external.ids,
 	}
 }
 

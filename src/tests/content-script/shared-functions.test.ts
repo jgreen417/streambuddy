@@ -278,3 +278,22 @@ describe("friends lookup recovery", () => {
 		expect(isCacheCurrent(recovered!)).toBe(true)
 	})
 })
+
+describe("show lookups", () => {
+	it("asks TMDb for a show's IMDb id only the first time", async () => {
+		const urls: string[] = []
+		vi.mocked(sendMessage).mockImplementation((async (name: string, data: { url?: string }) => {
+			if (name === "imdbScores") return { imdb: { source: "imdb", rating: 8.1, rating_count: 900 } }
+			if (name !== "fetch" || !data.url) return null
+			urls.push(data.url)
+			if (data.url.includes("/search/"))
+				return { results: [{ id: 77, name: "Example Show", media_type: "tv", vote_average: 8, vote_count: 900 }] }
+			return { name: "Example Show", type: "Scripted", external_ids: { imdb_id: "tt0000077" } }
+		}) as never)
+		const first = await lookupMovieInfo("Example Show", "tv", null)
+		expect(first).toMatchObject({ source: "imdb", rating: 8.1, ids: { imdbId: "tt0000077" } })
+		const refreshed = await lookupMovieInfo("Example Show", "tv", null)
+		expect(refreshed?.rating).toBe(8.1)
+		expect(urls.filter((url) => url.includes("/tv/77"))).toHaveLength(1)
+	})
+})

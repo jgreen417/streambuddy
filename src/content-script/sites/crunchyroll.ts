@@ -56,7 +56,6 @@ export const crunchyrollSite: RatingsSite = {
 	badgeHost(card) {
 		const host = card.querySelector<HTMLElement>('a:has([class*="content-image--"])')
 		if (!host) return null
-		if (getComputedStyle(host).position === "static") host.style.position = "relative"
 		return { host, corner: "top" }
 	},
 	rowItem: (card) => card.closest<HTMLElement>('[data-t="carousel-card-wrapper"]') ?? card,

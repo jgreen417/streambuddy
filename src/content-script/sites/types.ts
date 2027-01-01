@@ -10,6 +10,7 @@ export type MediaType = "tv" | "movie" | null
 
 // where a card's badge goes: the box it's appended to and the corner of the artwork it sits in
 export type BadgeHost = {
+	// the badge's positioned parent; made relative when the site leaves it static
 	host: HTMLElement
 	corner: "top" | "bottom"
 	// a bottom badge sits this fraction of the artwork's height higher (Prime's channel logo)
@@ -35,6 +36,8 @@ export type RatingsSite = {
 	exactTitles?: boolean
 	// true while a card's title is still being worked out elsewhere, so it's picked up again on a later pass
 	titlePending?(card: HTMLElement): boolean
+	// what the site's code keeps between visits, loaded before the first scan
+	ready?(): Promise<void>
 	// calls back when titles that were pending become known, so their cards are picked up at once, not on the next tick
 	onTitlesKnown?(callback: () => void): void
 	// false on pages that list titles which aren't recommendations (Prime's extras and trailers)

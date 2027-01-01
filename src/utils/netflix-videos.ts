@@ -35,15 +35,52 @@ export function getVideoId(href: string | null): string | null {
 const pageFetch: typeof fetch = (...args) =>
 	((globalThis as { content?: { fetch?: typeof fetch } }).content?.fetch ?? fetch)(...args)
 
+// What Netflix said of each video, kept between visits so a card that's been seen before is rated without waiting
+// for Netflix again. A video's type, year and series don't change; the most recently answered are kept.
+export type VideoStore = {
+	// oldest first; a list, as an object keyed by numeric ids would sort them by number
+	load(): Promise<[string, NetflixVideo][] | undefined>
+	save(videos: [string, NetflixVideo][]): Promise<void>
+}
+const KEPT_VIDEOS = 5000
+const SAVE_DELAY_MS = 3000
+
 export class NetflixVideos {
 	private videos = new Map<string, NetflixVideo>()
 	private queued = new Set<string>()
 	private inFlight = new Set<string>()
 	private timer: ReturnType<typeof setTimeout> | undefined
+	private saveTimer: ReturnType<typeof setTimeout> | undefined
 	// told once each reply is in, so the cards waiting on it are rated straight away
 	onAnswer: () => void = () => {}
 
-	constructor(private fetcher: typeof fetch = pageFetch) {}
+	constructor(
+		private fetcher: typeof fetch = pageFetch,
+		private store?: VideoStore,
+	) {}
+
+	// the videos kept from earlier visits; answers already in this page win
+	async load() {
+		const kept = await this.store?.load().catch(() => undefined)
+		const fresh = this.videos
+		this.videos = new Map(Array.isArray(kept) ? kept : [])
+		for (const [id, video] of fresh) this.remember(id, video)
+	}
+
+	private remember(id: string, video: NetflixVideo) {
+		// re-inserted, so the map's order is oldest answer first
+		this.videos.delete(id)
+		this.videos.set(id, video)
+	}
+
+	private scheduleSave() {
+		if (!this.store || this.saveTimer) return
+		this.saveTimer = setTimeout(() => {
+			this.saveTimer = undefined
+			const kept = [...this.videos].filter(([, video]) => video.mediaType || video.show).slice(-KEPT_VIDEOS)
+			void this.store?.save(kept).catch(() => {})
+		}, SAVE_DELAY_MS)
+	}
 
 	// What Netflix said, or undefined while it's being asked (callers retry on their next pass)
 	get(id: string): NetflixVideo | undefined {
@@ -79,9 +116,10 @@ export class NetflixVideos {
 		}
 		// anything Netflix didn't answer for stays unknown rather than retrying on every pass
 		for (const id of ids) {
-			this.videos.set(id, videos.get(id) ?? UNKNOWN)
+			this.remember(id, videos.get(id) ?? UNKNOWN)
 			this.inFlight.delete(id)
 		}
+		if (videos.size) this.scheduleSave()
 		this.onAnswer()
 	}
 }

@@ -20,9 +20,8 @@ export async function startSharedFunctions(site: RatingsSite) {
 	startWatchTimer(site)
 	watchLetterboxdProfile(refreshRowPresentation)
 
-	await settingsReady
-	await loadOverrides()
-	await loadCache()
+	// the cache's clean-up reads a setting, so it loads once the settings are in; title fixes load alongside
+	await Promise.all([settingsReady.then(loadCache), loadOverrides(), site.ready?.()])
 	startCards(site)
 	listenForRatingsShortcut(site.service)
 	startPageFeatures(site)
@@ -39,31 +38,35 @@ export async function startSharedFunctions(site: RatingsSite) {
 let badgeRedrawTimer: ReturnType<typeof setTimeout> | undefined
 // row filters and badge looks follow the settings as they change
 function watchSettings() {
+	// each value is compared on its own (a list of getters, not one getter returning a new list), so loading or saving
+	// the settings object doesn't count as a change
 	watch(
-		() => [
-			settings.value.General.fadeWatched,
-			settings.value.General.hideBelowRating,
-			settings.value.General.dimBelowBand,
-			settings.value.Netflix?.showRating,
-			settings.value.Amazon?.showRating,
-			settings.value.HBO?.showRating,
-			settings.value.Disney?.showRating,
-			settings.value.Crunchyroll?.showRating,
-			settings.value.Tubi?.showRating,
-			settings.value.Beta?.showRating,
+		[
+			() => settings.value.General.fadeWatched,
+			() => settings.value.General.hideBelowRating,
+			() => settings.value.General.dimBelowBand,
+			() => settings.value.Netflix?.showRating,
+			() => settings.value.Amazon?.showRating,
+			() => settings.value.HBO?.showRating,
+			() => settings.value.Disney?.showRating,
+			() => settings.value.Crunchyroll?.showRating,
+			() => settings.value.Tubi?.showRating,
+			() => settings.value.Beta?.showRating,
 		],
 		() => refreshRowPresentation(),
 	)
 	// badges read these when they're drawn, so redraw the ones on screen; settled first, as the glass slider fires per step
 	watch(
-		() => [
-			ratingSources(),
-			settings.value.General.friendsRatings,
-			settings.value.General.friendsStyle,
-			settings.value.General.badgeStyle,
-			settings.value.General.badgeDetail,
-			settings.value.General.glassFrost,
-			settings.value.General.markWatched,
+		[
+			ratingSources,
+			() => settings.value.General.friendsRatings,
+			() => settings.value.General.friendsStyle,
+			() => settings.value.General.badgeStyle,
+			() => settings.value.General.badgeDetail,
+			() => settings.value.General.glassFrost,
+			() => settings.value.General.markWatched,
+			() => settings.value.Video?.dimLowRatings,
+			() => settings.value.General.dimBelowBand,
 		],
 		() => {
 			clearTimeout(badgeRedrawTimer)

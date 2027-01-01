@@ -44,7 +44,6 @@ export const tubiSite: RatingsSite = {
 			? card.querySelector<HTMLElement>("a.web-content-tile__poster-link")
 			: card.querySelector("img")?.parentElement
 		if (!host) return null
-		if (getComputedStyle(host).position === "static") host.style.position = "relative"
 		return { host, corner: "top" }
 	},
 	rowItem: (card) => card.closest<HTMLElement>('[data-test-id="web-ui-grid-item"]') ?? card,

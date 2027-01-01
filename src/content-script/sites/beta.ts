@@ -206,7 +206,6 @@ export const betaSite: RatingsSite = {
 		const art = cards.get(card)?.art
 		const host = art instanceof HTMLImageElement || art?.tagName === "PICTURE" ? art.parentElement : art
 		if (!host) return null
-		if (getComputedStyle(host).position === "static") host.style.position = "relative"
 		return { host, corner: "top" }
 	},
 	rowItem: (card) => card,
