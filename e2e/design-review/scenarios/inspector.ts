@@ -410,7 +410,7 @@ export const INSPECTOR_SCENARIOS: ScenarioDefinition[] = [
 		async verifyExtra(context, inspector) {
 			const status = await correctionStatus(inspector)
 			return {
-				problems: /TMDb could not be searched/.test(status) ? [] : [`correction status is ${JSON.stringify(status)}`],
+				problems: /Couldn’t reach TMDb/.test(status) ? [] : [`correction status is ${JSON.stringify(status)}`],
 				notes: [`status: ${status.slice(0, 160)}`],
 			}
 		},

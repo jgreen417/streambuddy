@@ -1,14 +1,9 @@
+import { showKey } from "@/utils/show-progress"
 import type { SkipKind, SkipRules } from "./types"
 
-const STORAGE_KEY = "skipRules"
+export { showKey }
 
-export const showKey = (title: string) =>
-	title
-		.normalize("NFKD")
-		.replaceAll(/[̀-ͯ]/g, "")
-		.toLowerCase()
-		.replaceAll(/[^a-z0-9]+/g, " ")
-		.trim()
+const STORAGE_KEY = "skipRules"
 
 export function isExcepted(rules: SkipRules, title: string | null, kind: SkipKind): boolean {
 	return !!title && !!rules[showKey(title)]?.includes(kind)

@@ -2,13 +2,14 @@
 // how many people voted, and where else it is streaming. It lives in a shadow root so the site's CSS can't reach it.
 import { sendMessage } from "webext-bridge/content-script"
 import { searchOn, streamingServices, type StreamingService } from "@/constants/streamingServices"
-import { color, cssDeclarations, friendColors } from "@/design/tokens"
+import { color, cssDeclarations, ease, friendColors, motion } from "@/design/tokens"
 import { installPageFont } from "@/utils/page-feature-styles"
 import { RATING_SOURCES, formatScore, getScoreColor, hasScore } from "@/utils/rating-sources"
 import { getAllScores, type AllScores } from "@/utils/lookup"
 import type { ExternalRating, RatingSource } from "@/utils/ratings"
 import { getLetterboxdSlug } from "@/utils/ratings"
 import { deleteCached, type MovieInfo } from "./cache"
+import { factsKey, loadFilmFacts, settledFacts, type FilmFacts } from "./film-page"
 import { saveOverride } from "./overrides"
 import { ratingSources } from "./settings"
 import { letterboxdUsername, type PersonalStatus } from "./profile"
@@ -43,6 +44,8 @@ const FRIENDS_ID = "sb-inspector-friends"
 
 const providerCache = new Map<string, Promise<Availability | null>>()
 const scoreCache = new Map<string, Promise<AllScores>>()
+// scores already in, so a card opening again has its whole row from the first frame
+const settledScores = new Map<string, AllScores>()
 // opened once, "Where to watch" stays open on later cards until the page reloads
 let whereOpen = false
 
@@ -111,8 +114,9 @@ function loadProviders(data: MovieInfo): Promise<Availability | null> {
 }
 
 // every other site's score for this title, asked for the first time its card opens under the current settings
+const scoresKey = (data: MovieInfo) => `${data.media_type}|${data.id}|${data.source}|${ratingSources()}`
 function loadScores(data: MovieInfo): Promise<AllScores> {
-	const key = `${data.media_type}|${data.id}|${data.source}|${ratingSources()}`
+	const key = scoresKey(data)
 	let pending = scoreCache.get(key)
 	if (!pending) {
 		pending = getAllScores(
@@ -130,6 +134,7 @@ function loadScores(data: MovieInfo): Promise<AllScores> {
 			.then(({ scores, transient }) => {
 				// a site failed for a moment: show what came back, and ask again next time the card opens
 				if (transient) scoreCache.delete(key)
+				else settledScores.set(key, scores)
 				return scores
 			})
 		scoreCache.set(key, pending)
@@ -154,8 +159,10 @@ const SCORE_UNIT: Record<RatingSource, string> = {
 	tmdb: "/10",
 }
 
-// Every site's score in one row: the poster's in its colour, the rest in plain ink so the row stays calm
-function scoreStrip(data: MovieInfo, scores?: AllScores) {
+// Every site's score in one row: the poster's in its colour, the rest in plain ink so the row stays calm. Until the
+// other sites answer, two shimmering cells hold their places; when they do, their scores rise in from the left.
+const PENDING_CELLS = 2
+function scoreStrip(data: MovieInfo, scores?: AllScores, arriving = false) {
 	const rating = data.source === "tmdb" ? data.score : data.rating
 	const votes = (data.source === "tmdb" ? data.vote_count : data.rating_count) || 0
 	const strip = el("div", "scores")
@@ -178,6 +185,21 @@ function scoreStrip(data: MovieInfo, scores?: AllScores) {
 		const other = scores?.[source]
 		if (source !== data.source && other) strip.append(cell(source, other.rating, other.rating_count, false))
 	}
+	if (!scores) {
+		for (let index = 0; index < PENDING_CELLS; index++) {
+			const item = el("div", "cell waiting")
+			item.append(el("div", "value"), el("div", "caption"))
+			item.setAttribute("aria-hidden", "true")
+			strip.append(item)
+		}
+	}
+	if (arriving)
+		Array.from(strip.children as HTMLCollectionOf<HTMLElement>)
+			.slice(1)
+			.forEach((item, index) => {
+				item.classList.add("arrive")
+				item.style.animationDelay = `${index * Number.parseInt(motion.stagger)}ms`
+			})
 	strip.style.setProperty("--cells", String(strip.children.length))
 	return strip
 }
@@ -319,6 +341,9 @@ export function renderInspector(
 	availability: Availability | null | undefined,
 	showWhere: boolean,
 	scores?: AllScores,
+	facts?: FilmFacts | null,
+	// the card's own picture, blurred behind the still until it loads; null draws no still at all
+	art: string | null = null,
 ): HTMLElement {
 	const root = el("div", "sb-inspector")
 	root.setAttribute("role", "dialog")
@@ -330,9 +355,20 @@ export function renderInspector(
 	fix.setAttribute("aria-label", "Not this title?")
 	root.append(head(fix))
 
-	root.append(el("h2", "title", data.title))
-	const genres = (data.genres ?? []).map((id) => GENRES[id]).filter(Boolean)
-	root.append(el("div", "meta", [data.release_date?.slice(0, 4), genres.join(", ")].filter(Boolean).join(" · ")))
+	const titleLines = [el("h2", "title", data.title), el("div", "meta", metaLine(data))]
+	if (art === null) root.append(...titleLines)
+	else {
+		root.classList.add("has-still")
+		const still = el("div", "still")
+		const blurred = el("div", "art")
+		if (art) blurred.style.backgroundImage = `url(${JSON.stringify(art)})`
+		const pictures = el("div", "pictures")
+		pictures.append(blurred)
+		const over = el("div", "over")
+		over.append(...titleLines)
+		still.append(pictures, over)
+		root.append(still)
+	}
 
 	const score = el("div", "score")
 	// one chip per score, so the chips share a right edge
@@ -440,7 +476,97 @@ export function renderInspector(
 		actions.append(open)
 		root.append(actions)
 	}
+	if (facts) applyFacts(root, data, facts, false)
 	return root
+}
+
+function metaLine(data: MovieInfo, facts?: FilmFacts) {
+	const genres = (data.genres ?? []).map((id) => GENRES[id]).filter(Boolean)
+	// with a length to show as well, two genres keep the line to one row
+	const shown = facts?.length ? genres.slice(0, 2) : genres
+	return [data.release_date?.slice(0, 4), shown.join(", "), facts?.length].filter(Boolean).join(" · ")
+}
+
+const SVG = "http://www.w3.org/2000/svg"
+// each season's rating as a line, its best season marked
+function sparkline(arc: number[]) {
+	const width = 280
+	const height = 46
+	const low = Math.min(...arc) - 0.4
+	const high = Math.max(...arc) + 0.2
+	const points = arc.map((score, index) => [
+		8 + (index * (width - 16)) / (arc.length - 1),
+		height - 6 - ((score - low) / (high - low)) * (height - 12),
+	])
+	const svg = document.createElementNS(SVG, "svg")
+	svg.setAttribute("viewBox", `0 0 ${width} ${height}`)
+	svg.setAttribute("preserveAspectRatio", "none")
+	svg.setAttribute("aria-hidden", "true")
+	const line = document.createElementNS(SVG, "path")
+	line.setAttribute("d", points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" "))
+	svg.append(line)
+	const best = arc.indexOf(Math.max(...arc))
+	points.forEach(([x, y], index) => {
+		const dot = document.createElementNS(SVG, "circle")
+		dot.setAttribute("cx", String(x))
+		dot.setAttribute("cy", String(y))
+		dot.setAttribute("r", index === best ? "4" : "3")
+		if (index === best) dot.classList.add("best")
+		svg.append(dot)
+	})
+	return svg
+}
+
+// Fills in what TMDb's details add to the card: the still, the length, who made it, and a show's seasons. Called when
+// the card is drawn with them, and again when they arrive after it opened, when the new lines fade in.
+function applyFacts(root: HTMLElement, data: MovieInfo, facts: FilmFacts, arriving: boolean) {
+	const entering = (node: HTMLElement) => {
+		if (arriving) node.classList.add("arrive")
+		return node
+	}
+	root.querySelector(".meta")!.textContent = metaLine(data, facts)
+	const still = root.querySelector(".still")
+	if (still && facts.still && !still.querySelector(".shot")) {
+		const shot = el("img", "shot")
+		shot.alt = ""
+		shot.decoding = "async"
+		shot.referrerPolicy = "no-referrer"
+		// the page may not allow pictures from TMDb; the card's own picture stays then
+		shot.addEventListener("error", () => shot.remove())
+		shot.addEventListener("load", () => shot.classList.add("in"))
+		shot.src = facts.still
+		if (shot.complete && shot.naturalWidth) shot.classList.add("in", "now")
+		still.querySelector(".pictures")!.append(shot)
+	}
+	if ((facts.makers || facts.cast) && !root.querySelector(".makers")) {
+		const makers = entering(el("div", "makers"))
+		if (facts.makers) makers.append(el("b", "", facts.makers))
+		if (facts.makers && facts.cast) makers.append(" · ")
+		if (facts.cast) makers.append(facts.cast)
+		root.querySelector(".still, .meta")!.after(makers)
+	}
+	if ((facts.arc || facts.progress) && !root.querySelector(".season-arc, .left")) {
+		const rule = root.querySelector(".rule")!
+		if (facts.arc) {
+			const arc = entering(el("div", "season-arc"))
+			const top = el("div", "top")
+			top.append(el("span", "verdict", facts.verdict), el("span", "cap", "TMDb by season"))
+			const ticks = el("div", "ticks")
+			// a long run keeps only its first and last season's labels
+			const labelled = facts.arc.length <= 6
+			facts.arc.forEach((score, index) => {
+				const ends = index === 0 || index === facts.arc!.length - 1
+				ticks.append(el("span", "", labelled ? `S${index + 1} · ${score.toFixed(1)}` : ends ? `S${index + 1}` : ""))
+			})
+			arc.append(top, sparkline(facts.arc), ticks)
+			rule.before(arc)
+		}
+		if (facts.progress) {
+			const left = entering(el("div", "left"))
+			left.append(el("b", "", facts.progress.at), ` · ${facts.progress.rest}`)
+			rule.before(left)
+		}
+	}
 }
 
 export type FixResult = {
@@ -537,26 +663,60 @@ function renderFix(cardTitle: string, actions: FixActions) {
 
 const STYLE = `
 * { box-sizing: border-box; }
-:host([data-sb-grow]) { animation: sb-grow 200ms cubic-bezier(.2, .8, .2, 1); }
+/* grows out of its score, its contents rising in just behind the glass; moving to the next poster swaps it in place */
+:host([data-sb-grow]) { animation: sb-grow var(--sb-motion-morph) var(--sb-ease-morph); }
+:host([data-sb-grow]) .sb-inspector > :not(.arrive, .late) { animation: sb-rise var(--sb-motion-enter) var(--sb-ease-enter) 90ms backwards; }
+:host([data-sb-swap]) { animation: sb-swap var(--sb-motion-enter) var(--sb-ease-enter); }
 @keyframes sb-grow { from { clip-path: var(--sb-grow-from); } to { clip-path: inset(0 round 22px); } }
-@media (prefers-reduced-motion: reduce) { :host([data-sb-grow]) { animation: none; } }
+@keyframes sb-swap { from { opacity: 0; translate: 0 4px; } }
+@keyframes sb-rise { from { opacity: 0; translate: 0 6px; } }
+@keyframes sb-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { :host([data-sb-grow]), :host([data-sb-swap]) { animation: none; } }
 .sb-inspector { position: relative; width: 100%; max-height: min(640px, calc(100vh - 24px)); overflow-y: auto; padding: 16px; border: 1px solid var(--sb-line-glass); border-radius: 22px; background: var(--sb-glass-panel); -webkit-backdrop-filter: var(--sb-blur-panel); backdrop-filter: var(--sb-blur-panel); box-shadow: var(--sb-shadow-glass-edge); color: var(--sb-text); font: 500 13px/1.35 var(--sb-font-page); scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent;
 	--sb-text-muted: var(--sb-glass-text-muted); --sb-text-soft: var(--sb-glass-text-soft); --sb-line-glass: var(--sb-line-glass-soft); }
 .sb-inspector:focus { outline: none; }
 .sb-inspector :is(.title, .meta, .count, .friend, .personal, .where-toggle) { text-shadow: var(--sb-shadow-glass-text); }
 .sb-inspector .head { position: absolute; top: 14px; right: 4px; display: flex; align-items: center; }
-.sb-inspector .head + * { padding-right: 50px; }
+.sb-inspector:not(.has-still) .head + * { padding-right: 50px; }
 .sb-inspector .head button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sb-text-muted); font: inherit; font-size: 17px; line-height: 1; cursor: pointer; transition: background-color 120ms, color 120ms; }
 .sb-inspector .head button:hover { background: var(--sb-surface-raised); color: var(--sb-text); }
 .sb-inspector .head .fix { color: var(--sb-text); font-family: Arial, sans-serif; font-size: 13px; letter-spacing: -.5px; }
 .sb-inspector .title { overflow-wrap: anywhere; margin: 2px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.08; letter-spacing: -.025em; }
 .sb-inspector .meta { color: var(--sb-text-muted); font-size: 12px; }
+.sb-inspector .arrive { animation: sb-rise var(--sb-motion-enter) var(--sb-ease-enter) backwards; }
+/* the still across the top: the card's own picture blurred until TMDb's still fades in over it, never waited for */
+.sb-inspector .still { position: relative; height: 150px; margin: -16px -16px 0; overflow: hidden; border-radius: 21px 21px 0 0; }
+.sb-inspector .still .pictures { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent); mask-image: linear-gradient(to bottom, black 35%, transparent); }
+.sb-inspector .still :is(.art, .shot) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.sb-inspector .still .art { background: var(--sb-surface-sunken) center / cover; filter: blur(22px) saturate(1.3); transform: scale(1.3); }
+.sb-inspector .still .shot { opacity: 0; transition: opacity var(--sb-motion-enter) var(--sb-ease-enter); }
+.sb-inspector .still .shot.in { opacity: 1; }
+.sb-inspector .still .shot.now { transition: none; }
+.sb-inspector .still .over { position: absolute; left: 16px; right: 16px; bottom: 10px; }
+.sb-inspector .still .meta { margin-top: 3px; color: var(--sb-text-soft); }
+.sb-inspector.has-still .head { top: 10px; right: 10px; z-index: 1; }
+.sb-inspector.has-still .head button { background: var(--sb-glass-dark); color: var(--sb-text); }
+.sb-inspector .makers { margin-top: 10px; color: var(--sb-text-soft); font-size: 12.5px; line-height: 1.4; text-shadow: var(--sb-shadow-glass-text); }
+.sb-inspector .makers b { color: var(--sb-text); font-weight: 600; }
+.sb-inspector .season-arc { margin: 2px 0 10px; padding: 10px 12px 8px; border-radius: 14px; background: var(--sb-surface-sunken); box-shadow: var(--sb-shadow-inset-line); }
+.sb-inspector .season-arc .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sb-inspector .season-arc .verdict { font-weight: 700; }
+.sb-inspector .season-arc :is(.cap, .ticks) { color: var(--sb-text-muted); font-size: 10.5px; }
+.sb-inspector .season-arc svg { display: block; width: 100%; height: 46px; margin-top: 6px; overflow: visible; }
+.sb-inspector .season-arc path { fill: none; stroke: var(--sb-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .85; }
+.sb-inspector .season-arc circle { fill: var(--sb-text); }
+.sb-inspector .season-arc circle.best { fill: var(--sb-up); }
+.sb-inspector .season-arc .ticks { display: flex; justify-content: space-between; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.sb-inspector .left { margin: 0 0 10px; color: var(--sb-text-soft); font-size: 12px; }
+.sb-inspector .left b { color: var(--sb-text); font-weight: 700; }
 .sb-inspector .score { display: grid; margin-top: 9px; font-variant-numeric: tabular-nums; }
 .sb-inspector .scores { display: grid; grid-template-columns: repeat(var(--cells, 1), minmax(0, 1fr)); margin: 16px 0 10px; }
 .sb-inspector .scores .cell { text-align: center; min-width: 0; }
 .sb-inspector .scores .value { font-size: 19px; font-weight: 800; line-height: 1.1; color: var(--sb-text); font-variant-numeric: tabular-nums; }
 .sb-inspector .scores .value small { font-size: 0.55em; font-weight: 700; opacity: 0.55; margin-left: 1px; }
 .sb-inspector .scores .caption { font-size: 10.5px; color: var(--sb-text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-inspector .scores .waiting :is(.value, .caption) { height: 17px; width: 56%; margin: 2px auto 0; border-radius: 6px; background: linear-gradient(90deg, var(--sb-score-wash) 25%, var(--sb-surface-raised) 50%, var(--sb-score-wash) 75%) 0 0 / 200% 100%; animation: sb-shimmer 1.4s linear infinite; }
+.sb-inspector .scores .waiting .caption { height: 9px; width: 70%; margin-top: 6px; border-radius: 4px; }
 .sb-inspector .summary, .sb-inspector .personal { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 9px; align-items: center; min-height: 37px; font-size: 13px; }
 .sb-inspector .summary > b:first-child, .sb-inspector .personal > b:first-child { font-weight: 700; }
 .sb-inspector .count { color: var(--sb-text-count); font-size: 12px; font-weight: 400; }
@@ -652,11 +812,30 @@ function cardBox(badge: HTMLElement) {
 	return card && card.width && card.width < innerWidth / 2 ? card : badge.getBoundingClientRect()
 }
 
+// the card's own picture, the largest on it, to stand in for the still until TMDb's arrives
+function cardArt(badge: HTMLElement) {
+	const card = badge.offsetParent
+	if (!card || card.getBoundingClientRect().width >= innerWidth / 2) return ""
+	let best: HTMLImageElement | undefined
+	for (const image of Array.from(card.querySelectorAll("img")))
+		if (image.currentSrc && (!best || image.width * image.height > best.width * best.height)) best = image
+	return best?.currentSrc ?? ""
+}
+
 const PANEL_WIDTH = 328
 const HOVER_OPEN_MS = 450
 const HOVER_CLOSE_MS = 220
+// once a card is open, or was a moment ago, the next poster's opens almost at once and swaps in place
+const SWAP_OPEN_MS = 120
+const SWAP_WINDOW_MS = 600
+// how a card leaves: shrinking back into its score, fading as the next card takes its place, or at once (the page
+// scrolled or the badge went away, so there's nothing to shrink back into)
+type Leave = "shrink" | "fade" | "now"
 // tabbing from one badge to the next shouldn't leave the first one's inspector open
-let closeOpenInspector: (() => void) | null = null
+let closeOpenInspector: ((leave?: Leave) => void) | null = null
+let lastClosed = Number.NEGATIVE_INFINITY
+const swapping = () => !!closeOpenInspector || performance.now() - lastClosed < SWAP_WINDOW_MS
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 // Wire the hover/focus behaviour onto one badge. Every badge gets its own listeners; only one popover is ever open.
 export function attachInspector(
@@ -677,6 +856,8 @@ export function attachInspector(
 	let availability: Availability | null | undefined
 	let loadingProviders = false
 	let scores: AllScores | undefined
+	let facts: FilmFacts | null | undefined
+	let art: string | null = null
 	let cleanup: (() => void)[] = []
 	let fixView: ReturnType<typeof renderFix> | undefined
 	let fixResults: FixResult[] = []
@@ -708,18 +889,53 @@ export function attachInspector(
 		host.style.top = `${Math.round(top)}px`
 		return { rect, left, top, width, height }
 	}
-	// opens from the badge's own outline to the full panel
-	const grow = () => {
-		const placed = position()
-		if (!placed || !host) return
-		const { rect, left, top, width, height } = placed
+	// the badge's outline, as a clip on the panel
+	const badgeOutline = (panel: HTMLElement) => {
+		const rect = badge.getBoundingClientRect()
+		const { left, top, width, height } = panel.getBoundingClientRect()
 		const x = rect.left - left
 		const y = rect.top - top
-		host.style.setProperty(
-			"--sb-grow-from",
-			`inset(${y}px ${width - x - rect.width}px ${height - y - rect.height}px ${x}px round ${rect.height / 2}px)`,
-		)
+		return `inset(${y}px ${width - x - rect.width}px ${height - y - rect.height}px ${x}px round ${rect.height / 2}px)`
+	}
+	// opens from the badge's own outline to the full panel, or swaps in place of the card that was just open
+	const grow = (swap: boolean) => {
+		if (!position() || !host) return
+		if (swap) return host.setAttribute("data-sb-swap", "")
+		host.style.setProperty("--sb-grow-from", badgeOutline(host))
 		host.setAttribute("data-sb-grow", "")
+	}
+	const leaveHost = (leaving: HTMLElement, leave: Leave) => {
+		const shown = () => {
+			badge.style.opacity = "1"
+		}
+		if (leave === "now" || reducedMotion()) {
+			leaving.remove()
+			return shown()
+		}
+		leaving.style.pointerEvents = "none"
+		leaving.removeAttribute("data-sb-grow")
+		leaving.removeAttribute("data-sb-swap")
+		let animation: Animation
+		if (leave === "shrink") {
+			leaving.shadowRoot
+				?.querySelector(".sb-inspector")
+				?.animate({ opacity: [1, 0] }, { duration: 110, easing: ease.exit, fill: "forwards" })
+			animation = leaving.animate(
+				{ clipPath: ["inset(0 round 22px)", badgeOutline(leaving)] },
+				{ duration: Number.parseInt(motion.enter), easing: ease.morph },
+			)
+		} else {
+			shown()
+			animation = leaving.animate(
+				{ opacity: [1, 0], translate: ["0 0", "0 4px"] },
+				{ duration: Number.parseInt(motion.exit), easing: ease.exit, fill: "forwards" },
+			)
+		}
+		animation.addEventListener("finish", () => {
+			leaving.remove()
+			// the badge is back where the card shrank into, unless the card opened again meanwhile
+			if (!host) shown()
+		})
 	}
 	const runSearch = async (query: string) => {
 		const wanted = query.trim()
@@ -754,7 +970,7 @@ export function attachInspector(
 				})
 				.slice(0, 5)
 		} catch {
-			error = "TMDb could not be searched. Try again."
+			error = "Couldn’t reach TMDb. Try again in a moment."
 		}
 		if (run !== searchRun) return
 		fixResults = results
@@ -773,9 +989,9 @@ export function attachInspector(
 				year: picked.year,
 			})
 			deleteCached(cardTitle)
-			close()
+			close("now")
 		} catch {
-			fixError = "The fix could not be saved."
+			fixError = "Couldn’t save that. Try again."
 			paint()
 		}
 	}
@@ -809,7 +1025,7 @@ export function attachInspector(
 		}
 
 		shadow.querySelector(".sb-inspector")?.remove()
-		const content = renderInspector(data, personal, service, showFriends, availability, whereOpen, scores)
+		const content = renderInspector(data, personal, service, showFriends, availability, whereOpen, scores, facts, art)
 		content.querySelector(".close")?.addEventListener("click", dismiss)
 		const toggle = content.querySelector<HTMLButtonElement>(".where-toggle")!
 		content.querySelector(".availability")!.addEventListener("click", (event) => {
@@ -849,15 +1065,17 @@ export function attachInspector(
 		})
 		shadow.append(content)
 	}
-	const close = () => {
+	const close = (leave: Leave = "shrink") => {
 		clearTimeout(openTimer)
 		clearTimeout(closeTimer)
 		closeTimer = undefined
 		cleanup.forEach((fn) => fn())
 		cleanup = []
 		badge.setAttribute("aria-expanded", "false")
-		badge.style.opacity = "1"
-		host?.remove()
+		if (host) {
+			leaveHost(host, leave)
+			lastClosed = performance.now()
+		}
 		host = null
 		shadow = null
 		fixView = undefined
@@ -886,8 +1104,12 @@ export function attachInspector(
 	const open = () => {
 		if (host || !badge.isConnected) return
 		clearTimeout(openTimer)
-		closeOpenInspector?.()
+		const swap = swapping()
+		closeOpenInspector?.("fade")
 		closeOpenInspector = close
+		scores ??= settledScores.get(scoresKey(data))
+		facts ??= settledFacts.get(factsKey(data))
+		art = data.media_type === "movie" || data.media_type === "tv" ? cardArt(badge) || (facts?.still ? "" : null) : null
 		installPageFont()
 		host = document.createElement("div")
 		host.setAttribute("data-sb-inspector", "")
@@ -928,7 +1150,16 @@ export function attachInspector(
 			scores = next
 			// only the row changes, so a control the keyboard is on keeps its focus
 			const row = shadow?.querySelector(".scores")
-			if (row && !fixView && Object.keys(next).length) row.replaceWith(scoreStrip(data, next))
+			if (!row || fixView) return
+			const strip = scoreStrip(data, next, true)
+			strip.classList.add("late")
+			row.replaceWith(strip)
+		})
+		void loadFilmFacts(data).then((next) => {
+			if (!next || next === facts) return
+			facts = next
+			const content = shadow?.querySelector<HTMLElement>(".sb-inspector")
+			if (content && !fixView) applyFacts(content, data, next, true)
 		})
 		badge.setAttribute("aria-expanded", "true")
 		const title = badge.getAttribute("title")
@@ -937,8 +1168,14 @@ export function attachInspector(
 			badge.removeAttribute("title")
 		}
 		// the panel takes the badge's place, so the badge doesn't show through its glass
+		badge.style.transition = "none"
 		badge.style.opacity = "0"
-		requestAnimationFrame(grow)
+		// once open, the way it opened is done with, so a row redrawn later doesn't rise in again
+		const opened = host
+		opened.addEventListener("animationend", ({ animationName }) => {
+			if (animationName === "sb-grow" || animationName === "sb-swap") opened.removeAttribute(`data-${animationName}`)
+		})
+		requestAnimationFrame(() => grow(swap))
 
 		// Closes by distance, not pointerleave: Netflix and Prime grow a hover card over the one under the pointer, which
 		// would count as leaving the badge while the pointer hasn't moved.
@@ -948,7 +1185,7 @@ export function attachInspector(
 			if (near(badge, event, 24) || near(host, event, 8) || host.matches(":focus-within")) {
 				clearTimeout(closeTimer)
 				closeTimer = undefined
-			} else closeTimer ??= setTimeout(close, HOVER_CLOSE_MS)
+			} else closeTimer ??= setTimeout(() => close("shrink"), HOVER_CLOSE_MS)
 		}
 		const outside = (event: PointerEvent) => {
 			if (!host) return
@@ -971,11 +1208,11 @@ export function attachInspector(
 		}
 		const onScroll = (event: Event) => {
 			if (event.composedPath().some((node) => node === host)) return
-			close()
+			close("now")
 		}
 		const onResize = () => position()
 		const observer = new MutationObserver(() => {
-			if (!badge.isConnected) close()
+			if (!badge.isConnected) close("now")
 		})
 		// Anything that changes the panel's size (the friends list, where to watch, the fix view) re-fits it on screen.
 		// Positioning on the next frame keeps a width change from re-entering the observer.
@@ -1009,11 +1246,15 @@ export function attachInspector(
 		clearTimeout(openTimer)
 		// the other scores start loading now, during the open delay, so the card usually opens with them in
 		void loadScores(data)
-		openTimer = setTimeout(() => {
-			// Hovering another score must not erase an active correction.
-			if (document.activeElement?.hasAttribute("data-sb-inspector")) return
-			open()
-		}, HOVER_OPEN_MS)
+		void loadFilmFacts(data)
+		openTimer = setTimeout(
+			() => {
+				// Hovering another score must not erase an active correction.
+				if (document.activeElement?.hasAttribute("data-sb-inspector")) return
+				open()
+			},
+			swapping() ? SWAP_OPEN_MS : HOVER_OPEN_MS,
+		)
 	})
 	badge.addEventListener("pointerleave", () => clearTimeout(openTimer))
 	badge.addEventListener("focus", () => {

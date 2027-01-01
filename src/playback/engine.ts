@@ -3,6 +3,7 @@ import { isExcepted, loadRules, onRulesChanged, saveRules, showKey, withExceptio
 import { SKIP_LABELS, type PlaybackSettings, type SiteAdapter, type SkipKind, type SkipRules } from "./types"
 import { addSavedSeconds, type SavedLog } from "@/utils/stats"
 import { filmOver } from "@/utils/film-over"
+import { saveShowProgress } from "@/utils/show-progress"
 
 const TICK_MS = 250
 // a jump shorter than this is the video playing on while a skip lands, not a skip
@@ -35,6 +36,7 @@ export class PlaybackEngine {
 	private timer: ReturnType<typeof setInterval> | undefined
 	private video: HTMLVideoElement | null = null
 	private episode: string | null = null
+	private progressNoted = ""
 	// per episode: kinds the viewer undid, and when each button was last pressed
 	private suppressed = new Set<SkipKind>()
 	private lastPress = new Map<SkipKind, number>()
@@ -125,6 +127,7 @@ export class PlaybackEngine {
 		this.overlay.attach()
 		this.alignToTopBar()
 		this.checkEpisode(video)
+		this.noteProgress(video)
 		const settings = this.settings()
 		if (this.checkSleep(video)) return
 		this.handleAds(video, settings)
@@ -177,6 +180,18 @@ export class PlaybackEngine {
 			this.pendingPause = true
 			if (!video.paused) this.pauseForRun(video)
 		}
+	}
+	// remembered once an episode has been playing a couple of minutes, for the hover card's "Up to S2 E3"
+	private noteProgress(video: HTMLVideoElement) {
+		if (video.paused || video.currentTime < 120) return
+		const show = this.site.showTitle()
+		const season = this.site.episodeSeason?.()
+		const episode = this.site.episodeNumber()
+		if (!show || !season || !episode) return
+		const key = `${show}|${season}|${episode}`
+		if (key === this.progressNoted) return
+		this.progressNoted = key
+		void saveShowProgress(show, season, episode)
 	}
 	private pauseForRun(video: HTMLVideoElement) {
 		this.pendingPause = false
@@ -248,7 +263,7 @@ export class PlaybackEngine {
 		const remaining = Number.isFinite(duration) ? duration - before : 0
 		button.click()
 		if (kind === "stillWatching") {
-			if (settings.notices) this.overlay.showNotice("Answered “Still watching?”")
+			if (settings.notices) this.overlay.showNotice("Kept playing for you")
 			return
 		}
 		const canSeek = !this.site.seekBlocked
@@ -402,7 +417,7 @@ export class PlaybackEngine {
 		this.stopAtEnd = false
 		this.timeLabel = ""
 		this.overlay.closeTimeMenu()
-		this.overlay.showNotice(wasSleeping ? "Sleep timer cancelled" : "Won’t stop at the end", [], 3000)
+		this.overlay.showNotice(wasSleeping ? "Sleep timer off" : "Won’t stop at the end", [], 3000)
 	}
 	private checkSleep(video: HTMLVideoElement) {
 		if (this.resting && video.paused) return true

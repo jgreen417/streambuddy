@@ -124,9 +124,16 @@
 	--sb-space-xl: 16px;
 	--sb-space-edge: 14px;
 	--sb-space-inset: 12px;
+	--sb-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+	--sb-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+	--sb-ease-morph: cubic-bezier(0.32, 0.72, 0, 1);
 	--sb-ease-settle: cubic-bezier(0.3, 0.7, 0.2, 1);
 	--sb-ease-unfold: cubic-bezier(0.3, 0.7, 0.1, 1);
 	--sb-ease-arrive: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--sb-motion-enter: 280ms;
+	--sb-motion-exit: 180ms;
+	--sb-motion-morph: 360ms;
+	--sb-motion-stagger: 60ms;
 }
 
 @theme inline {

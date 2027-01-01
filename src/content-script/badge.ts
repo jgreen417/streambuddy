@@ -1,6 +1,6 @@
 // The rating badge on a card: drawn from a looked-up rating and the badge settings, then fitted into a corner of
 // the card's artwork
-import { blur, color, ease, font, friendColors as FRIEND_DOT_COLORS, hexAlpha, shadow } from "@/design/tokens"
+import { blur, color, ease, font, motion, friendColors as FRIEND_DOT_COLORS, hexAlpha, shadow } from "@/design/tokens"
 import { installPageFeatureStyle, type BadgeLook } from "@/utils/page-feature-styles"
 import {
 	RATING_SOURCES,
@@ -390,8 +390,7 @@ export function renderBadge(data: MovieInfo, { general, look, personal, position
 		webkitBackdropFilter: blur.badge,
 		borderRadius: "1.1em",
 		opacity: "0",
-		transform: "translateY(2px)",
-		transition: `opacity 160ms ease-out, transform 220ms ${ease.settle}`,
+		transform: "translateY(6px)",
 		padding: `${BADGE_PAD_PX}px`,
 		fontFamily: font.page,
 		fontWeight: "700",
@@ -402,7 +401,6 @@ export function renderBadge(data: MovieInfo, { general, look, personal, position
 	})
 
 	look.apply(div)
-	requestAnimationFrame(() => Object.assign(div.style, { opacity: "1", transform: "none" }))
 	fillBadge(div, data, general, personal)
 	padEnd(div)
 	div.setAttribute(
@@ -420,6 +418,46 @@ export function renderBadge(data: MovieInfo, { general, look, personal, position
 	)
 	attachInspector(div, data, personal, service, general.friendsRatings, cardTitle)
 	return div
+}
+
+// Scores streamBuddy already had are simply there with the page. A new one rises in, and scores arriving together
+// come in along the row in reading order, one stagger apart, so a row fills from left to right rather than at random.
+const waiting: HTMLElement[] = []
+let frame = 0
+let lastArrival = 0
+const stagger = Number.parseInt(motion.stagger)
+// a long burst (a whole page of new scores) shouldn't leave the last ones waiting
+const LONGEST_WAIT_MS = 8 * stagger
+function byRow(boxes: Map<HTMLElement, DOMRect>) {
+	return (a: HTMLElement, b: HTMLElement) => {
+		const first = boxes.get(a)!
+		const second = boxes.get(b)!
+		// one row is anything within half a badge's height of another
+		return Math.abs(first.top - second.top) > first.height / 2 ? first.top - second.top : first.left - second.left
+	}
+}
+export function revealBadge(div: HTMLElement, instant: boolean) {
+	const box = div.getBoundingClientRect()
+	const onScreen = box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth
+	if (instant || !onScreen || matchMedia("(prefers-reduced-motion: reduce)").matches) return showBadge(div, 0, false)
+	waiting.push(div)
+	frame ||= requestAnimationFrame(() => {
+		frame = 0
+		const now = performance.now()
+		waiting.sort(byRow(new Map(waiting.map((badge) => [badge, badge.getBoundingClientRect()]))))
+		for (const badge of waiting.splice(0)) {
+			lastArrival = Math.min(Math.max(now, lastArrival + stagger), now + LONGEST_WAIT_MS)
+			showBadge(badge, lastArrival - now, true)
+		}
+	})
+}
+function showBadge(div: HTMLElement, delay: number, animate: boolean) {
+	div.style.transition = animate
+		? ["opacity", "transform"]
+				.map((property) => `${property} ${motion.enter} ${ease.enter} ${Math.round(delay)}ms`)
+				.join(", ")
+		: "none"
+	Object.assign(div.style, { opacity: "1", transform: "none" })
 }
 
 // puts the badge in its corner of the card, and the grey wash over the artwork when dimmed; returns what was added

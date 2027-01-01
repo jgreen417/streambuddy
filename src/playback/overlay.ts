@@ -17,9 +17,10 @@ const STYLE = `
 	text-shadow: var(--sb-shadow-video-text); --sb-text-soft: var(--sb-pill-text-soft); }
 .pill:hover, .pill:focus-within { background: var(--sb-glass-pill-hover); }
 .notice { position: absolute; left: 32px; bottom: 152px; max-width: min(560px, calc(100% - 64px));
-	padding: 4px 7px 4px 14px; opacity: 0; transform: translateY(8px);
-	transition: opacity 0.18s ease, transform 0.18s ease; }
-.notice.show { opacity: 1; transform: none; }
+	padding: 4px 7px 4px 14px; opacity: 0; transform: translateY(6px);
+	transition: opacity var(--sb-motion-exit) var(--sb-ease-exit), transform var(--sb-motion-exit) var(--sb-ease-exit); }
+.notice.show { opacity: 1; transform: none;
+	transition: opacity var(--sb-motion-enter) var(--sb-ease-enter), transform var(--sb-motion-enter) var(--sb-ease-enter); }
 .notice.bare { padding: 6px 14px; }
 .notice:not(.bare) .text { margin-right: 4px; }
 .notice .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -43,7 +44,12 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .bar { position: absolute; left: var(--top-bar-x, 50%); top: var(--top-bar-y, 40px);
 	transform: translate(var(--top-bar-shift, -50%), -50%);
 	display: flex; align-items: stretch; gap: 8px; }
-.speed { position: relative; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+/* the pills rise into place with the player's controls and leave quicker than they came, like the notice */
+.speed, .time { translate: 0 -4px;
+	transition: opacity var(--sb-motion-exit) var(--sb-ease-exit), translate var(--sb-motion-exit) var(--sb-ease-exit); }
+:is(.speed, .time):is(.show, .open, :hover, :focus-within) { translate: 0 0;
+	transition: opacity var(--sb-motion-enter) var(--sb-ease-enter), translate var(--sb-motion-enter) var(--sb-ease-enter); }
+.speed { position: relative; opacity: 0; pointer-events: none; }
 .speed.show, .speed.open, .speed:hover, .speed:focus-within { opacity: 1; pointer-events: auto; }
 .speed .value { min-width: 42px; text-align: center; background: transparent; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
 .speed .value:focus-visible { background: var(--sb-surface-raised); }
@@ -66,7 +72,7 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 }
 /* shown with the player's own controls. Its glass is on ::before rather than the pill itself, since a backdrop-filter
    on the pill would keep the menu inside it from blurring the video. */
-.time { position: relative; isolation: isolate; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.time { position: relative; isolation: isolate; opacity: 0; pointer-events: none; }
 .time.pill, .time.pill:hover, .time.pill:focus-within { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .time::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: var(--sb-glass-dark);
 	-webkit-backdrop-filter: var(--sb-blur-pill); backdrop-filter: var(--sb-blur-pill); }
@@ -77,7 +83,7 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .time .value b { font-weight: 700; }
 .time .icon { display: flex; }
 .time .icon svg { width: 16px; height: 16px; }
-.time .chevron { display: flex; margin-left: -2px; transition: transform 0.2s ease; }
+.time .chevron { display: flex; margin-left: -2px; transition: transform var(--sb-motion-enter) var(--sb-ease-enter); }
 .time .chevron svg { width: 14px; height: 14px; }
 .time.open .chevron { transform: rotate(180deg); }
 .time-menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); min-width: 240px;
@@ -94,7 +100,7 @@ button.quiet:hover { color: var(--sb-text); background: var(--sb-hairline); }
 .time-menu .at { color: var(--sb-text-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 .time-menu .check { margin-left: 6px; color: var(--sb-accent); }
 .time-menu .rule { height: 1px; margin: 4px 8px; background: var(--sb-line-raised); }
-@media (prefers-reduced-motion: reduce) { .notice, .speed, .time, .time .chevron { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .notice, .speed, .time, .time .chevron { transition: none !important; } }
 `
 
 export type NoticeAction = { label: string; quiet?: boolean; run: () => void }

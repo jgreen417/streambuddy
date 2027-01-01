@@ -1,5 +1,16 @@
 # Changelog
 
+# streamBuddy 1.5.0
+
+A smoother, calmer streamBuddy, and a hover card that reads like a film page.
+
+- The hover card is a small film page: a still across the top, the length, the director and leads, and for a show how each season was rated and, once you've watched some, how many episodes and hours are left.
+- The hover card grows out of the score and shrinks back into it, and moving to the next poster swaps it in place without waiting. Scores still loading shimmer in their places.
+- New scores rise in along the row from left to right; scores streamBuddy already knows are simply there.
+- Notices and the speed and time pills in the player move the same way as everything else: a short rise in, a quicker fade out.
+- Installing streamBuddy starts it in streaming tabs that are already open, so there's nothing to reload, and the welcome page offers to take you to one.
+- Clearer wording for a few messages, like "Kept playing for you" and "Sleep timer off".
+
 # streamBuddy 1.4.1
 
 Share your rating, faster badges, and more posters matched to the right title.

@@ -1,7 +1,7 @@
 import { env } from "node:process"
 import type { ManifestV3Export } from "@crxjs/vite-plugin"
 import packageJson from "./package.json" with { type: "json" }
-import { SERVICES } from "./src/constants/streamingServices.ts"
+import { SERVICES, streamingServices } from "./src/constants/streamingServices.ts"
 
 const { version, name, description, displayName } = packageJson
 // Convert from Semver (example: 0.1.0-beta6)
@@ -60,9 +60,13 @@ export default {
 			description: "Hide or show ratings on title cards",
 		},
 	},
-	// alarms only drives the sideloaded copy's reload-on-rebuild check; store builds don't need it
-	permissions: env.RELEASE ? ["storage", "activeTab"] : ["storage", "activeTab", "alarms"],
+	// scripting starts streamBuddy in the streaming tabs already open when it's installed (no warning, so no new
+	// approval for people updating); alarms only drives the sideloaded copy's reload-on-rebuild check
+	permissions: env.RELEASE ? ["storage", "activeTab", "scripting"] : ["storage", "activeTab", "scripting", "alarms"],
 	host_permissions: [
+		// the streaming sites already have content scripts, so this asks for nothing new (Chrome shows the same warning
+		// and updates without a new approval); it lets the welcome page find, and the install start in, tabs already open
+		...streamingServices.flatMap((service) => SERVICES[service].matches),
 		"https://letterboxd.com/*",
 		"https://caching.graphql.imdb.com/*",
 		"https://www.rottentomatoes.com/*",

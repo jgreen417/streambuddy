@@ -103,11 +103,7 @@ const formatRating = (title: SeenTitle) => {
 		class="sb-empty"
 		role="status"
 	>
-		{{
-			settingsFailed
-				? "Settings could not load. Close and reopen this page to try again."
-				: "Viewing history could not load."
-		}}
+		{{ settingsFailed ? "Settings didn’t load. Close this and open it again." : "Couldn’t load your viewing history." }}
 		<button
 			v-if="!settingsFailed"
 			class="sb-link"

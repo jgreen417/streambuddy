@@ -33,6 +33,7 @@ export default defineManifest(() => ({
 	permissions: [
 		"storage",
 		"activeTab",
+		"scripting",
 		// alarms only drives the sideloaded copy's reload-on-rebuild check
 		...(process.env.RELEASE ? [] : ["alarms"]),
 		...Object.values(SERVICES).flatMap(({ matches }) => matches),

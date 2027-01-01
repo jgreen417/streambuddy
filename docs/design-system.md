@@ -101,7 +101,11 @@ player overlay loads the same bundled file into its shadow root. Numbers in scor
 - Shadow and blur: the badge is smoked glass (`badgeBg` couchDeep at 74% with `blur.badge`); `shadow.badge` is a
   faint light edge and a soft drop that lifts it off any artwork. Glass panels use `shadow.panel`. Floating panels (`float`, `review`) use soft shadows. Liquid Glass (`glass`, `shadow.glass`) is a blurred
   tint with a hairline edge; its frost setting runs from clear to frosted.
-- Motion: `ease.settle` for things settling into place (tabs, the badge appearing, bars growing), `ease.unfold` for the
+- Motion on streaming pages: things arrive in `motion.enter` (280 ms) on `ease.enter`, rising 4–6 px, and leave in
+  `motion.exit` (180 ms) on `ease.exit`; scores arriving together come in `motion.stagger` apart, and the hover card
+  grows out of its score in `motion.morph` on `ease.morph`. That covers badges, the hover card and the player's notices
+  and pills.
+- Elsewhere: `ease.settle` for things settling into place (the popup's tabs, bars growing), `ease.unfold` for the
   credits pill opening, `ease.arrive` for it appearing. Everything respects `prefers-reduced-motion`.
 
 ## Components

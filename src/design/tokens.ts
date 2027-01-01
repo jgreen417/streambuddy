@@ -300,12 +300,27 @@ export const blur = {
 } as const
 
 export const ease = {
-	// the popup's tabs, the badge settling in, bars growing
+	// anything arriving on a streaming page: scores, the hover card's contents, player notices and pills
+	enter: "cubic-bezier(0.22, 1, 0.36, 1)",
+	// the same things leaving: quicker than they came, speeding up as they go
+	exit: "cubic-bezier(0.4, 0, 1, 1)",
+	// one shape turning into another: the hover card growing out of its score and back
+	morph: "cubic-bezier(0.32, 0.72, 0, 1)",
+	// the popup's tabs, bars growing
 	settle: "cubic-bezier(0.3, 0.7, 0.2, 1)",
 	// the credits pill opening and closing
 	unfold: "cubic-bezier(0.3, 0.7, 0.1, 1)",
 	// the credits pill arriving
 	arrive: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+} as const
+
+// how long those moves take, so every surface moves alike
+export const motion = {
+	enter: "280ms",
+	exit: "180ms",
+	morph: "360ms",
+	// the gap between scores arriving one after another along a row
+	stagger: "60ms",
 } as const
 
 export const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())
@@ -320,6 +335,7 @@ export function cssVariables(): Record<string, string> {
 		["radius-", radius],
 		["space-", space],
 		["ease-", ease],
+		["motion-", motion],
 	]
 	return Object.fromEntries(
 		groups.flatMap(([prefix, tokens]) =>
