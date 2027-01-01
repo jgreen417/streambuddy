@@ -225,7 +225,7 @@ async function main(): Promise<void> {
 					`new build should offer a retry control; notes were ${notes.slice(0, 300)}`,
 				)
 				const report = await readFile(path.join(run.paths!.root, "report.html"), "utf8")
-				for (const id of INSPECTOR_PAIRS) expect(report.includes(id.replaceAll(".", ".")), `report missing ${id}`)
+				for (const id of INSPECTOR_PAIRS) expect(report.includes(id), `report missing ${id}`)
 				artifacts.inspectorPairs = {
 					runId: summary.runId,
 					run: run.paths!.root,

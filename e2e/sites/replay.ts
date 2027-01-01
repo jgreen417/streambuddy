@@ -11,13 +11,13 @@ import type { Steps } from "./steps"
 
 // the responses streamBuddy reads from each site, as recorded during capture and answered again on replay
 export const FEEDS: Record<string, RegExp> = {
-	netflixShows: /netflix\.com\/nq\/website\/memberapi\/release\/pathEvaluator/,
-	netflixMetadata: /netflix\.com\/nq\/website\/memberapi\/release\/metadata/,
+	netflixShows: /^https:\/\/(?:[\w-]+\.)*netflix\.com\/nq\/website\/memberapi\/release\/pathEvaluator/,
+	netflixMetadata: /^https:\/\/(?:[\w-]+\.)*netflix\.com\/nq\/website\/memberapi\/release\/metadata/,
 	primePlayback: /\/GetVodPlaybackResources/,
 	maxPlayback: /\/playback\/v1\/playbackInfo/,
 	disneyExperience: /\/explore\/v[\d.]+\/playerExperience\//,
 	disneyPlayback: /\/playback\/ctr-regular/,
-	crunchyrollSkips: /static\.crunchyroll\.com\/skip-events\//,
+	crunchyrollSkips: /^https:\/\/static\.crunchyroll\.com\/skip-events\//,
 }
 // what differs between a live page and its copy by design, left out of both screenshots
 // (SVG images are the site's own drawing, saved with the copy, so they're compared)
