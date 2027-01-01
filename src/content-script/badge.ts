@@ -437,15 +437,20 @@ function byRow(boxes: Map<HTMLElement, DOMRect>) {
 	}
 }
 export function revealBadge(div: HTMLElement, instant: boolean) {
-	const box = div.getBoundingClientRect()
-	const onScreen = box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth
-	if (instant || !onScreen || matchMedia("(prefers-reduced-motion: reduce)").matches) return showBadge(div, 0, false)
+	if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) return showBadge(div, 0, false)
 	waiting.push(div)
+	// measured together in the next frame, after the badges are fitted, so each new badge doesn't force a layout
 	frame ||= requestAnimationFrame(() => {
 		frame = 0
 		const now = performance.now()
-		waiting.sort(byRow(new Map(waiting.map((badge) => [badge, badge.getBoundingClientRect()]))))
+		const boxes = new Map(waiting.map((badge) => [badge, badge.getBoundingClientRect()]))
+		const onScreen = (box: DOMRect) => box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth
+		waiting.sort(byRow(boxes))
 		for (const badge of waiting.splice(0)) {
+			if (!onScreen(boxes.get(badge)!)) {
+				showBadge(badge, 0, false)
+				continue
+			}
 			lastArrival = Math.min(Math.max(now, lastArrival + stagger), now + LONGEST_WAIT_MS)
 			showBadge(badge, lastArrival - now, true)
 		}

@@ -41,9 +41,11 @@ browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 	})
 })
 
-// A browser only runs content scripts in pages loaded after the install, so streaming tabs that were already open get
-// theirs now, and show scores without a reload. The early scripts (document_start) have missed what they watch for.
+// Chrome only runs content scripts in pages loaded after the install, so streaming tabs that were already open get
+// theirs now, and show scores without a reload. Firefox runs them in open tabs itself. The early scripts
+// (document_start) have missed what they watch for.
 async function startInOpenTabs() {
+	if (browser.runtime.getURL("").startsWith("moz-extension:")) return
 	for (const script of browser.runtime.getManifest().content_scripts ?? []) {
 		if (script.run_at === "document_start" || !script.js?.length || !script.matches?.length) continue
 		for (const tab of await browser.tabs.query({ url: script.matches })) {

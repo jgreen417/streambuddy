@@ -515,11 +515,14 @@ function applyFacts(root: HTMLElement, data: MovieInfo, facts: FilmFacts, arrivi
 		if (facts.cast) makers.append(facts.cast)
 		root.querySelector(".still, .meta")!.after(makers)
 	}
-	if (facts.progress && !root.querySelector(".left")) {
-		const left = entering(el("div", "left"))
+	// redrawn each time: an episode watched since the card last opened moves it on
+	const shown = root.querySelector(".left")
+	if (facts.progress) {
+		const left = shown ? el("div", "left") : entering(el("div", "left"))
 		left.append(el("b", "", facts.progress.at), ` · ${facts.progress.rest}`)
-		root.querySelector(".rule")!.before(left)
-	}
+		if (shown) shown.replaceWith(left)
+		else root.querySelector(".rule")!.before(left)
+	} else shown?.remove()
 }
 
 export type FixResult = {
@@ -857,6 +860,7 @@ export function attachInspector(
 			return shown()
 		}
 		leaving.style.pointerEvents = "none"
+		leaving.inert = true
 		leaving.removeAttribute("data-sb-grow")
 		leaving.removeAttribute("data-sb-swap")
 		let animation: Animation
@@ -864,10 +868,15 @@ export function attachInspector(
 			leaving.shadowRoot
 				?.querySelector(".sb-inspector")
 				?.animate({ opacity: [1, 0] }, { duration: 110, easing: ease.exit, fill: "forwards" })
+			const duration = Number.parseInt(motion.enter)
 			animation = leaving.animate(
 				{ clipPath: ["inset(0 round 22px)", badgeOutline(leaving)] },
-				{ duration: Number.parseInt(motion.enter), easing: ease.morph },
+				{ duration, easing: ease.morph },
 			)
+			// back under the shrinking glass before it's gone, so the score never blinks out between the two
+			setTimeout(() => {
+				if (!host) shown()
+			}, duration * 0.6)
 		} else {
 			shown()
 			animation = leaving.animate(
@@ -1053,7 +1062,7 @@ export function attachInspector(
 		closeOpenInspector = close
 		scores ??= settledScores.get(scoresKey(data))
 		facts ??= settledFacts.get(factsKey(data))
-		art = data.media_type === "movie" || data.media_type === "tv" ? cardArt(badge) || (facts?.still ? "" : null) : null
+		art = data.media_type === "movie" || data.media_type === "tv" ? cardArt(badge) : null
 		installPageFont()
 		host = document.createElement("div")
 		host.setAttribute("data-sb-inspector", "")
@@ -1099,7 +1108,7 @@ export function attachInspector(
 			strip.classList.add("late")
 			row.replaceWith(strip)
 		})
-		void loadFilmFacts(data).then((next) => {
+		void loadFilmFacts(data, cardTitle).then((next) => {
 			if (!next || next === facts) return
 			facts = next
 			const content = shadow?.querySelector<HTMLElement>(".sb-inspector")
@@ -1190,7 +1199,7 @@ export function attachInspector(
 		clearTimeout(openTimer)
 		// the other scores start loading now, during the open delay, so the card usually opens with them in
 		void loadScores(data)
-		void loadFilmFacts(data)
+		void loadFilmFacts(data, cardTitle)
 		openTimer = setTimeout(
 			() => {
 				// Hovering another score must not erase an active correction.

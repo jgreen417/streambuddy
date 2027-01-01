@@ -19,7 +19,11 @@ const openTab = ref<{ id: number; windowId: number; service: string }>()
 onMounted(async () => {
 	const matches = streamingServices.flatMap((service) => SERVICES[service].matches)
 	const tabs = await browser.tabs.query({ url: matches })
-	const latest = tabs.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
+	// on Amazon, only its video pages are Prime Video
+	const video = tabs.filter(
+		(tab) => !tab.url || !/\.amazon\./.test(new URL(tab.url).hostname) || /\/gp\/video\//.test(tab.url),
+	)
+	const latest = video.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]
 	const service = latest?.url && serviceForHost(new URL(latest.url).hostname)
 	if (latest?.id !== undefined && latest.windowId !== undefined && service)
 		openTab.value = { id: latest.id, windowId: latest.windowId, service: SERVICES[service].name }
