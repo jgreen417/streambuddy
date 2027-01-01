@@ -3,7 +3,7 @@
 // background/index.ts), which holds the API key and isn't blocked by CORS.
 import { sendMessage } from "webext-bridge/content-script"
 import { logLookupFailure } from "./log"
-import { pickBestMatch, releaseYearOf } from "./tmdb"
+import { filmOfSeries, pickBestMatch, releaseYearOf, sameTitle, searchableTitle, withoutBrackets } from "./tmdb"
 import { isLastEpisode, type PlayingEpisode } from "./series-finale"
 import { hasScore, isFallback, scoreOrder, type RatingSources } from "./rating-sources"
 import type { ExternalRating, ImdbEpisodeRating, ImdbScores, LetterboxdFilm } from "./ratings"
@@ -54,22 +54,44 @@ async function tmdb<T>(path: string): Promise<T | null | LookupError> {
 
 // a lookup takes the sources setting as it was when it started, so a change mid-lookup can't mislabel its result
 
-// the best TMDb match for a card's title; null when there's none or TMDb is unreachable
-export async function searchTitle(
-	title: string,
-	mediaType: string | null,
-	year: string | null,
-	locale: string,
-): Promise<TMDBMovie | null> {
+// TMDb's search results for a title, people left out; null when TMDb is unreachable or not set up
+async function search(title: string, mediaType: string | null, year: string | null, locale: string) {
 	const query = `search/${mediaType ?? "multi"}?query=${encodeURIComponent(title)}&include_adult=false&language=${locale}&page=1`
 	const released = releaseYearOf(year)
 	let data = await tmdb<TMDBResponse>(released ? `${query}&year=${released}` : query)
 	// a service's year can be a year off TMDb's (a festival run, a late release here): search again without it
 	if (released && data && !isLookupError(data) && !data.results?.length) data = await tmdb<TMDBResponse>(query)
 	if (!data || isLookupError(data)) return null
-	const results = data.results?.filter((item) => item.media_type?.toLowerCase() !== "person")
-	const movie = pickBestMatch(results, title, year)
-	return movie?.id ? movie : null
+	return data.results?.filter((item) => item.media_type?.toLowerCase() !== "person") ?? []
+}
+
+// the best TMDb match for a card's title; null when there's none or TMDb is unreachable
+export async function searchTitle(
+	cardTitle: string,
+	mediaType: string | null,
+	year: string | null,
+	locale: string,
+): Promise<TMDBMovie | null> {
+	const title = searchableTitle(cardTitle)
+	const results = await search(title, mediaType, year, locale)
+	if (results === null) return null
+	if (results.length) {
+		const movie = pickBestMatch(results, title, year)
+		return movie?.id ? movie : null
+	}
+	// TMDb found nothing: try without what the card may have added to its title
+	const bare = withoutBrackets(title)
+	if (bare !== title) return searchTitle(bare, mediaType, year, locale)
+	// looser searches, where only a title matching exactly counts: the film's own title in "Bokuai Kimiai Movie: To
+	// Every You I've Loved Before", and a title without the "The" TMDb leaves off ("The Battle for Castle Itter")
+	for (const name of [filmOfSeries(title), /^the\s/i.test(title) ? title.slice(4) : undefined]) {
+		if (!name) continue
+		const exact = (await search(name, mediaType, year, locale))?.filter((item) =>
+			[item.title, item.name].some((found) => sameTitle(found, name)),
+		)
+		if (exact?.length) return pickBestMatch(exact, name, year)
+	}
+	return null
 }
 
 // start downloading the likely Letterboxd page while TMDb is searching; it's verified against TMDb's answer before use

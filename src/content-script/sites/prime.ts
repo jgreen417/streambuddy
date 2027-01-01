@@ -20,7 +20,10 @@ function fixTitle(title: string | undefined) {
 			.replaceAll(/ \[.*\]/g, "")
 			.replaceAll(/\s\(.*\)/g, "")
 			.replaceAll(/:?\sStaffel-?\s\d+/g, "")
-			.replaceAll(/:?\sSeason-?\s\d+/g, "")
+			// "El Juicio season-1", "CHAPELWAITE: SEASON 01"
+			.replaceAll(/:?\sSeason[\s-]*\d+/gi, "")
+			// "Outer Limits 1995-2002": the years it ran (titleYear reads the first)
+			.replace(/\s\d{4}\s?[-–]\s?\d{4}$/, "")
 			.replaceAll(/ \/ \d/g, "")
 			.split(": Die komplette")[0]
 			.split(/: The complete/i)[0]
@@ -86,8 +89,12 @@ export const primeSite: RatingsSite = {
 		const link = titleLink(card)
 		if (!link) return undefined
 		const title = kind === 0 ? fixTitle(card.dataset.cardTitle ?? "") : fixTitle(link.getAttribute("aria-label") ?? "")
-		return title && isSeasonOnlyTitle(title) ? undefined : title
+		if (!title || !isSeasonOnlyTitle(title)) return title
+		// a season's card ("Season 1") names its show in the title link
+		const show = fixTitle(link.textContent?.trim())
+		return show && !isSeasonOnlyTitle(show) ? show : undefined
 	},
+	titleYear: (card) => /\s(\d{4})\s?[-–]\s?\d{4}\b/.exec(card.dataset.cardTitle ?? "")?.[1],
 	mediaType(card, url) {
 		if (url.includes("video/tv")) return "tv"
 		if (url.includes("video/movie")) return "movie"
