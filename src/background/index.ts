@@ -30,6 +30,7 @@ browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 	if (reason === "update" && previousVersion && isBefore(previousVersion, [1, 4]))
 		browser.storage.local.set({ settingsTip: true })
 	if (reason === "update") await migrateRatingSources()
+	if (reason === "update" && previousVersion && isBefore(previousVersion, [1, 4, 1])) await turnOnRottenTomatoes()
 	if (reason !== "install") return
 	await browser.storage.local.clear()
 	await browser.storage.local.set({ settingsTip: true })
@@ -39,9 +40,10 @@ browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 	})
 })
 
-function isBefore(version: string, [major, minor]: [number, number]) {
-	const [vMajor = 0, vMinor = 0] = version.split(".").map(Number)
-	return vMajor < major || (vMajor === major && vMinor < minor)
+function isBefore(version: string, target: number[]) {
+	const parts = version.split(".").map(Number)
+	const i = target.findIndex((n, index) => (parts[index] ?? 0) !== n)
+	return i !== -1 && (parts[i] ?? 0) < target[i]
 }
 
 // Up to 1.3 one "Ratings from" choice covered films and series. Its IMDb-only and TMDb-only choices carry over;
@@ -54,6 +56,16 @@ async function migrateRatingSources() {
 	delete general.ratingSources
 	if (old === "imdb") general.filmScore = "imdb"
 	if (old === "tmdb") Object.assign(general, { filmScore: "tmdb", seriesScore: "tmdb" })
+	await browser.storage.sync.set({ settings })
+}
+
+// Rotten Tomatoes was opt-in in 1.4.0 and is on by default from 1.4.1. The saved setting can't tell a switch left
+// off from one turned off, and it was opt-in for under a week, so everyone coming from before 1.4.1 gets it on.
+async function turnOnRottenTomatoes() {
+	const { settings } = await browser.storage.sync.get("settings")
+	const general = (settings as { General?: Record<string, unknown> } | undefined)?.General
+	if (!general || general.rottenTomatoes === true) return
+	general.rottenTomatoes = true
 	await browser.storage.sync.set({ settings })
 }
 
