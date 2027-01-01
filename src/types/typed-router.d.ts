@@ -16,6 +16,8 @@ import type {
 } from 'vue-router'
 import type {
   _ExtractParamParserType,
+  _ExtractQueryParserParams,
+  _ExtractQueryParserParamsRaw,
 } from 'vue-router/experimental'
 
 declare module 'vue-router' {
@@ -90,6 +92,13 @@ declare module 'vue-router/auto-routes' {
     '/options-page/Playback': RouteRecordInfo<
       '/options-page/Playback',
       '/options-page/Playback',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/options-page/Share': RouteRecordInfo<
+      '/options-page/Share',
+      '/options-page/Share',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -174,6 +183,14 @@ declare module 'vue-router/auto-routes' {
     'src/ui/options-page/pages/Playback.vue': {
       routes:
         | '/options-page/Playback'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/ui/options-page/pages/Share.vue': {
+      routes:
+        | '/options-page/Share'
       views:
         | never
       pathParamNames:

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
-import { SERVICES } from "@/constants/streamingServices"
+import { betaSiteForHost, SERVICES } from "@/constants/streamingServices"
 import type { ProbeReport } from "../sites/probe"
 import { loadCapture, routeCapture } from "../sites/replay"
 import { putInState, type Steps } from "../sites/steps"
@@ -30,8 +30,11 @@ for (const { name } of states) {
 		const titled = probe.cards.flatMap((card) =>
 			card.title ? [{ title: card.title, mediaType: card.mediaType, year: card.year }] : [],
 		)
+		// a beta site draws nothing until the beta is on for it
+		const beta = meta.service === "Beta" ? betaSiteForHost(new URL(meta.url).hostname)?.name : undefined
 		const page = await open(meta.url, {
 			seeds: seedsFor(titled),
+			...(beta && { settings: { Beta: { on: [beta] } } }),
 			viewport: meta.viewport,
 			route: (context) => routeCapture(context, capture),
 		})
@@ -95,7 +98,7 @@ for (const { name } of states) {
 				}
 				art.dataset.sbArt = ""
 				// the corner the site's code chose, which the badge is placed from (a raised bottom badge can sit high)
-				art.dataset.sbCorner = badge.style.bottom ? "bottom" : "top"
+				art.dataset.sbCorner = badge.style.bottom && badge.style.bottom !== "auto" ? "bottom" : "top"
 			}
 		}, unfitted)
 		// the saved pages are a signed-in account's rows and this log is public, so cards go by number, not title

@@ -176,6 +176,46 @@ export const friendColors = [palette.tangerine, palette.sky, palette.sun, palett
 // the popup so a slice never disappears.
 export const chartSteps = [palette.popcorn, palette.sand, palette.stone, "#8a827b", "#776f69", "#655e59"] as const
 
+// The "Share my rating" story images (utils/share-card.ts): drawn on a canvas, so they take colours, not variables
+export const shareCard = {
+	ink: palette.couch,
+	text: palette.popcorn,
+	muted: palette.stone,
+	soft: palette.sand,
+	star: palette.clay,
+	starEmpty: alpha("popcorn", 0.18),
+	textFaded: alpha("popcorn", 0.75),
+	shadow: alpha("black", 0.55),
+	shadowSoft: alpha("black", 0.45),
+	black: "#000",
+	white: palette.white,
+	// poster glow: the poster's own colours, blurred and dimmed
+	glowBg: "#161412",
+	glowDim: "rgba(10, 9, 8, 0.42)",
+	// subtitle: a cinema's black, and a subtitle's outline and shadow
+	subtitleBg: "#050505",
+	subtitleOutline: alpha("black", 0.85),
+	subtitleShadow: alpha("black", 0.95),
+	// friends circle: the still fades into this
+	circleBg: "#141213",
+	circleFadeTop: "rgba(20, 18, 19, 0.55)",
+	circleFadeClear: "rgba(20, 18, 19, 0)",
+	circleFadeLow: "rgba(20, 18, 19, 0.85)",
+	// gallery print: paper, a white mat and a warm shadow
+	paper: "#efe9df",
+	paperInk: palette.couch,
+	paperMuted: palette.cocoa,
+	paperStar: "#d9663a",
+	paperStarEmpty: "#e3dccf",
+	paperShadow: "rgba(60, 40, 20, 0.2)",
+	// smoked glass: the credits card's glass over the poster
+	glassCard: alpha("couch", 0.74),
+	glassPill: alpha("couchDeep", 0.6),
+	glassEdge: alpha("white", 0.1),
+	glassPillEdge: alpha("white", 0.16),
+	glassRow: alpha("white", 0.07),
+} as const
+
 // Liquid Glass: light text on a blurred, lightly tinted pane. The pane's tint and blur come from the frost setting.
 export const glass = {
 	ink: palette.white,
