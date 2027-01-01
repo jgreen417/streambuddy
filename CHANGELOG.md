@@ -7,6 +7,7 @@ Faster badges, and more posters matched to the right title.
 - Badges appear sooner: ratings already looked up show the moment a poster appears, on-screen posters are looked up first, and the hover card's extra scores load when you hover.
 - More posters get the right title. On Netflix, streamBuddy asks Netflix whether each card is a film or a show and its year, and remembers the answer for next time.
 - Ratings are kept for three months instead of one, and older ones show straight away while they refresh.
+- More posters get a badge: Prime Video's season cards, titles tagged (Dub), (Eng) or (en Español), and Crunchyroll films that were read as series.
 
 # streamBuddy 1.4.0
 
