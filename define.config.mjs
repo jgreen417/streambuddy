@@ -28,6 +28,4 @@ export const defineViteConfig = {
 	__BUILD_ID__: jsn(BUILD_ID),
 	// false for store builds (npm run build:release): no reload-on-rebuild polling
 	__SIDELOAD__: jsn(!process.env.RELEASE),
-	// Set the HTML title for all pages from package.json so you can use %HTML_TITLE% in your HTML files.
-	HTML_TITLE: jsn(packageJson.displayName),
 }

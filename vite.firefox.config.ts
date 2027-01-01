@@ -68,11 +68,6 @@ const postBuildPlugin = () => {
 		writeBundle() {
 			console.log("Replacing manifest V3 with V2")
 			const manifestPath = path.join(browserOutDir, "manifest.json")
-			// if manifest exists in browserOutDir
-			if (!fs.existsSync(manifestPath)) {
-				console.error(`Manifest file not found at ${manifestPath}`)
-				return
-			}
 			// read browserOutDir/manifest.json
 			const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"))
 			// change manifest version to 2

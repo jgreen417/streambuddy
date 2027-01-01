@@ -97,7 +97,6 @@
 		"unplugin-icons": "^24.0.1",
 		"unplugin-vue-components": "^32.1.0",
 		"vite": "^8.4.6",
-		"vite-plugin-html": "^3.2.2",
 		"vite-plugin-vue-devtools": "^8.2.1",
 		"vite-plugin-zip-pack": "^1.2.4",
 		"vitest": "^5.0.4",
@@ -129,6 +128,20 @@
 	"overrides": {
 		"fx-runner": {
 			"shell-quote": "^1.12.0"
+		},
+		"@crxjs/vite-plugin": {
+			"node-html-parser": "^9.1.0"
+		},
+		"readdir-glob": {
+			"minimatch": "^11.0.33"
+		},
+		"multimatch": {
+			"minimatch": "^11.0.33"
+		},
+		"cheerio": {
+			"parse5": "^8.1.1",
+			"parse5-parser-stream": "^8.1.1",
+			"parse5-htmlparser2-tree-adapter": "^8.0.2"
 		}
 	}
 }
