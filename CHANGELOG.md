@@ -2,12 +2,14 @@
 
 # streamBuddy 1.4.1
 
-Faster badges, and more posters matched to the right title.
+Share your rating, faster badges, and more posters matched to the right title.
 
 - Badges appear sooner: ratings already looked up show the moment a poster appears, on-screen posters are looked up first, and the hover card's extra scores load when you hover.
 - More posters get the right title. On Netflix, streamBuddy asks Netflix whether each card is a film or a show and its year, and remembers the answer for next time.
 - Ratings are kept for three months instead of one, and older ones show straight away while they refresh.
 - More posters get a badge: Prime Video's season cards, titles tagged (Dub), (Eng) or (en Español), and Crunchyroll films that were read as series.
+- Share your rating: a Share button on the after-credits card makes a story-sized image of your rating from the film's poster and a still, in six styles, to copy or save. Nothing is uploaded.
+- Beta sites: badges show at full size on Stan, no longer appear on Plex reviews, discussions, trailers or live channels or on Apple TV+ genre tiles, and pick up the right title when a poster is named differently (Twin Peaks on Mubi).
 
 # streamBuddy 1.4.0
 

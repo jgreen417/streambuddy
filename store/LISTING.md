@@ -32,6 +32,7 @@ Keep lists of brand names out of the description, including the not-affiliated l
 > • Connect your Letterboxd profile to see friends' average rating on matched films, and who rated them
 > • Your own stars on films you've logged, with watchlisted films marked
 > • A review pill as the credits roll, with your friends' ratings and a one-click way to add your own
+> • Share your rating as a story-sized image made from the film's poster, to copy or save. Nothing is uploaded.
 >
 > Watch without the fiddly bits
 > • Optional automatic skipping of supported intro, recap and credits controls, with a short notice, Undo, and Stop skipping for a show whose intro you love
