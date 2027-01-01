@@ -168,21 +168,16 @@ export function cardTitle(card: HTMLElement): CardTitle | undefined {
 		// last, the title's own address, where a card names it nowhere else (Apple TV+'s Top 10)
 		slug,
 	]
-	for (const candidate of explicit) {
-		const title = titleFromLabel(candidate, true)
-		if (title) return title
-	}
-	for (const candidate of others) {
-		const title = titleFromLabel(candidate)
-		if (!title) continue
-		// artwork can be named for something other than the title its link is for (Mubi's Twin Peaks poster is
-		// "Northwest Passage", the pilot's working title): where the two share no word, the address is the surer of them
-		const fromSlug = candidate !== slug && titleFromLabel(slug)
-		return fromSlug && !sharesWord(title.title, fromSlug.title)
-			? { ...fromSlug, ...(title.year && { year: title.year }) }
-			: title
-	}
-	return undefined
+	const title =
+		explicit.map((candidate) => titleFromLabel(candidate, true)).find(Boolean) ??
+		others.map((candidate) => titleFromLabel(candidate)).find(Boolean)
+	// a card can be named for something other than the title its link is for (Mubi's Twin Peaks poster is "Northwest
+	// Passage", the pilot's working title; Plex labels Master of the Flying Guillotine by its English title): where the
+	// two share no word, the address is the surer of them
+	const fromSlug = title && title.title !== slug && titleFromLabel(slug)
+	return fromSlug && !sharesWord(title.title, fromSlug.title)
+		? { ...fromSlug, ...(title.year && { year: title.year }) }
+		: title
 }
 
 // the title a page's address names: /au/show/slow-horses/umc..., /en-GB/movie/lionheart-1990, /watch/dune-2021.
