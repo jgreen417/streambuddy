@@ -14,7 +14,7 @@ const OWN = ".sb-card-rating"
 // links around artwork that lead somewhere other than a title: a viewer's review or a discussion of one (Plex), a live
 // channel, a trailer (Plex's extras), a genre or collection page (Apple TV+'s rooms)
 const NOT_A_TITLE_LINK =
-	/\/(?:reviews?|discussions?|live-tv|channels?|trailers?|extras|clips?|rooms?|collections?|genres?)(?:[/?#]|$)|%2Fextras%2F/i
+	/(?<!\/(?:movies?|films?|shows?|series|tv|watch))\/(?:reviews?|discussions?|live-tv|channels?|trailers?|extras|clips?|rooms?|collections?|genres?)(?:[/?#]|$)|%2Fextras%2F/i
 const CHROME = 'header, nav, footer, [role="banner"], [role="navigation"], [role="contentinfo"], [role="dialog"]'
 
 // words that label artwork without naming the title
@@ -188,8 +188,12 @@ export function titleFromSlug(href: string | null | undefined) {
 		/\/(?:movies?|films?|shows?|series|tv|watch)\/([a-z0-9]+(?:-[a-z0-9]+)+|(?!(?:video|videos|watch|play|episodes?|seasons?|all|browse|details?)\/)[a-z0-9]+(?=\/[^?#]))(?:[/?#]|$)/i.exec(
 			href ?? "",
 		)?.[1]
-	// less the year and the count sites add to tell namesakes apart: chaos-2005-2
-	return match?.replace(/-(?:19|20)\d{2}(?:-\d+)?$|-\d$/, "")
+	if (!match) return undefined
+	// less the year and the count sites add to tell namesakes apart (chaos-2005-2, patience-1), but not a number that is
+	// part of the title (toy-story-3, blade-runner-2049)
+	const year = /-((?:19|20)\d{2})(?:-\d+)?$/.exec(match)
+	if (year && Number(year[1]) <= new Date().getFullYear() + 3) return match.slice(0, year.index)
+	return match.replace(/-1$/, "")
 }
 
 // whether two names for a title have a word in common, accents and plurals aside

@@ -58,6 +58,9 @@ describe("beta site card labels", () => {
 		expect(yearFromHref("/watch/blade-runner-2049")).toBeUndefined()
 		expect(yearFromHref("/watch/1917")).toBeUndefined()
 		expect(titleFromSlug("/en-GB/movie/chaos-2005-2")).toBe("chaos")
+		expect(titleFromSlug("/en-GB/show/patience-1/season/3")).toBe("patience")
+		expect(titleFromSlug("/movie/toy-story-3")).toBe("toy-story-3")
+		expect(titleFromSlug("/movie/blade-runner-2049")).toBe("blade-runner-2049")
 		expect(titleFromSlug("https://tv.apple.com/au/movie/jaws/umc.cmc.2bz6")).toBe("jaws")
 		expect(titleFromSlug("/au/movies/video/ALVE01M87SSMDYE9")).toBeUndefined()
 	})
@@ -84,8 +87,9 @@ describe("beta site cards", () => {
 			],
 			["/en-GB/live-tv/channel/hells-kitchen-2", "Hell's Kitchen"],
 			["https://tv.apple.com/au/room/dramas/edt.item.6452", "Dramas"],
+			["https://tv.apple.com/au/movie/room/umc.cmc.1", "Room"],
 		])
-		expect(found.map((card) => cardTitle(card)?.title)).toEqual(["Hush"])
+		expect(found.map((card) => cardTitle(card)?.title)).toEqual(["Hush", "Room"])
 	})
 
 	it("trusts the address over artwork named for something else", () => {
