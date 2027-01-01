@@ -4,8 +4,8 @@ import { isCacheCurrent, lookupMovieInfo } from "../../content-script/cache"
 import { settings } from "../../stores/settings"
 import { titleFromLabel as Disney_titleFromLabel } from "../../content-script/sites/disney"
 import { fixTitle as HBO_fixTitle } from "../../content-script/sites/max"
-import { titleLink as Amazon_titleLink } from "../../content-script/sites/prime"
-import { CheckedCards, begunBy, isSeasonOnlyTitle, pickBestMatch } from "../../utils/tmdb"
+import { primeSite, titleLink as Amazon_titleLink } from "../../content-script/sites/prime"
+import { CheckedCards, begunBy, isSeasonOnlyTitle, pickBestMatch, searchableTitle } from "../../utils/tmdb"
 
 describe("Disney_titleFromLabel", () => {
 	// labels from Disney+'s home, title and brand pages
@@ -85,6 +85,29 @@ describe("Amazon_titleLink", () => {
 
 	it("has no title link on live cards", () => {
 		expect(Amazon_titleLink(card('<a href="https://www.primevideo.com/live/0ABC/" aria-label="Live">'))).toBeUndefined()
+	})
+
+	it("reads a season card's show from its title link", () => {
+		const season = card('<a href="https://www.primevideo.com/detail/0ABC/">The Nanny</a>')
+		season.dataset.cardTitle = "Season 1"
+		expect(primeSite.cleanTitle(season, 0)).toBe("The Nanny")
+		season.dataset.cardTitle = "Outer Limits 1995-2002 (Season 1)"
+		expect(primeSite.cleanTitle(season, 0)).toBe("Outer Limits")
+		expect(primeSite.titleYear?.(season)).toBe("1995")
+	})
+})
+
+describe("searchableTitle", () => {
+	it("drops what services add to a title", () => {
+		expect(searchableTitle("Spider-Man™: No Way Home")).toBe("Spider-Man: No Way Home")
+		expect(searchableTitle("Toy Story 5 (en Español)")).toBe("Toy Story 5")
+		expect(searchableTitle("Mission: Yozakura Family (Dub)")).toBe("Mission: Yozakura Family")
+		expect(searchableTitle("Night of the Living Dead (In Color)")).toBe("Night of the Living Dead")
+	})
+
+	it("keeps brackets that are part of the title", () => {
+		expect(searchableTitle("Borat (2006)")).toBe("Borat (2006)")
+		expect(searchableTitle("Dune: Part Two")).toBe("Dune: Part Two")
 	})
 })
 
