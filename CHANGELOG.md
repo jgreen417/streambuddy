@@ -4,7 +4,7 @@
 
 A smoother, calmer streamBuddy, and a hover card that reads like a film page.
 
-- The hover card is a small film page: a still across the top, the length, the director and leads, and for a show how each season was rated and, once you've watched some, how many episodes and hours are left.
+- The hover card is a small film page: a still across the top, the length, the director and leads, and for a show you've been watching, how many episodes and hours are left.
 - The hover card grows out of the score and shrinks back into it, and moving to the next poster swaps it in place without waiting. Scores still loading shimmer in their places.
 - New scores rise in along the row from left to right; scores streamBuddy already knows are simply there.
 - Notices and the speed and time pills in the player move the same way as everything else: a short rise in, a quicker fade out.

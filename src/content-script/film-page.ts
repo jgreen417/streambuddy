@@ -1,5 +1,5 @@
 // What the hover card says about a title beyond its scores: a still, its length, who made it and who's in it, and for
-// a show how its seasons were rated and how much of it is left. One TMDb request per title, asked for while the
+// a show how much of it is left. One TMDb request per title, asked for while the
 // pointer rests on the badge and kept for the rest of the visit.
 import { sendMessage } from "webext-bridge/content-script"
 import { showProgress, type ShowProgress } from "@/utils/show-progress"
@@ -11,7 +11,7 @@ export type TitleDetails = {
 	episode_run_time?: number[]
 	backdrop_path?: string | null
 	number_of_seasons?: number
-	seasons?: Array<{ season_number?: number; episode_count?: number; vote_average?: number }>
+	seasons?: Array<{ season_number?: number; episode_count?: number }>
 	created_by?: Person[]
 	last_episode_to_air?: { runtime?: number | null } | null
 	credits?: { cast?: Person[]; crew?: Person[] }
@@ -24,9 +24,6 @@ export type FilmFacts = {
 	// "Celine Song" or "Created by Phoebe Waller-Bridge", then the leads
 	makers?: string
 	cast?: string
-	// each season's average rating, for a show with at least two rated seasons
-	arc?: number[]
-	verdict?: string
 	// "Up to S2 E3 · 14 episodes left · 11h 40m", once streamBuddy has seen the viewer watch it
 	progress?: { at: string; rest: string }
 }
@@ -38,14 +35,6 @@ export const duration = (minutes: number) => {
 	const hours = Math.floor(minutes / 60)
 	const rest = Math.round(minutes % 60)
 	return hours ? (rest ? `${hours}h ${rest}m` : `${hours}h`) : `${rest}m`
-}
-
-function verdictFor(arc: number[]) {
-	const best = arc.indexOf(Math.max(...arc))
-	if (Math.max(...arc) - Math.min(...arc) < 0.5) return "Steady all the way through"
-	if (best === arc.length - 1) return "Gets better as it goes"
-	if (best === 0) return "Strongest early on"
-	return `Peaks in season ${best + 1}`
 }
 
 export function filmFacts(details: TitleDetails, series: boolean, progress?: ShowProgress): FilmFacts {
@@ -73,11 +62,6 @@ export function filmFacts(details: TitleDetails, series: boolean, progress?: Sho
 	const seasons = (details.seasons ?? []).filter((season) => season.season_number && season.episode_count)
 	const count = details.number_of_seasons ?? seasons.length
 	if (count) facts.length = `${count} ${count === 1 ? "season" : "seasons"}`
-	const arc = seasons.map((season) => season.vote_average ?? 0)
-	if (arc.length >= 2 && arc.every((score) => score > 0)) {
-		facts.arc = arc.map((score) => Math.round(score * 10) / 10)
-		facts.verdict = verdictFor(facts.arc)
-	}
 	if (progress) {
 		const left = seasons.reduce((sum, season) => {
 			const number = season.season_number!

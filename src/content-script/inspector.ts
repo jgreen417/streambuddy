@@ -487,37 +487,7 @@ function metaLine(data: MovieInfo, facts?: FilmFacts) {
 	return [data.release_date?.slice(0, 4), shown.join(", "), facts?.length].filter(Boolean).join(" · ")
 }
 
-const SVG = "http://www.w3.org/2000/svg"
-// each season's rating as a line, its best season marked
-function sparkline(arc: number[]) {
-	const width = 280
-	const height = 46
-	const low = Math.min(...arc) - 0.4
-	const high = Math.max(...arc) + 0.2
-	const points = arc.map((score, index) => [
-		8 + (index * (width - 16)) / (arc.length - 1),
-		height - 6 - ((score - low) / (high - low)) * (height - 12),
-	])
-	const svg = document.createElementNS(SVG, "svg")
-	svg.setAttribute("viewBox", `0 0 ${width} ${height}`)
-	svg.setAttribute("preserveAspectRatio", "none")
-	svg.setAttribute("aria-hidden", "true")
-	const line = document.createElementNS(SVG, "path")
-	line.setAttribute("d", points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" "))
-	svg.append(line)
-	const best = arc.indexOf(Math.max(...arc))
-	points.forEach(([x, y], index) => {
-		const dot = document.createElementNS(SVG, "circle")
-		dot.setAttribute("cx", String(x))
-		dot.setAttribute("cy", String(y))
-		dot.setAttribute("r", index === best ? "4" : "3")
-		if (index === best) dot.classList.add("best")
-		svg.append(dot)
-	})
-	return svg
-}
-
-// Fills in what TMDb's details add to the card: the still, the length, who made it, and a show's seasons. Called when
+// Fills in what TMDb's details add to the card: the still, the length, who made it, and what's left of a show. Called when
 // the card is drawn with them, and again when they arrive after it opened, when the new lines fade in.
 function applyFacts(root: HTMLElement, data: MovieInfo, facts: FilmFacts, arriving: boolean) {
 	const entering = (node: HTMLElement) => {
@@ -545,27 +515,10 @@ function applyFacts(root: HTMLElement, data: MovieInfo, facts: FilmFacts, arrivi
 		if (facts.cast) makers.append(facts.cast)
 		root.querySelector(".still, .meta")!.after(makers)
 	}
-	if ((facts.arc || facts.progress) && !root.querySelector(".season-arc, .left")) {
-		const rule = root.querySelector(".rule")!
-		if (facts.arc) {
-			const arc = entering(el("div", "season-arc"))
-			const top = el("div", "top")
-			top.append(el("span", "verdict", facts.verdict), el("span", "cap", "TMDb by season"))
-			const ticks = el("div", "ticks")
-			// a long run keeps only its first and last season's labels
-			const labelled = facts.arc.length <= 6
-			facts.arc.forEach((score, index) => {
-				const ends = index === 0 || index === facts.arc!.length - 1
-				ticks.append(el("span", "", labelled ? `S${index + 1} · ${score.toFixed(1)}` : ends ? `S${index + 1}` : ""))
-			})
-			arc.append(top, sparkline(facts.arc), ticks)
-			rule.before(arc)
-		}
-		if (facts.progress) {
-			const left = entering(el("div", "left"))
-			left.append(el("b", "", facts.progress.at), ` · ${facts.progress.rest}`)
-			rule.before(left)
-		}
+	if (facts.progress && !root.querySelector(".left")) {
+		const left = entering(el("div", "left"))
+		left.append(el("b", "", facts.progress.at), ` · ${facts.progress.rest}`)
+		root.querySelector(".rule")!.before(left)
 	}
 }
 
@@ -698,15 +651,6 @@ const STYLE = `
 .sb-inspector.has-still .head button { background: var(--sb-glass-dark); color: var(--sb-text); }
 .sb-inspector .makers { margin-top: 10px; color: var(--sb-text-soft); font-size: 12.5px; line-height: 1.4; text-shadow: var(--sb-shadow-glass-text); }
 .sb-inspector .makers b { color: var(--sb-text); font-weight: 600; }
-.sb-inspector .season-arc { margin: 2px 0 10px; padding: 10px 12px 8px; border-radius: 14px; background: var(--sb-surface-sunken); box-shadow: var(--sb-shadow-inset-line); }
-.sb-inspector .season-arc .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.sb-inspector .season-arc .verdict { font-weight: 700; }
-.sb-inspector .season-arc :is(.cap, .ticks) { color: var(--sb-text-muted); font-size: 10.5px; }
-.sb-inspector .season-arc svg { display: block; width: 100%; height: 46px; margin-top: 6px; overflow: visible; }
-.sb-inspector .season-arc path { fill: none; stroke: var(--sb-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .85; }
-.sb-inspector .season-arc circle { fill: var(--sb-text); }
-.sb-inspector .season-arc circle.best { fill: var(--sb-up); }
-.sb-inspector .season-arc .ticks { display: flex; justify-content: space-between; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .sb-inspector .left { margin: 0 0 10px; color: var(--sb-text-soft); font-size: 12px; }
 .sb-inspector .left b { color: var(--sb-text); font-weight: 700; }
 .sb-inspector .score { display: grid; margin-top: 9px; font-variant-numeric: tabular-nums; }
