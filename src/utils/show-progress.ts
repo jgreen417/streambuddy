@@ -14,7 +14,7 @@ export const progressKey = (title: string) =>
 		.replaceAll(/(\p{Script=Latin})\p{M}+/gu, "$1")
 		.normalize("NFC")
 		.toLowerCase()
-		.replaceAll(/[^\p{L}\p{N}]+/gu, " ")
+		.replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, " ")
 		.trim()
 
 export async function saveShowProgress(show: string, season: number, episode: number) {
