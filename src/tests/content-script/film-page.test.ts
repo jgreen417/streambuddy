@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { filmFacts } from "../../content-script/film-page"
+import { progressKey } from "../../utils/show-progress"
 
 const SHOW = {
 	episode_run_time: [50],
@@ -28,5 +29,14 @@ describe("the hover card's film page", () => {
 	})
 	it("says how many seasons a show has, leaving out the specials", () => {
 		expect(filmFacts(SHOW, true).length).toBe("3 seasons")
+	})
+})
+
+describe("saved progress", () => {
+	it("matches a show's name across accents and punctuation, but keeps marks that make other letters apart", () => {
+		expect(progressKey("Pokémon: Horizons")).toBe(progressKey("pokemon horizons"))
+		expect(progressKey("が")).not.toBe(progressKey("か"))
+		expect(progressKey("कला")).not.toBe(progressKey("काली"))
+		expect(progressKey("進撃の巨人")).toBe("進撃の巨人")
 	})
 })

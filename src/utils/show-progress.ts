@@ -7,10 +7,12 @@ export type ShowProgress = { season: number; episode: number; at: number }
 type ProgressLog = Record<string, ShowProgress>
 
 // a show's name in a form the player's title and TMDb's agree on, in any script
-const progressKey = (title: string) =>
+export const progressKey = (title: string) =>
 	title
 		.normalize("NFKD")
-		.replaceAll(/\p{M}/gu, "")
+		// accents come off Latin letters only: in kana or Devanagari a mark makes a different letter (が, का)
+		.replaceAll(/(\p{Script=Latin})\p{M}+/gu, "$1")
+		.normalize("NFC")
 		.toLowerCase()
 		.replaceAll(/[^\p{L}\p{N}]+/gu, " ")
 		.trim()
