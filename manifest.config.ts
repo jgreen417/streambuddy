@@ -60,9 +60,13 @@ export default {
 			description: "Hide or show ratings on title cards",
 		},
 	},
-	// alarms only drives the sideloaded copy's reload-on-rebuild check; store builds don't need it
-	permissions: env.RELEASE ? ["storage", "activeTab"] : ["storage", "activeTab", "alarms"],
+	// scripting starts streamBuddy in the streaming tabs already open when it's installed (no warning, so no new
+	// approval for people updating); alarms only drives the sideloaded copy's reload-on-rebuild check
+	permissions: env.RELEASE ? ["storage", "activeTab", "scripting"] : ["storage", "activeTab", "scripting", "alarms"],
 	host_permissions: [
+		// the streaming sites already have content scripts, so this asks for nothing new (Chrome shows the same warning
+		// and updates without a new approval); it lets the welcome page find, and the install start in, tabs already open
+		...Object.values(SERVICES).flatMap(({ matches }) => matches),
 		"https://letterboxd.com/*",
 		"https://caching.graphql.imdb.com/*",
 		"https://www.rottentomatoes.com/*",

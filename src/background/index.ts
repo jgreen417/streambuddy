@@ -34,11 +34,29 @@ browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 	if (reason !== "install") return
 	await browser.storage.local.clear()
 	await browser.storage.local.set({ settingsTip: true })
+	void startInOpenTabs()
 	browser.tabs.create({
 		active: true,
 		url: browser.runtime.getURL("src/ui/options-page/index.html#/options-page/install"),
 	})
 })
+
+// Chrome only runs content scripts in pages loaded after the install, so streaming tabs that were already open get
+// theirs now, and show scores without a reload. Firefox runs them in open tabs itself. The early scripts
+// (document_start) have missed what they watch for.
+async function startInOpenTabs() {
+	if (browser.runtime.getURL("").startsWith("moz-extension:")) return
+	for (const script of browser.runtime.getManifest().content_scripts ?? []) {
+		if (script.run_at === "document_start" || !script.js?.length || !script.matches?.length) continue
+		for (const tab of await browser.tabs.query({ url: script.matches })) {
+			// a tab caught mid-load is left alone: if the browser also runs the script there, every badge is drawn twice
+			if (tab.id === undefined || tab.discarded || tab.status !== "complete") continue
+			await browser.scripting
+				.executeScript({ target: { tabId: tab.id }, files: script.js })
+				.catch((error) => debugLog("couldn't start in an open tab:", tab.url, error))
+		}
+	}
+}
 
 function isBefore(version: string, target: number[]) {
 	const parts = version.split(".").map(Number)

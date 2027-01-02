@@ -29,7 +29,7 @@ const { username } = useAccount()
 		class="sb-empty"
 		role="status"
 	>
-		{{ loadError ? "Preferences could not load. Reopen this page to try again." : "Loading your preferences…" }}
+		{{ loadError ? "Preferences didn’t load. Close this and open it again." : "Loading your preferences…" }}
 	</div>
 	<ExperiencePreferences
 		v-else

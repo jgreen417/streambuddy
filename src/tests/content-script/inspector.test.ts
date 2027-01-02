@@ -30,6 +30,8 @@ const layout = () =>
 			{} as ResizeObserver,
 		),
 	)
+// jsdom can't animate, so the card opens and closes as it does for someone who asked for reduced motion
+vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") }))
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 afterEach(() => vi.restoreAllMocks())
 

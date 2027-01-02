@@ -20,6 +20,7 @@ All of the following stays in your browser's extension storage. "Synced" items t
 | Titles you corrected with "Not this title?" (the card's title and the TMDb title you picked) | This device | To keep showing the right rating |
 | The name you put on "Share" images | This device | So the next image has it already |
 | Your playback speed for each service | This device | To keep the speed you chose |
+| The season and episode you last watched of each show | This device, the latest 200 shows | For "Up to S2 E3 · 14 episodes left" in the hover card |
 | Shows you've told not to skip ("Stop skipping" on a skip notice) | Synced | So those shows keep their intros or credits |
 | Small interface notes: your language and theme, which notices you've dismissed or opened, the last version's "what's new", whether TMDb turned a key away, and when a ratings site last asked streamBuddy to slow down | This device | So the settings pages and popup remember them |
 
@@ -31,7 +32,7 @@ Removing streamBuddy opens a short, optional form asking why, and "Request a ser
 
 streamBuddy contacts these services directly from your browser, only to show ratings and where a title is streaming:
 
-- **The Movie Database (api.themoviedb.org):** the titles shown on the streaming page, with streamBuddy's built-in TMDb key or your own, to identify each film or show; when you open a badge's card inspector, that title's TMDb ID, to list where else it's streaming (TMDb returns every country's list; streamBuddy picks your region's from your browser language without sending it); anything you search for under "Not this title?"; and when you choose "Share" on the credits card, that film's TMDb ID, to fetch its director, poster and a still (from image.tmdb.org) for the image.
+- **The Movie Database (api.themoviedb.org):** the titles shown on the streaming page, with streamBuddy's built-in TMDb key or your own, to identify each film or show; when you hover a badge, that title's TMDb ID, to fetch its length, director or creators, leads, a show's episode counts and a still (the still from image.tmdb.org, sent without the streaming page's address), and to list where else it's streaming (TMDb returns every country's list; streamBuddy picks your region's from your browser language without sending it); anything you search for under "Not this title?"; and when you choose "Share" on the credits card, that film's TMDb ID, to fetch its director, poster and a still (from image.tmdb.org) for the image.
 - **Letterboxd (letterboxd.com):** requests for film pages, and for your public profile, diary, watchlist and friends' ratings if you've entered a username.
 - **IMDb (caching.graphql.imdb.com):** IMDb IDs, to fetch IMDb ratings, Metascores (IMDb carries Metacritic's score) and episode ratings.
 - **Rotten Tomatoes (www.rottentomatoes.com):** the title's name, to find its Tomatometer for the hover card. You can switch Rotten Tomatoes off in the toolbar popup.

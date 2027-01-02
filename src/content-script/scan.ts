@@ -8,7 +8,15 @@ import { SearchRatingSort } from "@/utils/page-features"
 import { badgeLook } from "@/utils/page-feature-styles"
 import { SERVICES } from "@/constants/streamingServices"
 import { localDateKey } from "@/utils/stats"
-import { TMDB_LOW_RATING, getRatingRank, getRatingVoteCount, isDimmed, placeBadge, renderBadge } from "./badge"
+import {
+	TMDB_LOW_RATING,
+	getRatingRank,
+	getRatingVoteCount,
+	isDimmed,
+	placeBadge,
+	renderBadge,
+	revealBadge,
+} from "./badge"
 import {
 	REFRESH_DAYS,
 	cached,
@@ -209,7 +217,7 @@ function useDBCache(entry: MovieInfo, title: string, card: HTMLElement, media_ty
 	entry.date ||= today()
 	const age = getDiffInDays(entry.date, new Date())
 	const settling = (entry.vote_count || 100) < 100 && age > 1 && getDiffInDays(entry.release_date, new Date()) <= 50
-	setRatingOnCard(card, entry, title)
+	setRatingOnCard(card, entry, title, true)
 	if (age >= REFRESH_DAYS || settling) {
 		debugLog("refreshing:", title, "age:", age, settling ? "(recent release)" : "")
 		getMovieInfo(title, card, media_type, site?.titleYear?.(card))
@@ -324,7 +332,8 @@ const sameBadge = (a: MovieInfo | undefined, b: MovieInfo) =>
 	a.rating_count === b.rating_count &&
 	a.friends_rating === b.friends_rating &&
 	a.friends_count === b.friends_count
-async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string) {
+// saved: the rating came from the cache, so its badge is there with the page rather than arriving
+async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string, saved = false) {
 	if (!card.isConnected || !site) return
 	// a lookup that finishes after ratings were switched off; released so switching back on rates the card
 	if (!ratingsEnabled() || site.cleanTitle(card, card.dataset.cardTitle ? 0 : 1) !== title) {
@@ -343,6 +352,7 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 	if (rowCardTitles.get(card) === title && rowCardDecorations.get(card)?.[0]?.isConnected) {
 		if (sameBadge(rowCardData.get(card), data)) return void rowCardData.set(card, data)
 		rowCardDecorations.get(card)?.forEach((decoration) => decoration.remove())
+		saved = true
 	}
 	// nothing to say about this title: show nothing rather than a "?" or a meaningless 0.0
 	const hasRating = (data.source !== "tmdb" && hasScore(data.source, data.rating)) || data.score > 0
@@ -382,6 +392,7 @@ async function setRatingOnCard(card: HTMLElement, data: MovieInfo, title: string
 		!!settings.value.Video?.dimLowRatings && isDimmed(data, vote_count < 50, settings.value.General.dimBelowBand)
 	const decorations = placeBadge(div, site.badgeHost(card), dimmed)
 	if (div.isConnected) {
+		revealBadge(div, saved)
 		searchSorting.setRating(card, getRatingRank(data))
 		rowCardData.set(card, data)
 		rowCardTitles.set(card, title)
