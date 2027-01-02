@@ -97,19 +97,22 @@ const detailsCache = new Map<string, Promise<TitleDetails | null>>()
 export const settledFacts = new Map<string, FilmFacts>()
 export const factsKey = (data: MovieInfo) => `${data.media_type}|${data.id}`
 
+async function fetchDetails(data: MovieInfo): Promise<TitleDetails | null> {
+	const details = await sendMessage(
+		"fetch",
+		{
+			url: `https://api.themoviedb.org/3/${data.media_type}/${data.id}?append_to_response=credits&language=en-US`,
+			type: "tmdb",
+		},
+		"background",
+	)
+	return details && typeof details === "object" && !("error" in details) ? details : null
+}
 function loadDetails(data: MovieInfo): Promise<TitleDetails | null> {
 	const key = factsKey(data)
 	let pending = detailsCache.get(key)
 	if (!pending) {
-		pending = sendMessage(
-			"fetch",
-			{
-				url: `https://api.themoviedb.org/3/${data.media_type}/${data.id}?append_to_response=credits&language=en-US`,
-				type: "tmdb",
-			},
-			"background",
-		)
-			.then((details) => (details && typeof details === "object" && !("error" in details) ? details : null))
+		pending = fetchDetails(data)
 			.catch(() => null)
 			.then((details) => {
 				// a failed lookup is tried again next time rather than remembered
