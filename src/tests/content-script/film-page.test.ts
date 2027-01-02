@@ -40,5 +40,6 @@ describe("saved progress", () => {
 		expect(progressKey("कला")).not.toBe(progressKey("कली"))
 		expect(progressKey("क")).not.toBe(progressKey("का"))
 		expect(progressKey("進撃の巨人")).toBe("進撃の巨人")
+		expect(progressKey("❤️")).toBe("")
 	})
 })

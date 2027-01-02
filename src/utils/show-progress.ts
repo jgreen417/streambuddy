@@ -6,9 +6,9 @@ const KEPT = 200
 export type ShowProgress = { season: number; episode: number; at: number }
 type ProgressLog = Record<string, ShowProgress>
 
-// a show's name in a form the player's title and TMDb's agree on, in any script
-export const progressKey = (title: string) =>
-	title
+// a show's name in a form the player's title and TMDb's agree on, in any script; empty when it has no letter or digit
+export function progressKey(title: string) {
+	const key = title
 		.normalize("NFKD")
 		// accents come off Latin letters only: in kana or Devanagari a mark makes a different letter (が, का)
 		.replaceAll(/(\p{Script=Latin})\p{M}+/gu, "$1")
@@ -16,6 +16,8 @@ export const progressKey = (title: string) =>
 		.toLowerCase()
 		.replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, " ")
 		.trim()
+	return /[\p{L}\p{N}]/u.test(key) ? key : ""
+}
 
 export async function saveShowProgress(show: string, season: number, episode: number) {
 	// a title with no letters or digits left would share its key with every other such title
